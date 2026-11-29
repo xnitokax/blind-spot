@@ -183,7 +183,8 @@ const PORTRAITS = {
   //   img … nitoka が別の AI で描いた絵（img/maou.jpg）。読めないときだけ、下の SVG（前に作った、ピンクの小悪魔）を出す
   maou: {
     img: "img/maou.jpg",
-    dots: 80, // 最後もドット絵のまま（横 80 ドットの、粗いドット。色の数は減らさない：減らすと肌がまだらになる）
+    dots: 68, // 最後もドット絵のまま（横 68 ドットの、粗いドット）
+    colors: 8, // 使う色の数（絵に合う8色を選ぶ。赤・緑・青を別々に減らすと肌がまだらになるので、そのやり方はしない）
     px: 150,
     tall: 1.5,
     name: "魔王",
@@ -320,11 +321,12 @@ const PORTRAITS = {
   },
   // 練習のゲームの、ほかの登場人物（nitoka が別の AI で描いた絵）。魔王と同じく、粗いドット絵のまま出す
   //   画像が読めないときは、出さずに飛ばす
-  king: { img: "img/king.jpg", dots: 80, name: "王様" }, // やる気のない王様。玉座で、スマホを片手にあくび
-  queen: { img: "img/queen.jpg", dots: 80, name: "王妃" }, // 口うるさい、ドSな美人の王妃。コテコテのドレスに扇子
-  queenJoy: { img: "img/queen_joy.jpg", dots: 100, w: 200, name: "王妃" }, // 王様をたたいて、愉悦の表情（頬を赤らめて目を細める。顔のアップ）
-  slime: { img: "img/slime.jpg", dots: 100, w: 190, name: "スライム" }, // ふつうの、弱い、かわいいスライム（w … 窓の幅。小さめに）
-  slimeSmoke: { img: "img/slime_smoke.jpg", dots: 100, w: 190, name: "スライム" }, // 裏の顔：半目で、口の端にタバコ（タバコが見えるよう、スライムは 100 ドット）
+  //   colors … 使う色の数。絵ごとに合う色を選んで、全部の点をその色に寄せる（モザイクではなく、ドット絵に見せる。2026/11/29 nitoka「基本8色」）
+  king: { img: "img/king.jpg", dots: 68, colors: 8, name: "王様" }, // やる気のない王様。玉座で、スマホを片手にあくび
+  queen: { img: "img/queen.jpg", dots: 68, colors: 8, name: "王妃" }, // 口うるさい、ドSな美人の王妃。コテコテのドレスに扇子
+  queenJoy: { img: "img/queen_joy.jpg", dots: 100, w: 200, name: "王妃" }, // 王様をたたいて、愉悦の表情（頬を赤らめて目を細める。顔のアップ）。色は減らさない（nitoka「王妃の愉悦だけ今のまま」）
+  slime: { img: "img/slime.jpg", dots: 84, colors: 8, w: 190, name: "スライム" }, // ふつうの、弱い、かわいいスライム（w … 窓の幅。小さめに）
+  slimeSmoke: { img: "img/slime_smoke.jpg", dots: 84, colors: 8, w: 190, name: "スライム" }, // 裏の顔：半目で、口の端にタバコ（タバコが見えるよう、スライムはほかより細かめ）
 };
 // 絵（SVG か画像ファイル）を、px ドット四方の canvas に描く（CSS で拡大して、ドットのまま見せる）
 //   top … 画像ファイルの縦横比が枠と違うとき、どこを切り取るか（0 なら一番上、0.5 なら真ん中）
@@ -353,14 +355,89 @@ function drawPixels(canvas, svg, px, h = px, top = 0) {
     img.src = isSvg ? "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg) : svg;
   });
 }
-// 色の数を減らして、昔のゲームのドット絵っぽくする（levels … 赤・緑・青それぞれの段階の数）
-function posterize(canvas, levels) {
-  const c = canvas.getContext("2d");
-  const d = c.getImageData(0, 0, canvas.width, canvas.height);
-  const step = 255 / (levels - 1);
-  for (let i = 0; i < d.data.length; i += 4)
-    for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(d.data[i + k] / step) * step;
+// 色を絞って、昔のゲームのドット絵っぽくする
+//   makePalette … 絵の点から、その絵に合う n 色を選ぶ（median cut で候補を作り、k-means で整える。人の目に合わせて緑の差を重く見る）
+//   applyPalette … 全部の点を、いちばん近い色に置きかえる
+function makePalette(canvas, n) {
+  const data = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
+  const px = [];
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 8) px.push([data[i], data[i + 1], data[i + 2]]);
+  if (!px.length) return null;
+  const range = b => {
+    const r = [0, 0, 0];
+    for (let k = 0; k < 3; k++) {
+      let lo = 255,
+        hi = 0;
+      for (const p of b) {
+        if (p[k] < lo) lo = p[k];
+        if (p[k] > hi) hi = p[k];
+      }
+      r[k] = hi - lo;
+    }
+    return r;
+  };
+  const boxes = [px];
+  while (boxes.length < n) {
+    let best = 0,
+      bi = 0,
+      bk = 0;
+    boxes.forEach((b, i) => {
+      if (b.length < 2) return;
+      const r = range(b),
+        k = r.indexOf(Math.max(...r)),
+        sc = r[k] * Math.sqrt(b.length);
+      if (sc > best) [best, bi, bk] = [sc, i, k];
+    });
+    if (!best) break;
+    const b = boxes[bi].slice().sort((x, y) => x[bk] - y[bk]),
+      m = b.length >> 1;
+    boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
+  }
+  let pal = boxes.map(b => [0, 1, 2].map(k => b.reduce((t, p) => t + p[k], 0) / b.length));
+  for (let it = 0; it < 6; it++) {
+    const sum = pal.map(() => [0, 0, 0, 0]);
+    for (const p of px) {
+      const q = sum[nearestColor(pal, p)];
+      q[0] += p[0];
+      q[1] += p[1];
+      q[2] += p[2];
+      q[3]++;
+    }
+    pal = pal.map((c, j) => (sum[j][3] ? sum[j].slice(0, 3).map(v => v / sum[j][3]) : c));
+  }
+  return pal.map(c => c.map(Math.round));
+}
+function nearestColor(pal, p) {
+  let bj = 0,
+    bd = Infinity;
+  for (let j = 0; j < pal.length; j++) {
+    const dr = pal[j][0] - p[0],
+      dg = pal[j][1] - p[1],
+      db = pal[j][2] - p[2],
+      d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+    if (d < bd) [bd, bj] = [d, j];
+  }
+  return bj;
+}
+function applyPalette(canvas, pal) {
+  if (!pal) return;
+  const c = canvas.getContext("2d"),
+    d = c.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const q = pal[nearestColor(pal, [d.data[i], d.data[i + 1], d.data[i + 2]])];
+    d.data[i] = q[0];
+    d.data[i + 1] = q[1];
+    d.data[i + 2] = q[2];
+  }
   c.putImageData(d, 0, 0);
+}
+// 絵ごとの色（いちばん細かい段階の絵から選ぶ。一度選んだら覚えておき、粗い段階から同じ色で描く）
+async function spritePalette(p, tall) {
+  if (!p.colors) return null;
+  if (p._pal !== undefined) return p._pal;
+  const c = document.createElement("canvas");
+  await drawPixels(c, p.img, p.dots, Math.round(p.dots * tall));
+  return (p._pal = makePalette(c, p.colors));
 }
 // { reveal }：影から顔へ。粗いモザイクから、だんだん細かくなって浮かび上がる
 //   img（画像ファイル）があれば、モザイクのあと、その画像をそのまま出す
@@ -604,7 +681,7 @@ async function drawSprite(names) {
   );
   const canvases = [...box.querySelectorAll("canvas")];
   // 並べた人は、いっしょにモザイクから浮かび上がる
-  //   dots があれば、最後もドット絵のまま（横 dots ドット。colors で色の段階も減らす）。なければ、画像をそのまま出す
+  //   dots があれば、最後もドット絵のまま（横 dots ドット。colors があれば、その数の色に絞る）。なければ、画像をそのまま出す
   const plans = list.map(({ p, img }) => ({
     p,
     img,
@@ -613,19 +690,19 @@ async function drawSprite(names) {
     tall: img ? img.naturalHeight / img.naturalWidth : p.tall || 1,
     last: img ? p.dots : p.px,
   }));
+  // 色を絞る人は、粗い段階から同じ色で描く（最初からドット絵として浮かび上がる）
+  for (const pl of plans) pl.pal = pl.img ? await spritePalette(pl.p, pl.tall) : null;
   // モザイクは、最後のドット数より細かくならないところまで
   const steps = [8, 16, 32, 64, 100];
   for (let i = 0; i < steps.length + 1; i++) {
     let drew = false;
     await Promise.all(
-      plans.map(({ p, img, src, tall, last }, k) => {
+      plans.map(({ src, tall, last, pal }, k) => {
         const mine = [...steps.filter(n => !last || n < last), ...(last ? [last] : [])];
         const px = mine[i];
         if (!px) return;
         drew = true;
-        return drawPixels(canvases[k], src, px, Math.round(px * tall)).then(() => {
-          if (img && p.colors) posterize(canvases[k], p.colors);
-        });
+        return drawPixels(canvases[k], src, px, Math.round(px * tall)).then(() => applyPalette(canvases[k], pal));
       }),
     );
     if (!drew) break;
