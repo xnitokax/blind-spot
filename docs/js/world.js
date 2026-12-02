@@ -179,6 +179,42 @@ async function showNode(opt = {}) {
   normalPrompt();
 }
 
+// glare（任務の glare）：条件（if）のあいだ、本文に word がある場所に来るたびに数える
+//   n 回目に来たら say[n-1] を師匠が言う（say の数より多く来たら、黙る）。at 回目からは、本文のその言葉を赤く光らせて、flag を立てる
+//   返すのは、師匠のセリフ（なければ null）
+function glareStep(node) {
+  const g = CH?.glare;
+  if (!g || !node?.body?.includes(g.word) || !cond(g.if)) return null;
+  const n = (state.glareN = (state.glareN || 0) + 1);
+  if (n >= (g.at ?? 3)) {
+    // いま出した本文（このノードの .node.reveal）の中の、その言葉を光らせる
+    const bodies = [...document.querySelectorAll("#out .node.reveal")].slice(-2);
+    for (const b of bodies) glareWord(b, g.word);
+    if (g.flag) state.flags[g.flag] = true;
+    SFX.select?.(); // 鋭い音は使わない（音の好み）
+  }
+  return g.say?.[n - 1] || null;
+}
+function glareWord(root, word) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let t; (t = walk.nextNode()); ) if (t.nodeValue.includes(word) && !t.parentElement.closest(".glare")) hits.push(t);
+  for (const t of hits) {
+    const parts = t.nodeValue.split(word);
+    const frag = document.createDocumentFragment();
+    parts.forEach((p, i) => {
+      if (i) {
+        const sp = document.createElement("span");
+        sp.className = "glare";
+        sp.textContent = word;
+        frag.appendChild(sp);
+      }
+      if (p) frag.appendChild(document.createTextNode(p));
+    });
+    t.replaceWith(frag);
+  }
+}
+
 async function enterNode(id, opt = {}) {
   const node = nodeOf(id);
   if (state.current && !opt.isBack) state.history.push(state.current);
@@ -224,6 +260,12 @@ async function enterNode(id, opt = {}) {
       // scene：初めて来たときに流れる見せ場（台本）。終わってから「次の一手」を出す
       if (node.scene) await play(node.scene);
       setGuide(node.next);
+    }
+    // glare（任務2の 2-1）：案内に書いてある言葉に、師匠が「匂う」（何度目かで、その言葉を赤く光らせる）
+    const glare = glareStep(node);
+    if (glare?.length && !state.over) {
+      if (!talks) await tapWait();
+      await speak(glare, BEAT.react);
     }
     // arrive：来るたびに、条件に合う出来事を上から順に流す（それぞれ一度だけ。例：パンツを持って戻ると、平手打ち）
     for (const [i, ev] of (node.arrive || []).entries()) {

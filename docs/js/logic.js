@@ -347,7 +347,7 @@ async function search(arg) {
       "[師匠] search が使えるのは、日報みたいに検索の案内が出ている場所だけだ。",
     ]);
   }
-  const q = arg.trim();
+  let q = arg.trim();
   const conf = node.search,
     limit = conf.limit ?? 3;
   // 師匠のハンドルネームで検索すると、検索はせずに師匠がツッコむ
@@ -360,6 +360,8 @@ async function search(arg) {
     );
   }
   // 全体が言いかえに当たればそれを、当たらなければ言葉ごとに言いかえる
+  //   数字のあいだの「、」「,」「・」「と」は、区切りとして扱う（search 1035、1081 / search 1596と1830）
+  if (conf.numberFacts) q = q.normalize("NFKC").replace(/(\d)\s*[、,，・と]\s*(?=\d)/g, "$1 ");
   const terms = fold(unalias(conf, q))
     .split(/\s+/)
     .filter(Boolean)
@@ -384,11 +386,14 @@ async function search(arg) {
   const hits = conf.entries.filter(
     e => (!e.need || state.flags[e.need]) && terms.every(t => searchText(e).includes(t)),
   );
-  // numberFacts（外の検索サイト）：数字だけで検索すると、AI がその数の特性を答える（いちばん上に出る）
-  //   数字が1つなら特性を3つ、2〜4つ並べたら共通点（logic.js の aiNumbers）
-  if (conf.numberFacts && terms.length <= 4 && terms.every(t => /^\d{1,6}$/.test(t) && +t > 0)) {
-    const nums = [...new Set(terms.map(Number))];
-    const ai = aiNumbers(nums);
+  // numberFacts（外の検索サイト）：数字で検索すると、AI がその数の特性を答える（いちばん上に出る）
+  //   数字が1つなら特性を3つ、2〜8つ並べたら共通点（logic.js の aiNumbers）
+  //   「数列」「規則」「共通点」などの添え言葉がついていても、数字の質問として答える
+  //   「59番目の三角数」「三角数 59」（小さい数）… その番目の三角数を答える
+  const numQ = conf.numberFacts ? numberQuery(terms) : null;
+  if (numQ) {
+    const nums = numQ.nums;
+    const ai = numQ.nth ? aiNthTri(numQ.nth) : aiNumbers(nums);
     const say = [];
     // aiSay：はじめて AI の回答が出たときの、師匠のひとこと（一度だけ）
     if (conf.aiSay && !state.said.has("aiSay")) {
@@ -541,6 +546,8 @@ async function showResults(conf, q, terms, hits, shown, limit) {
     nextLines = null; // 師匠が言った「次の一手」と、そのときのセリフ
   const noteScripts = [];
   for (const e of shown) {
+    // sayNew … その手がかりを、この検索で初めて見つけたときだけ話す（ほかの場所で先に気づいていたら、くり返さない）
+    if (e.sayNew && !clues.includes(e.clue)) continue;
     if (e.say && !state.said.has(e)) {
       state.said.add(e);
       lines.push(...e.say);
@@ -556,8 +563,9 @@ async function showResults(conf, q, terms, hits, shown, limit) {
       const key = `${state.current}:note${i}`;
       if (state.said.has(key)) return;
       // need … その flag が立っているときだけ ／ not … その flag が立っていないときだけ（同じ検索でも、状況で師匠の反応が変わる）
-      if (n.need && !state.flags[n.need]) return;
-      if (n.not && state.flags[n.not]) return;
+      //   どちらも ["a", "b"] のように並べられる（need は全部、not はどれか1つでも立っていたら出さない）
+      if (n.need && ![].concat(n.need).every(f => state.flags[f])) return;
+      if (n.not && [].concat(n.not).some(f => state.flags[f])) return;
       if ([].concat(n.when).some(w => terms.some(t => t.includes(fold(w))))) {
         state.said.add(key);
         lines.push(...(n.say || []));
@@ -655,7 +663,11 @@ function recordEnding(id) {
 //   数字が1つ … 特性を3つ（元号・素因数分解・三角数など。三角数なら、3つのどこかに入る。並びは数ごとに変わる）
 //   数字が2〜4つ … 共通する特性（どれも三角数・どれも偶数・最大公約数 など）
 //   元号は、確かめたものだけ（任務2の部署コードと、そのあいだの番号）
-const ERA_YEARS = { 1035: "長元8年", 1081: "永保元年", 1128: "大治3年", 1275: "建治元年", 1596: "慶長元年", 1653: "承応2年", 1711: "正徳元年", 1770: "明和7年", 1830: "天保元年" };
+const ERA_YEARS = {
+  1035: "長元8年", 1081: "永保元年", 1128: "大治3年", 1176: "安元2年", 1225: "嘉禄元年", 1275: "建治元年", 1326: "嘉暦元年",
+  1431: "永享3年", 1485: "文明17年", 1540: "天文9年", 1596: "慶長元年", 1653: "承応2年", 1711: "正徳元年", 1770: "明和7年",
+  1830: "天保元年", 1891: "明治24年", 1953: "昭和28年",
+};
 const triIndex = n => {
   const k = (Math.sqrt(8 * n + 1) - 1) / 2;
   return Number.isInteger(k) ? k : 0;
@@ -688,6 +700,33 @@ function roman(n) {
     }
   return r;
 }
+// 数字の質問かどうか：数字（1〜8個）と、添え言葉だけでできているか。「n番目の三角数」なら nth
+const NUM_FILLERS = ["数列", "規則", "法則", "共通点", "共通", "関係", "特徴", "特性", "性質", "とは", "意味", "何", "なに", "なん", "番号", "数字", "並び", "パターン", "の", "は", "?", "？"].map(w => fold(w));
+function numberQuery(terms) {
+  const joined = terms.join("");
+  // fold でひらがなはカタカナになる（「の」→「ノ」）
+  const m = joined.match(/^第?(\d{1,3})番目[のノ]?三角数$/) || joined.match(/^三角数[のノ]?第?(\d{1,3})番目?$/);
+  if (m && +m[1] > 0) return { nth: +m[1], nums: [] };
+  const nums = terms.filter(t => /^\d{1,6}$/.test(t) && +t > 0).map(Number);
+  const words = terms.filter(t => !/^\d{1,6}$/.test(t));
+  if (!nums.length || nums.length > 8) return null;
+  // 「三角数 59」：小さい数なら、その番目の三角数
+  if (words.length === 1 && words[0] === fold("三角数") && nums.length === 1 && nums[0] <= 200) return { nth: nums[0], nums: [] };
+  if (!words.every(w => w === fold("三角数") || NUM_FILLERS.includes(w))) return null;
+  return { nums: [...new Set(nums)] };
+}
+// n 番目の三角数（計算の助け）
+function aiNthTri(n) {
+  const t = (n * (n + 1)) / 2;
+  const near = [n > 1 ? `ひとつ前（${n - 1} 番目）は ${((n - 1) * n) / 2}、ひとつ後（${n + 1} 番目）は ${((n + 1) * (n + 2)) / 2} です。` : `ひとつ後（2 番目）は 3 です。`];
+  return {
+    html:
+      `<p class="meta">Seek AI による回答</p><p>${n} 番目の三角数は <b>${t}</b> です。</p>` +
+      `<p>・1 から ${n} までを足した数です（${n} ×（${n}＋1）÷ 2）。<br>・${esc(near[0])}</p>` +
+      `<p class="ai-note">※ AI の回答は、まちがっていることがあります。</p>`,
+    allTri: true,
+  };
+}
 function aiNumbers(nums) {
   const head = `<p class="meta">Seek AI による回答</p>`;
   const foot = `<p class="ai-note">※ AI の回答は、まちがっていることがあります。</p>`;
@@ -701,7 +740,7 @@ function aiNumbers(nums) {
     const parts = [];
     parts.push(ERA_YEARS[n] ? `西暦 ${n} 年は、日本の元号で${ERA_YEARS[n]}にあたります。` : roman(n) ? `ローマ数字では ${roman(n)} と書きます。` : `2進数では ${n.toString(2)} です。`);
     parts.push(n === 1 ? "1 は、素数でも合成数でもありません。" : prime ? `${n} は素数です。` : `${n % 2 ? "奇数" : "偶数"}で、素因数分解すると ${factorText(n)} です。`);
-    if (t) parts.push(`${t} 番目の三角数です（1 から ${t} までを足した数）。`);
+    if (t) parts.push(t > 1 ? `${t} 番目の三角数です（1 から ${t} までを足した数）。` : "最初の三角数です（三角数は 1, 3, 6, 10, 15 ……と続きます）。");
     else if (Number.isInteger(sq)) parts.push(`${sq} の2乗です（平方数）。`);
     else parts.push(`各位の数を足すと ${[...String(n)].reduce((a, c) => a + +c, 0)} です。`);
     // 並びは数ごとに変える（三角数が、いつもいちばん下にならないように）
@@ -718,7 +757,13 @@ function aiNumbers(nums) {
     return a;
   });
   items.push(gcd > 1 ? `最大公約数は ${gcd} です。` : "1 のほかに、共通の約数はありません。");
-  if (items.length < 3 && nums.length === 2) items.push(`差は ${Math.abs(nums[0] - nums[1])} です。`);
+  // 3つ以上なら、小さい順に並べたときの差（三角数が続いていれば、差が1ずつ増える）
+  const sorted = [...nums].sort((a, b) => a - b);
+  const diffs = sorted.slice(1).map((n, i) => n - sorted[i]);
+  if (diffs.length >= 2) {
+    const step = diffs.slice(1).every((d, i) => d - diffs[i] === 1);
+    items.splice(1, 0, `小さい順に並べると、差は ${diffs.join("、")}${step ? " と、1 ずつ増えていきます" : " です"}。`);
+  } else if (items.length < 3 && nums.length === 2) items.push(`差は ${diffs[0]} です。`);
   const names = nums.map(n => `「${n}」`).join("");
   return { html: head + `<p>${names}に共通する特性は、次のとおりです。</p>` + list(items.slice(0, 3)) + foot, allTri };
 }

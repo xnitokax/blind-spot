@@ -1,8 +1,8 @@
 // =========================================================
 //  memo：任務2の部署コード一覧（右上の LIST ボタンで開く画面）
 //    2026/12/02 nitoka の流れ（2-1）で、書きこむ表をやめて、読むだけの文書にした
-//      総務部の共有フォルダにあった「部署コード一覧.txt」。上に「編集済み」。ところどころ番号が抜けている
-//      （なくなった部署・本社から出ていった部署・あの部屋は載っていない）
+//      ファイルサーバーの「部署コード一覧.txt」（総務課の宮下が、まめにまとめている）。上に「編集済み」。ところどころ番号が抜けている
+//      （なくなった部署・本社から出ていった部署は、宮下がその日のうちに消している。あの部屋は、はじめから載っていない）
 //    ボタンは、師匠が「上で、いつでも見えるように追加しといた」と言うのに合わせて出る（台本の { set: { memo: true } }）
 //    はじめて開くと、師匠のひとこと → 外に送っていないのに逆探知が上がる（見張られている伏線。1回だけ。これで負けにはしない）
 //    開くたびに、いまの段階で何を探せばいいかを、師匠がひとこと（memoStage。段階が変わってから、はじめて開いたときだけ）
@@ -206,6 +206,7 @@ function memoTrace() {
 }
 
 // 一覧の文書：いまある本社の部署だけを、コードの小さい順に（なくなった部署・あの部屋は載っていない）
+//   doc … { file, tag, meta, notes }（台本の DEPT_LIST。ファイルサーバーで open したときと同じ中身）
 function renderMemo() {
   const conf = CH.memo,
     doc = conf.doc || {},
@@ -218,6 +219,6 @@ function renderMemo() {
   html += `<div class="memo-row memo-th"><span>コード</span><span>部署名</span></div>`;
   for (const r of rows)
     html += `<div class="memo-row"><span class="memo-code">${esc(r.code)}</span><span class="memo-name">${esc(r.name)}</span></div>`;
-  if (doc.note) html += `<p class="memo-note">${esc(doc.note)}</p>`;
+  for (const n of [].concat(doc.notes || doc.note || [])) html += `<p class="memo-note">${esc(n)}</p>`;
   el.querySelector(".memo-table").innerHTML = html;
 }

@@ -4861,3 +4861,22 @@ body[data-zone="mind"] {
   color: var(--dim);
   font-size: 12px;
 }
+
+/* 任務2の 2-1：師匠が「匂う」案内の言葉を、何度目かで赤く光らせる（world.js の glareStep） */
+.glare {
+  color: var(--alert);
+  font-weight: 700;
+  text-shadow: 0 0 8px var(--alert);
+  animation: glarePulse 1.8s ease-in-out infinite;
+}
+@keyframes glarePulse {
+  50% {
+    text-shadow: 0 0 2px var(--alert);
+    opacity: 0.8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glare {
+    animation: none;
+  }
+}
