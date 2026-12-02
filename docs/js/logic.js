@@ -384,19 +384,34 @@ async function search(arg) {
   const hits = conf.entries.filter(
     e => (!e.need || state.flags[e.need]) && terms.every(t => searchText(e).includes(t)),
   );
-  // numberFacts（外の検索サイト）：数字だけで検索すると、その数の性質（数のずかん）がいちばん上に出る
-  if (conf.numberFacts && terms.length === 1 && /^\d{1,6}$/.test(terms[0]) && +terms[0] > 0) {
-    const facts = numberFacts(+terms[0]);
-    // numberHint：決まった数（任務2の部署コード）を、いくつか調べても気づかないとき、師匠が見比べるように言う（一度だけ）
+  // numberFacts（外の検索サイト）：数字だけで検索すると、AI がその数の特性を答える（いちばん上に出る）
+  //   数字が1つなら特性を3つ、2〜4つ並べたら共通点（logic.js の aiNumbers）
+  if (conf.numberFacts && terms.length <= 4 && terms.every(t => /^\d{1,6}$/.test(t) && +t > 0)) {
+    const nums = [...new Set(terms.map(Number))];
+    const ai = aiNumbers(nums);
+    const say = [];
+    // aiSay：はじめて AI の回答が出たときの、師匠のひとこと（一度だけ）
+    if (conf.aiSay && !state.said.has("aiSay")) {
+      state.said.add("aiSay");
+      say.push(...conf.aiSay);
+    }
+    // numberRule：数字を2つ以上まとめて調べて、どれも三角数だった → 決まりに気づいた（手がかり）
+    const rule = conf.numberRule;
+    if (rule && ai.allTri && nums.length > 1 && !state.clues.includes(rule.clue)) {
+      ai.clue = rule.clue;
+      say.push(...(rule.say || []));
+    }
+    // numberHint：決まった数（任務2の部署コード）を1つずつ調べても気づかないとき、師匠が見比べるように言う（一度だけ）
     const nh = conf.numberHint;
-    if (nh?.codes?.includes(terms[0]) && !(nh.until && state.clues.includes(nh.until))) {
-      (state.numbersSeen ||= new Set()).add(terms[0]);
-      if (state.numbersSeen.size >= (nh.after ?? 2) && !state.said.has("numberHint")) {
+    if (nh && !(nh.until && state.clues.includes(nh.until)) && !ai.clue) {
+      for (const n of nums) if (nh.codes?.includes(String(n))) (state.numbersSeen ||= new Set()).add(String(n));
+      if ((state.numbersSeen?.size || 0) >= (nh.after ?? 2) && !state.said.has("numberHint")) {
         state.said.add("numberHint");
-        facts.say = nh.say;
+        say.push(...nh.say);
       }
     }
-    hits.unshift(facts);
+    if (say.length) ai.say = say;
+    hits.unshift(ai);
   }
   const shown = hits.slice(0, limit);
   state.minutes += 1;
@@ -636,44 +651,76 @@ function recordEnding(id) {
 
 // 禁止ワードで検索したとき：検索は弾かれ、監査に記録されて、逆探知（TRACE）が上がる
 //   ban … { words: [...], trace: 初めてのときに上がる量, traceAgain: 2回目から上がる量,first: [初めてのときの台本], again: [2回目の台本] }（3回目からは、警告と TRACE だけ）
-// 数のずかん：数字だけで検索したときに出る、その数の性質の一覧（三角数なら、下から2番目に「三角数」）
-function numberFacts(n) {
-  const facts = [n % 2 ? "奇数" : "偶数"];
-  const ps = [];
+// 外の検索サイトの AI の回答：数字だけで検索したときに出る、その数の特性（任務2）
+//   数字が1つ … 特性を3つ（元号・素因数分解・三角数など。三角数なら、3つのどこかに入る。並びは数ごとに変わる）
+//   数字が2〜4つ … 共通する特性（どれも三角数・どれも偶数・最大公約数 など）
+//   元号は、確かめたものだけ（任務2の部署コードと、そのあいだの番号）
+const ERA_YEARS = { 1035: "長元8年", 1081: "永保元年", 1128: "大治3年", 1275: "建治元年", 1596: "慶長元年", 1653: "承応2年", 1711: "正徳元年", 1770: "明和7年", 1830: "天保元年" };
+const triIndex = n => {
+  const k = (Math.sqrt(8 * n + 1) - 1) / 2;
+  return Number.isInteger(k) ? k : 0;
+};
+const SUP = { 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+function factorText(n) {
+  const m = new Map();
   for (let x = n, p = 2; x > 1; ) {
     if (p * p > x) {
-      ps.push(x);
+      m.set(x, (m.get(x) || 0) + 1);
       break;
     }
     if (x % p) p++;
     else {
-      ps.push(p);
+      m.set(p, (m.get(p) || 0) + 1);
       x /= p;
     }
   }
-  facts.push(n === 1 ? "素数でも合成数でもない" : ps.length === 1 ? "素数" : `合成数（${ps.join(" × ")}）`);
-  let d = 0;
-  for (let i = 1; i <= n; i++) if (n % i === 0) d++;
-  facts.push(`約数の個数：${d} 個`);
-  facts.push(`各位の和：${[...String(n)].reduce((a, c) => a + +c, 0)}`);
-  facts.push(`2進数：${n.toString(2)}`);
-  if (n < 4000) {
-    const R = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
-    let x = n,
-      r = "";
-    for (const [v, s] of R)
-      while (x >= v) {
-        r += s;
-        x -= v;
-      }
-    facts.push(`ローマ数字：${r}`);
+  return [...m].map(([p, e]) => (e > 1 ? `${p}${SUP[e] || "^" + e}` : `${p}`)).join(" × ");
+}
+function roman(n) {
+  if (n >= 4000) return "";
+  const R = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+  let x = n,
+    r = "";
+  for (const [v, c] of R)
+    while (x >= v) {
+      r += c;
+      x -= v;
+    }
+  return r;
+}
+function aiNumbers(nums) {
+  const head = `<p class="meta">Seek AI による回答</p>`;
+  const foot = `<p class="ai-note">※ AI の回答は、まちがっていることがあります。</p>`;
+  const list = items => `<p>${items.map(f => `・${esc(f)}`).join("<br>")}</p>`;
+  const allTri = nums.every(n => triIndex(n));
+  if (nums.length === 1) {
+    const n = nums[0],
+      t = triIndex(n),
+      sq = Math.sqrt(n);
+    const prime = n > 1 && factorText(n) === String(n);
+    const parts = [];
+    parts.push(ERA_YEARS[n] ? `西暦 ${n} 年は、日本の元号で${ERA_YEARS[n]}にあたります。` : roman(n) ? `ローマ数字では ${roman(n)} と書きます。` : `2進数では ${n.toString(2)} です。`);
+    parts.push(n === 1 ? "1 は、素数でも合成数でもありません。" : prime ? `${n} は素数です。` : `${n % 2 ? "奇数" : "偶数"}で、素因数分解すると ${factorText(n)} です。`);
+    if (t) parts.push(`${t} 番目の三角数です（1 から ${t} までを足した数）。`);
+    else if (Number.isInteger(sq)) parts.push(`${sq} の2乗です（平方数）。`);
+    else parts.push(`各位の数を足すと ${[...String(n)].reduce((a, c) => a + +c, 0)} です。`);
+    // 並びは数ごとに変える（三角数が、いつもいちばん下にならないように）
+    const r = n % 3;
+    const items = [...parts.slice(r), ...parts.slice(0, r)];
+    return { html: head + `<p>「${n}」には、次のような特性があります。</p>` + list(items) + foot, allTri };
   }
-  const k = (Math.sqrt(8 * n + 1) - 1) / 2;
-  if (Number.isInteger(k)) facts.push(`三角数（${k} 番目）`);
-  facts.push(`16進数：${n.toString(16).toUpperCase()}`);
-  return {
-    html: `<p class="meta">数のずかん</p><p><b>${n}</b> の性質</p><p>${facts.map(f => `・${esc(f)}`).join("<br>")}</p>`,
-  };
+  const items = [];
+  if (allTri) items.push(`どれも三角数です（${nums.map(triIndex).join(" 番目・")} 番目）。`);
+  if (nums.every(n => n % 2 === 0)) items.push("どれも偶数です。");
+  else if (nums.every(n => n % 2)) items.push("どれも奇数です。");
+  const gcd = nums.reduce((a, b) => {
+    while (b) [a, b] = [b, a % b];
+    return a;
+  });
+  items.push(gcd > 1 ? `最大公約数は ${gcd} です。` : "1 のほかに、共通の約数はありません。");
+  if (items.length < 3 && nums.length === 2) items.push(`差は ${Math.abs(nums[0] - nums[1])} です。`);
+  const names = nums.map(n => `「${n}」`).join("");
+  return { html: head + `<p>${names}に共通する特性は、次のとおりです。</p>` + list(items.slice(0, 3)) + foot, allTri };
 }
 
 // 未登録の部署コードで検索したとき（任務2の codeAudit）：0件で、監査に記録され、TRACE が上がる

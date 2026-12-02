@@ -3360,8 +3360,8 @@ body[data-zone="rpg"] #eviCount {
   }
 }
 
-/* ---------------- MEMO（任務2の部署コード表。docs/js/memo.js） ---------------- */
-/* ヘッダーのボタン：BGM・SOUND より大きく、色をつけて目立たせる。新しいタイルが届いたら、黄色の点が灯る */
+/* ---------------- LIST（任務2の部署コード一覧。docs/js/memo.js。id は前の MEMO のまま） ---------------- */
+/* ヘッダーのボタン：BGM・SOUND より大きく、色をつけて目立たせる */
 #memoBtn {
   font: inherit;
   font-size: 14px;
@@ -3432,9 +3432,35 @@ body[data-zone="rpg"] #eviCount {
   letter-spacing: 0.12em;
   color: var(--accent);
 }
+/* 「編集済み」の札（文書の上についている） */
 .memo-sub {
+  color: var(--warn);
+  font-size: 11px;
+  border: 1px solid var(--warn);
+  border-radius: 3px;
+  padding: 0 6px;
+  letter-spacing: 0.08em;
+}
+.memo-sub:empty {
+  display: none;
+}
+.memo-meta,
+.memo-note {
+  margin: 0;
   color: var(--dim);
   font-size: 12px;
+}
+.memo-meta {
+  padding-bottom: 6px;
+}
+.memo-note {
+  padding-top: 10px;
+}
+.memo-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  font-size: 16px;
 }
 .memo-close {
   margin-left: auto;
@@ -3453,7 +3479,7 @@ body[data-zone="rpg"] #eviCount {
 }
 .memo-row {
   display: grid;
-  grid-template-columns: 1fr 104px;
+  grid-template-columns: 88px 1fr;
   gap: 12px;
   align-items: center;
   padding: 8px 0;
@@ -4828,4 +4854,10 @@ body[data-zone="mind"] {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* 外の検索サイトの AI の回答（logic.js の aiNumbers）：いちばん下の注意書き */
+.ai-note {
+  color: var(--dim);
+  font-size: 12px;
 }

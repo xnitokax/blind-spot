@@ -118,6 +118,8 @@ async function jumpToObjective(n) {
   if (ban && skipped.some(c => (ban.first || []).some(x => x?.clue === c))) {
     state.banHits = 1;
     addTrace(ban.trace ?? 40);
+    // 弾かれたときの台本で立てる印（任務2の nameBanned）も、立てておく
+    for (const x of ban.first || []) if (x?.set) Object.assign(state.flags, x.set);
   }
   for (const c of skipped) await addClue(c, { quiet: true });
   await checkObjectives();
