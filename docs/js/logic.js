@@ -566,7 +566,9 @@ async function showResults(conf, q, terms, hits, shown, limit) {
       //   どちらも ["a", "b"] のように並べられる（need は全部、not はどれか1つでも立っていたら出さない）
       if (n.need && ![].concat(n.need).every(f => state.flags[f])) return;
       if (n.not && [].concat(n.not).some(f => state.flags[f])) return;
-      if ([].concat(n.when).some(w => terms.some(t => t.includes(fold(w))))) {
+      // anyNumber … 数字（dept:1081 のような形もふくむ）で検索したときも、当たったことにする
+      const numHit = n.anyNumber && terms.some(t => /^(dept:?)?\d{1,6}$/.test(t));
+      if (numHit || [].concat(n.when || []).some(w => terms.some(t => t.includes(fold(w))))) {
         state.said.add(key);
         lines.push(...(n.say || []));
         if (n.next) {
