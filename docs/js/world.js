@@ -185,6 +185,7 @@ async function showNode(opt = {}) {
 function glareStep(node) {
   const g = CH?.glare;
   if (!g || !node?.body?.includes(g.word) || !cond(g.if)) return null;
+  if (g.untilClue && state.clues.includes(g.untilClue)) return null; // その手がかりを見つけたら（テスト用に途中から始めたときも）、もう言わない
   const n = (state.glareN = (state.glareN || 0) + 1);
   if (n >= (g.at ?? 3)) {
     // いま出した本文（このノードの .node.reveal）の中の、その言葉を光らせる

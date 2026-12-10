@@ -641,12 +641,16 @@ async function toolPage(tool, arg) {
         await speak(page.say, BEAT.react);
       }
     }
-    // also：[{ if, say }] … その画面を見たとき、条件（cond）に合えば師匠がひとこと（それぞれ一度だけ。2回目以降に見たときも）
+    // also：[{ if, say, script }] … その画面を見たとき、条件（cond）に合えば師匠がひとこと・台本（それぞれ一度だけ。2回目以降に見たときも）
     for (const [i, a] of (page.also || []).entries()) {
       const k = `${key}:also${i}`;
       if (state.said.has(k) || !cond(a.if)) continue;
       state.said.add(k);
-      await speak(a.say, BEAT.small);
+      if (a.say?.length) await speak(a.say, BEAT.small);
+      if (a.script?.length) {
+        await tapWait();
+        await play(a.script);
+      }
     }
   });
   if (first && (page.clue || page.flag)) await checkObjectives();

@@ -133,19 +133,39 @@ async function openMemo() {
     if (lines?.length) await memoSay(lines);
     return;
   }
-  // 開くたびに、いまの段階で何を探せばいいかを、師匠がひとこと（段階が変わってから、はじめて開いたときだけ）
+  // 開くたびに、いまの段階のひとことを、1つ先へ進めて言う（1・2回目はつぶやき、3回目くらいからヒント）
   const st = memoStage();
-  if (st && conf.hints?.[st]) memoSay(conf.hints[st], `hint:${st}`);
+  const lines = st && memoHintNext(st, true);
+  if (lines) memoSay(lines);
+}
+
+// 段階 st のひとこと（hints[st] の次の1つ）を返して、1つ進める。全部言い終えていたら null
+//   hints[st] … [[1回目], [2回目], [3回目] …]（文字列の並びだけなら、1つだけ）
+//   fromOpen … 一覧を開いたとき。開くたびに進みすぎないよう、前のひとことから3回はコマンドを打ってから
+function memoHintNext(st, fromOpen) {
+  const m = memoState(),
+    raw = CH.memo.hints?.[st];
+  if (!raw?.length) return null;
+  const levels = Array.isArray(raw[0]) ? raw : [raw];
+  const lvl = (m.lvl ||= {});
+  const n = lvl[st] || 0;
+  if (n >= levels.length) return null;
+  const now = state.cmdLog?.length || 0;
+  if (fromOpen && m.lastHint != null && now - m.lastHint < 3) return null;
+  lvl[st] = n + 1;
+  m.lastHint = now;
+  return levels[n];
 }
 
 // 推理の段階（一覧を開いたときの、師匠のひとこと hints のどれを出すか）
-//   open … まだ一覧を開いていない ／ rule … 決まり（三角数）を外で調べる ／ when … あの部屋ができた年を探す
+//   find … 宮下のファイルを、まだ見つけていない（一覧がない）／ open … まだ一覧を開いていない ／ rule … 決まり（三角数）を外で調べる ／ when … あの部屋ができた年を探す
 //   years … まわりの部署ができた年を探す ／ gone … あいだにできて、今はない部署を探す ／ try … 番号を出して、社内を探す
 //   null … 番号が分かった
 function memoStage() {
   const conf = CH.memo,
     m = memoState();
   if (state.clues.includes(conf.special.clue)) return null;
+  if (!state.flags.memo) return "find";
   if (conf.first && !m.said.first) return "open";
   if (!state.clues.includes(conf.rule)) return "rule";
   if (!m.years[conf.special.name]) return "when";

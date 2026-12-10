@@ -244,7 +244,7 @@ function showObjective(o, tag = "NEXT OBJECTIVE") {
 // 手がかりが増えないまま、コマンドを（任務の stuckAfter）回打つと、師匠が今の目標の stuck から一言だけ言う
 //   stuck: [{ clue, if, say }] … その手がかりがまだで、if（logic.js の cond）に合う、まだ言っていないものを上から1つ
 //          同じ clue を何行も書くと、だんだん具体的になる（1回目はぼんやり、2回目はもう少し）
-//   { memo: true } … 任務2の部署コード表の段階（memo.js の memoStage）に合わせた、MEMO のひとことを言う
+//   { memo: true } … 任務2の部署コード一覧の段階（memo.js の memoStage）に合わせた、師匠のひとことを1つ先へ進めて言う
 async function stuckHint() {
   const o = nowObj();
   if (!o?.stuck || !state || state.over || state.mode) return;
@@ -255,12 +255,11 @@ async function stuckHint() {
     if (s.clue && state.clues.includes(s.clue)) continue;
     if (s.if != null && !cond(s.if)) continue;
     if (s.memo) {
+      // 一覧の段階のひとことを、1つ先へ（1・2回目はつぶやき、3回目くらいからヒント。memo.js の memoHintNext）
       const st = typeof memoStage === "function" && memoStage();
-      const key = `hint:${st}`;
-      if (!st || !CH.memo?.hints?.[st] || state.memo?.said?.[`stuck:${st}`]) continue;
-      memoState().said[`stuck:${st}`] = true;
-      memoState().said[key] = true; // MEMO を開いたときに、同じ話をくり返さない
-      lines = CH.memo.hints[st];
+      const next = st && memoHintNext(st);
+      if (!next) continue;
+      lines = next;
       break;
     }
     const key = `stuck:${state.objIdx}:${i}`;
