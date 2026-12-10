@@ -751,7 +751,7 @@ const hrEntries = (m, goal) => [
   // ── ここから下は小ネタ：日報に出てきた人を調べると、人事の評価と師匠のひとことが出る ──
   {
     html: hrRecord({
-      no: "T-130401", name: "朝比奈 さつき", kana: "あさひな さつき", age: 35,
+      no: "T-130401", name: "朝比奈 さつき", kana: "あさひな さつき", age: 35, photo: "img/asahina.jpg",   // 顔は nitoka が NovelAI で作った（2026/12/10）
       rows: [
         ["所属（現在）", "人事部 採用課"],
         ["職種", "事務職　新卒採用"],
