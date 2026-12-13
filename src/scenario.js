@@ -826,7 +826,7 @@ const hrEntries = (m, goal) => [
   // 石田の父（「石田」で調べると、息子と並んで出る → 縁故の理由が分かる）
   {
     html: hrRecord({
-      no: "T-980401", name: "石田 剛三", kana: "いしだ ごうぞう", age: 61,
+      no: "T-980401", name: "石田 剛三", kana: "いしだ ごうぞう", age: 61, photo: "img/ishida_gozo.jpg",   // 顔は nitoka が NovelAI で作った（2026/12/13）
       rows: [
         ["所属（現在）", "取締役　営業担当"],
         ["職種", "役員"],
