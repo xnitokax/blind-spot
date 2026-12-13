@@ -689,6 +689,17 @@ ${rows.map(r => {
 </pre>`;
 };
 
+// 人事DBの顔（nitoka が NovelAI で作った絵。2026/12/13）。まとめて作っている記録は、名前でここから引く
+const HR_PHOTO = {
+  "村井 まゆか": "img/murai.jpg",
+  "高橋 真由美": "img/takahashi_mayumi.jpg",
+  "中野 まゆ": "img/nakano.jpg",
+  "岡本 さつき": "img/okamoto.jpg",
+  "田辺 皐月": "img/tanabe.jpg",
+  "森 早苗": "img/mori_sanae.jpg",
+  "高木 一郎": "img/takagi.jpg",
+  "高橋 優斗": "img/takahashi_yuto.jpg",
+};
 const hrEntries = (m, goal) => [
   {
     html: hrRecord({
@@ -863,7 +874,7 @@ const hrEntries = (m, goal) => [
   },
   {
     html: hrRecord({
-      no: "T-080401", name: "森 由紀", kana: "もり ゆき", age: 41,
+      no: "T-080401", name: "森 由紀", kana: "もり ゆき", age: 41, photo: "img/mori_yuki.jpg",
       rows: [
         ["所属（現在）", "総務部"],
         ["職種", "事務職　受付・電話応対"],
@@ -891,14 +902,14 @@ const hrEntries = (m, goal) => [
     ["T-150401", "高木 一郎", "たかぎ いちろう", 34, "経理部 財務課", "事務職　資金管理", "2015/04"],
   ].map(([no, name, kana, age, dept, job, join]) => ({
     html: hrRecord({
-      no, name, kana, age,
+      no, name, kana, age, photo: HR_PHOTO[name],
       rows: [["所属（現在）", dept], ["職種", job], ["入社月", join], ["異動の履歴", "―"], "", ["人事評価", "B"], "", ["在籍状況", "在籍"]],
     }),
   })),
   // 任務2：五輪推進室にいた人。異動の履歴から、五輪推進室ができた年（2018）と、なくなった年（2021）が分かる
   {
     html: hrRecord({
-      no: "T-150404", name: "藤堂 健", kana: "とうどう けん", age: 34,
+      no: "T-150404", name: "藤堂 健", kana: "とうどう けん", age: 34, photo: "img/todo.jpg",
       rows: [
         ["所属（現在）", "IT統括部"],
         ["職種", "技術職　システム開発"],
@@ -916,7 +927,7 @@ const hrEntries = (m, goal) => [
   // 任務2：海外事業部にいた人（今は子会社の帝和インターナショナルに転籍）。異動の履歴から、海外事業部ができた年（2019）が分かる
   {
     html: hrRecord({
-      no: "T-140401", name: "佐藤 アレックス", kana: "さとう あれっくす",
+      no: "T-140401", name: "佐藤 アレックス", kana: "さとう あれっくす", photo: "img/sato_alex.jpg",
       rows: [
         ["所属（現在）", "帝和インターナショナル（転籍）"],
         ["職種", "営業職　海外営業"],
@@ -938,7 +949,7 @@ const hrEntries = (m, goal) => [
     ["T-090401", "渡辺 大輔", "わたなべ だいすけ", 41, "総務部", "総合職", "2009/04", "A　※ 特別昇給（2026/04）", "プロジェクトの進め方が、手堅い。"],
   ].map(([no, name, kana, age, dept, job, join, rate, note]) => ({
     html: hrRecord({
-      no, name, kana, age,
+      no, name, kana, age, photo: HR_PHOTO[name],
       rows: [["所属（現在）", dept], ["職種", job], ["入社月", join], ["異動の履歴", "―"], "", ["人事評価", rate], ["上長所見", note], "", ["在籍状況", "在籍"]],
     }),
   })),
