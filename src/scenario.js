@@ -787,7 +787,7 @@ const hrEntries = (m, goal) => [
   },
   {
     html: hrRecord({
-      no: "T-260401", name: "佐伯 まゆ", kana: "さえき まゆ", age: 22,
+      no: "T-260401", name: "佐伯 まゆ", kana: "さえき まゆ", age: 22, photo: "img/saeki.jpg",   // 顔は nitoka が NovelAI で作った。わざと薄いセピア色（2026/12/13 nitoka。理由は書かない）
       rows: [
         ["所属（現在）", "人事部 給与課"],
         ["職種", "事務職　給与計算"],
