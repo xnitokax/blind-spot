@@ -806,7 +806,7 @@ const hrEntries = (m, goal) => [
   },
   {
     html: hrRecord({
-      no: "T-180401", name: "石田 航", kana: "いしだ わたる", age: 30,
+      no: "T-180401", name: "石田 航", kana: "いしだ わたる", age: 30, photo: "img/ishida_wataru.jpg",   // 顔は nitoka が NovelAI で作った（頑張ってキメてるけど、傲慢で小心者。2026/12/13）
       rows: [
         ["所属（現在）", "営業本部 第二営業部"],
         ["職種", "営業職"],
