@@ -844,7 +844,7 @@ const hrEntries = (m, goal) => [
   },
   {
     html: hrRecord({
-      no: "T-110401", name: "小野寺 仁", kana: "おのでら じん", age: 38,
+      no: "T-110401", name: "小野寺 仁", kana: "おのでら じん", age: 38, photo: "img/onodera.jpg",   // 顔は nitoka が NovelAI で作った。この人だけ、パソコン作業中に「こっち向いて」で振り向いた写真（2026/12/13）
       rows: [
         ["所属（現在）", "IT統括部"],
         ["職種", "技術職　社内インフラ"],
