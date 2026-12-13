@@ -769,7 +769,7 @@ const hrEntries = (m, goal) => [
   },
   {
     html: hrRecord({
-      no: "T-990401", name: "黒田 誠一", kana: "くろだ せいいち", age: 51,
+      no: "T-990401", name: "黒田 誠一", kana: "くろだ せいいち", age: 51, photo: "img/kuroda.jpg",   // 顔は nitoka が NovelAI で作った（2026/12/13）
       rows: [
         ["所属（現在）", "人事部 労務課 課長"],
         ["職種", "事務職　労務管理"],
