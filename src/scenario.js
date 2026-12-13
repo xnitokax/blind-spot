@@ -699,6 +699,8 @@ const HR_PHOTO = {
   "森 早苗": "img/mori_sanae.jpg",
   "高木 一郎": "img/takagi.jpg",
   "高橋 優斗": "img/takahashi_yuto.jpg",
+  "小林 恵": "img/kobayashi.jpg",
+  "渡辺 大輔": "img/watanabe.jpg",
 };
 const hrEntries = (m, goal) => [
   {
