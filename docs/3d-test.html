@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>写しの試し（3D）</title>
+    <!-- 三部の写し：スマホ（ウズの WebView と同じ iPhone の Safari）で 3D が動くかの試し
+         人形は Mixamo の Y Bot（白）、動きは Mixamo の待機。three.js は 3d/test.js に同梱（外と通信しない） -->
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0f12; color: #dfe8ee; font-family: "Hiragino Sans", system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #stage { flex: 1; min-height: 0; position: relative; }
+      #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .hud { position: absolute; z-index: 1; left: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); font: 13px ui-monospace, Menlo, monospace; line-height: 1.6; text-shadow: 0 1px 2px #000; }
+      #fps.bad { color: #ff6b7d; }
+      #motions { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+      #motions button { font: inherit; font-size: 14px; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid #2c3a44; background: transparent; color: #a9c4d4; }
+      #motions button.on { background: #dfe8ee; color: #0b0f12; border-color: #dfe8ee; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><div class="hud"><div id="fps">… fps</div><div id="info">読みこみ中…</div></div></div>
+    <div id="motions"></div>
+    <script src="3d/test.js"></script>
+  </body>
+</html>
