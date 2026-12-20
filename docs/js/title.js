@@ -337,7 +337,7 @@ async function confirmHandle(raw) {
     // uzu から渡されたリンク（?line=）で来たときは、そのまま本番の回線へ。そうでなければ、まず練習を勧める
     if (m.autoCode || !trainCmd()) {
       await speak([
-        `[師匠] よし、${handle}。覚えた。`,
+        `[師匠] ……${handle}、ね。まァいい。覚えた。`,
         `[師匠] 次は回線だ。俺が渡したコードを、connect のあとに打て。connect ${EXAMPLE_CODE} のようにな。`,
       ]);
       if (m.autoCode) await autoConnect(m.autoCode);
@@ -345,7 +345,7 @@ async function confirmHandle(raw) {
     }
     // 肩慣らし（練習）を勧めて、仕事の始め方も伝えておく
     await speak([
-      `[師匠] よし、${handle}。覚えた。`,
+      `[師匠] ……${handle}、ね。まァいい。覚えた。`,
       `[師匠] 潜る前に、肩慣らしだ。${trainCmd()} で、ちょっと練習していけ。`,
       ...(storyCmd() ? [`[師匠] 準備ができたら ${storyCmd()}。……今夜、潜るぞ。`] : []),
     ]);

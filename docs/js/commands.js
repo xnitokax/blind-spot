@@ -262,7 +262,7 @@ const COMMANDS = {
     // 師匠のいないエピローグでは、帰る場所もない
     if (!CH.objectives?.length) return print("return: 帰る場所がありません。", "dim");
     // 調べ終わる前に打つと、師匠に止められる
-    await speak(["[師匠] まだ帰ってくるな。", "[師匠] 成果もなにもないだろ。"], BEAT.small);
+    await speak(["[師匠] まだ帰ってくるな。", "[師匠] 手ぶらで、どの面さげて帰ってくる気だ。"], BEAT.small);
   },
   async back() {
     // 鍵のかかった扉の前から戻る（扉の手前の場所を、もう一度出す）
