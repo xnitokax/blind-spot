@@ -1,0 +1,8 @@
+{
+  "name": "blind-spot-3d",
+  "private": true,
+  "description": "三部の写しの 3D（docs/3d/stage.js）を作る。node build.mjs で書き出す",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "^0.24.0", "three": "0.160.0" }
+}

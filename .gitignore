@@ -16,3 +16,6 @@ uzu-code/dist/
 uzu-code/game.zip
 uzu-code/public/*
 !uzu-code/public/uzu.css
+
+# 三部の 3D を作る道具のライブラリ
+tools/3d/node_modules/

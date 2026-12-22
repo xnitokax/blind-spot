@@ -2,160 +2,112 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="robots" content="noindex" />
-    <title>三部の試作（安藤の一話）</title>
-    <!-- 三部の写しの尋問を、一話ぶん遊べる試作。中身は叩き台（設定メモ.md「安藤の一話」）
-         しくみは js/trial.js、台本は js/trial-ando.js、自由入力の拾い方は js/ask.js
-         3D の写しは、まだ入れていない（人間に近づく段を、簡単な絵で見せる） -->
-    <style>
-      html, body { margin: 0; height: 100%; background: #0b0f12; color: #dfe8ee; font-family: "Hiragino Sans", system-ui, sans-serif; }
-      body { display: flex; flex-direction: column; overflow: hidden; }
-      button { font: inherit; cursor: pointer; }
-      header { display: flex; align-items: center; gap: 10px; padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; border-bottom: 1px solid #1d2830; }
-      #tabs { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
-      #tabs button { font-size: 13px; padding: 5px 10px; border-radius: 14px; border: 1px solid #2c3a44; background: transparent; color: #8fa9b8; white-space: nowrap; }
-      #tabs button.on { background: #dfe8ee; color: #0b0f12; border-color: #dfe8ee; }
-      .tr { display: flex; align-items: center; gap: 6px; font: 11px ui-monospace, Menlo, monospace; color: #7f95a3; }
-      .tr .bar { width: 56px; height: 5px; background: #1d2830; border-radius: 3px; overflow: hidden; }
-      #trace { display: block; height: 100%; width: 0; background: #6fa8c4; transition: width 0.4s, background 0.4s; }
-      #trace.hot { background: #e0606f; }
-      #reset { font-size: 11px; background: none; border: 1px solid #2c3a44; color: #7f95a3; border-radius: 6px; padding: 3px 7px; }
-
-      /* 写しの姿と、証言 */
-      #top { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #1d2830; }
-      #figbox { width: 74px; flex: none; display: flex; flex-direction: column; align-items: center; }
-      #fig { width: 74px; height: 96px; overflow: visible; }
-      #fig .p { fill: none; stroke: #4d6371; stroke-width: 2.4; stroke-dasharray: 2 4; stroke-linecap: round; transition: all 0.9s; }
-      #fig .face { opacity: 0; transition: opacity 1.2s; }
-      #fig.h1 .limbs, #fig.h2 .limbs, #fig.h3 .limbs, #fig.h4 .limbs,
-      #fig.h2 .head, #fig.h3 .head, #fig.h4 .head,
-      #fig.h3 .body, #fig.h4 .body { stroke: #dfe8ee; stroke-dasharray: none; fill: #dfe8ee22; }
-      #fig.h4 .face { opacity: 1; }
-      #fig.crude { animation: jit 2.6s steps(2) infinite; }
-      @keyframes jit { 0%, 86%, 100% { transform: none; } 88% { transform: translateX(2px); } 92% { transform: translateX(-2px); opacity: 0.6; } }
-      #fig.grow { animation: grow 1.6s; }
-      @keyframes grow { 0% { filter: none; } 30% { filter: drop-shadow(0 0 8px #fff) brightness(1.6); } 100% { filter: none; } }
-      #card { margin-top: 6px; text-align: center; font-size: 11px; line-height: 1.4; }
-      #card b { display: block; font-size: 12px; }
-      #card .code, #card .sync { display: block; font: 10px ui-monospace, Menlo, monospace; color: #6f8796; }
-      #testbox { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-      #tTitle { font-size: 11px; color: #6fa8c4; letter-spacing: 0.05em; }
-      #tLine { font-size: 15px; line-height: 1.55; min-height: 48px; }
-      #tLine.broke { color: #7f95a3; text-decoration: line-through; text-decoration-color: #e0606f; }
-      .trow { display: flex; align-items: center; gap: 6px; }
-      #tDots { display: flex; gap: 4px; flex: 1; }
-      #tDots i { width: 7px; height: 7px; border-radius: 50%; background: #2c3a44; }
-      #tDots i.on { background: #dfe8ee; }
-      #tDots i.x { box-shadow: 0 0 0 2px #e0606f66; }
-      .trow button { font-size: 13px; min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid #2c3a44; background: transparent; color: #a9c4d4; }
-      .trow .nav { width: 34px; padding: 0; }
-      #show { border-color: #e0606f88; color: #ffb3bd; }
-
-      /* 会話 */
-      #log { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-      .ln { max-width: 88%; line-height: 1.6; font-size: 15px; }
-      .ln .who { display: block; font: 11px ui-monospace, Menlo, monospace; color: #6f8796; }
-      .me { align-self: flex-end; background: #1b2a33; padding: 7px 11px; border-radius: 12px 12px 2px 12px; font-size: 14px; }
-      .me small { color: #8fa9b8; }
-      .it { align-self: flex-start; }
-      .it.lie { color: #ffd2d8; }
-      .it.blind { color: #fff; }
-      .shi { align-self: flex-start; color: #9fd0a8; font-family: ui-monospace, Menlo, monospace; font-size: 14px; }
-      .shi .who { color: #5f8a68; }
-      .sys { align-self: center; color: #6f8796; font-size: 12px; text-align: center; }
-      .sys.add { color: #6fa8c4; }
-      .sys.head { color: #a9c4d4; font: 12px ui-monospace, Menlo, monospace; margin-top: 6px; }
-      .sys.scan { font: 11px ui-monospace, Menlo, monospace; }
-      .freeze { animation: freeze 1.6s steps(8) both; }
-      @keyframes freeze { 0% { opacity: 1; } 30% { opacity: 0.15; filter: blur(2px); } 60% { opacity: 0.9; filter: none; } 100% { opacity: 1; } }
-      body.shake #top, body.shake #log { animation: shake 0.35s; }
-      @keyframes shake { 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
-      body.hit #top { animation: hit 0.5s; }
-      @keyframes hit { 0% { background: #e0606f55; } 100% { background: transparent; } }
-      body.lie #fig { animation: shake 0.35s; }
-      body.blindfx #fig { animation: freeze 1.6s steps(8); }
-      .pulse { animation: pulse 0.9s; }
-      @keyframes pulse { 30% { background: #6fa8c4; color: #0b0f12; } }
-      .endcard { align-self: stretch; margin-top: 10px; padding: 14px; border: 1px solid #2c3a44; border-radius: 10px; text-align: center; }
-      .endcard b { font-size: 16px; letter-spacing: 0.1em; }
-      .endcard p { margin: 6px 0; font-size: 14px; }
-      .endcard .dim { color: #6f8796; font-size: 12px; margin-top: 12px; }
-      .endcard .q { color: #ffd38a; text-align: left; font-size: 13px; }
-      .endcard button { margin-top: 12px; font-size: 14px; padding: 8px 16px; border-radius: 8px; border: 0; background: #dfe8ee; color: #0b0f12; }
-      .endcard.over b { color: #e0606f; }
-
-      /* 入力 */
-      #chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px; align-items: center; font-size: 12px; color: #6f8796; }
-      #chips:empty { display: none; }
-      #chips button { font-size: 13px; min-height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid #2c3a44; background: transparent; color: #a9c4d4; }
-      #ghost { padding: 4px 12px 0; min-height: 18px; font-size: 12px; color: #6f8796; opacity: 0; transition: opacity 0.25s; font-style: italic; }
-      #ghost.on { opacity: 0.8; }
-      #f { display: flex; gap: 8px; padding: 6px 12px 6px; }
-      #q { flex: 1; min-width: 0; font-size: 16px; padding: 9px 11px; border-radius: 10px; border: 1px solid #2c3a44; background: #111a20; color: #fff; }
-      #f button { font-size: 15px; padding: 0 14px; border-radius: 10px; border: 0; background: #dfe8ee; color: #0b0f12; }
-      #bar { display: flex; gap: 8px; padding: 4px 12px calc(10px + env(safe-area-inset-bottom, 0px)); }
-      #bar button { flex: 1; font-size: 13px; min-height: 34px; border-radius: 8px; border: 1px solid #2c3a44; background: transparent; color: #a9c4d4; }
-      body.ended #testbox .trow, body.ended #f, body.ended #ghost { opacity: 0.35; pointer-events: none; }
-
-      /* 記録・メモの引き出し */
-      #sheet { position: fixed; inset: 0; background: #000a; display: none; align-items: flex-end; z-index: 5; }
-      #sheet.on { display: flex; }
-      #sheetIn { width: 100%; max-height: 78%; background: #111a20; border-radius: 14px 14px 0 0; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom, 0px); }
-      .sh { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid #1d2830; }
-      #sheetHead { flex: 1; font-size: 14px; }
-      #sheetTools button, #sheetClose { font-size: 13px; padding: 5px 10px; border-radius: 8px; border: 1px solid #2c3a44; background: transparent; color: #a9c4d4; }
-      #sheetTools button.on { background: #6fa8c4; color: #0b0f12; border-color: #6fa8c4; }
-      #sheetBody { overflow-y: auto; padding: 4px 14px 16px; }
-      #sheetBody h4 { margin: 12px 0 6px; font-size: 11px; color: #6f8796; font-weight: normal; letter-spacing: 0.1em; }
-      .rec { display: block; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px; border-radius: 8px; border: 1px solid #2c3a44; background: #0b0f12; color: #dfe8ee; }
-      .rec b { display: block; font-size: 13px; }
-      .rec span { display: block; font-size: 12px; color: #8fa9b8; margin-top: 2px; line-height: 1.5; }
-      .rec.say b { color: #ffd2d8; }
-      .rec.idea b { color: #9fd0a8; }
-      .rec.pick { border-color: #6fa8c4; background: #6fa8c422; }
-      .mrow { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px solid #1d2830; font-size: 14px; }
-      .mrow b { width: 44px; flex: none; font: 13px ui-monospace, Menlo, monospace; color: #6fa8c4; }
-      .mrow.q b, .mrow.q span { color: #ffd38a; }
-    </style>
+    <title>BLIND//SPOT ── 三部の試作</title>
+    <!-- 三部の写しの尋問を、一話ぶん遊べる試作（中身は叩き台：設定メモ.md「安藤の一話」）
+         3D の写しは 3d/stage.js（元は tools/3d/stage.src.js）、しくみは js/trial.js、台本は js/trial-ando.js、自由入力は js/ask.js -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/trial.css" />
   </head>
   <body>
-    <header>
-      <div id="tabs"></div>
-      <div class="tr">逆探知<span class="bar"><i id="trace"></i></span><span id="traceN">0%</span></div>
-      <button id="reset" type="button">最初から</button>
-    </header>
-    <div id="top">
-      <div id="figbox">
-        <svg id="fig" viewBox="0 0 74 96" aria-hidden="true">
-          <g class="p limbs"><path d="M24 36 L12 58 M50 36 L62 58 M30 62 L26 92 M44 62 L48 92" /></g>
-          <circle class="p head" cx="37" cy="14" r="10" />
-          <path class="p body" d="M25 30 Q37 25 49 30 L46 62 L28 62 Z" />
-          <g class="face"><circle cx="33" cy="13" r="1.3" fill="#0b0f12" /><circle cx="41" cy="13" r="1.3" fill="#0b0f12" /><path d="M33 18 Q37 20 41 18" stroke="#0b0f12" stroke-width="1.2" fill="none" /></g>
-        </svg>
-        <div id="card"></div>
+    <div id="app">
+      <!-- 写し（3D） -->
+      <div id="stage"></div>
+      <div id="vignette"></div>
+      <div id="frame"><i></i><i></i><i></i><i></i><span class="fr-tag" id="frTag">SUBJECT</span></div>
+      <div id="stress"><span>緊張</span><div class="st-bar"><i id="stressBar"></i></div><b id="stressN">12</b></div>
+
+      <!-- 上の帯 -->
+      <header id="hud">
+        <div class="addr"><i class="led"></i><span>uzu://mind</span><b id="addrCode">──</b></div>
+        <div class="trace" id="traceBox"><span>逆探知</span><div class="meter"><i id="trace"></i></div><b id="traceN">0%</b></div>
+        <button id="bSound" type="button" class="ico" aria-label="音">♪</button>
+        <button id="bLog" type="button" class="ico" aria-label="これまでの会話">≡</button>
+      </header>
+      <nav id="minds"></nav>
+
+      <!-- 名札 -->
+      <div id="plate">
+        <div class="pl-code" id="plCode"></div>
+        <div class="pl-name" id="plName"></div>
+        <div class="pl-sync"><span>一致率</span><b id="plSync"></b></div>
+        <div class="pl-human" id="plHuman"><i data-k="手足"></i><i data-k="頭"></i><i data-k="体"></i><i data-k="顔"></i></div>
       </div>
-      <div id="testbox">
-        <div id="tTitle"></div>
-        <div id="tLine"></div>
-        <div class="trow"><button class="nav" id="prev" type="button">‹</button><div id="tDots"></div><button class="nav" id="next" type="button">›</button></div>
-        <div class="trow"><button id="press" type="button">ゆさぶる</button><button id="show" type="button">つきつける</button></div>
+
+      <!-- 先読み（頭の上に浮かぶ） -->
+      <div id="predict"><span class="pr-tag">PREDICT</span><span class="pr-text" id="prText"></span></div>
+
+      <!-- 演出 -->
+      <div id="fx">
+        <div id="flash"></div>
+        <div id="cutin"><div class="band"><span class="ci-cmd">&gt; show</span><b id="ciName"></b></div></div>
+        <div id="stamp"><b id="stampMain"></b><span id="stampSub"></span></div>
+        <div id="toasts"></div>
+      </div>
+
+      <!-- 下の操作 -->
+      <section id="panel">
+        <div id="testimony">
+          <div class="ts-head"><span class="ts-tag">証言</span><b id="tsTitle"></b><span id="tsCount"></span></div>
+          <div class="ts-body">
+            <button id="prev" type="button" class="nav" aria-label="前の一文">‹</button>
+            <p id="tsLine"></p>
+            <button id="next" type="button" class="nav" aria-label="次の一文">›</button>
+          </div>
+          <div class="ts-dots" id="tsDots"></div>
+        </div>
+
+        <div id="dialog">
+          <div class="dl-who" id="dlWho"></div>
+          <p class="dl-text" id="dlText"></p>
+          <i class="dl-next" id="dlNext">▼</i>
+        </div>
+
+        <div id="actions">
+          <button id="aPress" type="button" class="act press"><span>ゆさぶる</span></button>
+          <button id="aShow" type="button" class="act show"><span>つきつける</span></button>
+          <button id="aRec" type="button" class="act sub"><span>記録</span><em id="recN">0</em></button>
+          <button id="aMemo" type="button" class="act sub"><span>メモ</span><em id="memoN">0</em></button>
+        </div>
+        <div id="chips"></div>
+        <form id="prompt" autocomplete="off">
+          <label for="q" id="ps1">you&gt;</label>
+          <input id="q" placeholder="写しに聞く（自由に打てる）" enterkeyhint="send" />
+          <button type="submit" aria-label="聞く">↵</button>
+        </form>
+      </section>
+
+      <!-- 記録・メモ -->
+      <div id="sheet">
+        <div class="sh-in">
+          <div class="sh-head"><b id="shTitle"></b><div class="sh-tabs" id="shTabs"></div><button type="button" id="shClose" class="ico">×</button></div>
+          <div id="tray"><div class="slot" data-i="0"></div><span>＋</span><div class="slot" data-i="1"></div><button type="button" id="trayGo">並べる</button></div>
+          <div class="sh-body" id="shBody"></div>
+          <div class="sh-foot" id="shFoot"></div>
+        </div>
+      </div>
+
+      <!-- これまでの会話 -->
+      <div id="backlog"><div class="bl-in"><div class="sh-head"><b>これまでの会話</b><button type="button" id="blClose" class="ico">×</button></div><div class="bl-body" id="blBody"></div></div></div>
+
+      <!-- 最初の画面 -->
+      <div id="boot">
+        <div class="bt-in">
+          <div class="bt-logo">BLIND<i>//</i>SPOT</div>
+          <div class="bt-sub">三部 試作 ── 安藤の一話</div>
+          <pre class="bt-log" id="btLog"></pre>
+          <button type="button" id="btGo">接続する</button>
+          <div class="bt-note">タップで接続（音が出ます）</div>
+        </div>
       </div>
     </div>
-    <div id="log"></div>
-    <div id="chips"></div>
-    <div id="ghost"></div>
-    <form id="f" autocomplete="off"><input id="q" placeholder="写しに質問する" enterkeyhint="send" /><button>聞く</button></form>
-    <div id="bar"><button id="bRec" type="button">記録</button><button id="bMemo" type="button">メモ</button></div>
-    <div id="sheet">
-      <div id="sheetIn">
-        <div class="sh"><span id="sheetHead"></span><span id="sheetTools"></span><button id="sheetClose" type="button">閉じる</button></div>
-        <div id="sheetBody"></div>
-      </div>
-    </div>
+    <script src="3d/stage.js"></script>
     <script src="js/ask.js"></script>
     <script src="js/trial.js"></script>
     <script src="js/trial-ando.js"></script>
-    <script>TRIAL.start(TRIAL_ANDO);</script>
+    <script>TRIAL.boot(TRIAL_ANDO);</script>
   </body>
 </html>
