@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>写しの声 聞きくらべ — BLIND//SPOT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#05090a; --panel:#0a1412; --line:#1d3a32; --fg:#cfe9df; --dim:#6f8f84; --accent:#3dffa8; --voice:#8fc8ff; --alert:#ff4d6a; --warn:#ffc14d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: "BIZ UDGothic", sans-serif; font-size: 14px; line-height: 1.7; }
+  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  main { max-width: 560px; margin: 0 auto; padding: 22px 14px 80px; }
+  h1 { font-family: "DotGothic16", monospace; font-weight: 400; font-size: 20px; letter-spacing: .08em; color: var(--accent); margin: 0 0 4px; }
+  .sub { color: var(--dim); font-size: 12px; margin: 0 0 18px; }
+  .note { border: 1px solid var(--line); background: var(--panel); padding: 12px 14px; font-size: 13px; margin-bottom: 22px; }
+  .note b { color: var(--accent); font-weight: 400; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 10px 0 2px; font-size: 10px; text-align: center; color: var(--dim); }
+  .steps i { display: block; height: 4px; margin-bottom: 4px; background: var(--accent); }
+  .steps span:nth-child(1) i { opacity: .2 } .steps span:nth-child(2) i { opacity: .4 } .steps span:nth-child(3) i { opacity: .6 } .steps span:nth-child(4) i { opacity: .8 }
+  h2 { font-family: "DotGothic16", monospace; font-weight: 400; font-size: 16px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  h2 small { color: var(--dim); font-size: 11px; margin-left: 8px; }
+  .card { position: relative; border: 1px solid var(--line); background: linear-gradient(180deg, #0c1916, #08110f); padding: 12px 12px 10px; margin-bottom: 14px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+  .card.pick { border-color: var(--accent); box-shadow: inset 0 0 0 1px rgba(61,255,168,.25); }
+  .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .head b { font-size: 16px; font-weight: 700; }
+  .head .tag { font-size: 10px; letter-spacing: .1em; padding: 1px 6px; border: 1px solid var(--line); color: var(--dim); }
+  .head .ok { color: var(--accent); border-color: rgba(61,255,168,.4); }
+  .head .warn { color: var(--warn); border-color: rgba(255,193,77,.4); }
+  .desc { color: var(--dim); font-size: 12px; margin: 2px 0 8px; }
+  .row { display: grid; grid-template-columns: repeat(5, 1fr) 1.4fr; gap: 5px; margin-bottom: 8px; }
+  button { font: inherit; color: var(--fg); background: #0d1d19; border: 1px solid var(--line); padding: 7px 4px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:active { transform: translateY(1px); }
+  .row button { font-size: 11px; }
+  .row button.all { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  button.on { border-color: var(--voice); color: var(--voice); box-shadow: 0 0 10px rgba(143,200,255,.35); }
+  .lines { list-style: none; margin: 0; padding: 0; border-top: 1px dashed var(--line); }
+  .lines li { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: start; padding: 6px 0; border-bottom: 1px dashed #13271f; cursor: pointer; }
+  .lines li .st { font-size: 10px; color: var(--dim); text-align: center; border: 1px solid var(--line); padding: 1px 0; }
+  .lines li.on { color: var(--voice); }
+  .lines li.on .st { color: var(--voice); border-color: var(--voice); }
+  .pickbtn { margin-top: 8px; width: 100%; font-size: 12px; color: var(--dim); }
+  .card.pick .pickbtn { color: var(--accent); border-color: var(--accent); }
+  .os { border: 1px dashed var(--line); padding: 10px 12px; margin-bottom: 14px; }
+  .os p { margin: 0 0 8px; color: var(--dim); font-size: 12px; }
+  .os .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  #result { position: sticky; bottom: 10px; margin-top: 26px; border: 1px solid var(--accent); background: #071310; padding: 10px 12px; font-size: 13px; }
+  #result b { color: var(--accent); font-weight: 400; }
+  footer { margin-top: 26px; color: var(--dim); font-size: 11px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>写しの声 聞きくらべ</h1>
+  <p class="sub">BLIND//SPOT 三部 ／ 安藤の一話の台詞で</p>
+
+  <div class="note">
+    うそを崩すたびに、写しは人の形に近づきます。声も同じように、<b>段0 は抑揚なし（AI の棒読み）</b>から始めて、崩すたびに抑揚を強め、<b>段3・段4 で感情の型（怒り・悲しみなど）</b>に入れかえています。
+    <div class="steps"><span><i></i>段0 光</span><span><i></i>段1 手足</span><span><i></i>段2 頭</span><span><i></i>段3 体</span><span><i></i>段4 顔</span></div>
+    上の段ボタンは同じ台詞を段ごとに、「通して聞く」は段0→4 を続けて鳴らします。下の台詞は、ゲームの中で出る段のまま並べています。気に入った声は「これにする」を押してください。選んだものが一番下に出ます。
+  </div>
+
+  <h2>安藤 樹里<small>30代・経理。逆ギレして、最後は折れる</small></h2>
+  <div id="ando"></div>
+
+  <h2>石田 航<small>取締役の息子。落ち着きがない。最後に「二番目でも」</small></h2>
+  <div id="wataru"></div>
+
+  <h2>いまの読み上げ<small>端末に入っている声（くらべる用）</small></h2>
+  <div class="os">
+    <p>試作にいま入っている声です。端末によって声が変わります（iPhone なら Kyoko・Otoya など）。抑揚と感情は変えられず、高さと速さだけです。</p>
+    <div class="btns">
+      <button type="button" data-os="知らないわよ！ 本当に6時に出たの！|f">安藤の台詞</button>
+      <button type="button" data-os="悪いのは、全部おれです。|m">航の台詞</button>
+    </div>
+  </div>
+
+  <div id="result">選んだ声：<b id="rsText">まだ</b></div>
+
+  <footer>
+    音声：VOICEVOX:冥鳴ひまり、VOICEVOX:中部つるぎ、VOICEVOX:暁記ミタマ、VOICEVOX:九州そら、VOICEVOX:夜語トバリ、VOICEVOX:玄野武宏、VOICEVOX:白上虎太郎、VOICEVOX:雀松朱司、VOICEVOX:離途
+  </footer>
+</main>
+<script>
+const LINES = {
+  ando: {
+    same: "知らないわよ！ 本当に6時に出たの！",
+    scenes: [
+      [0, "6時に会社を出たわ。記録のとおりよ。"],
+      [1, "……7時前よ。たぶん。"],
+      [2, "…………。……一人じゃ、なかったわ。"],
+      [3, "取締役の息子よ？ 断れるわけないじゃない。"],
+      [4, "人の記憶を勝手にのぞいて、何様のつもり！？ あなたたちのほうが、よっぽど汚いじゃない！"],
+      [4, "あの人は、いい人よ。……それだけ。"],
+    ],
+  },
+  wataru: {
+    same: "悪いのは、全部おれです。",
+    scenes: [
+      [0, "その夜は、ずっと家で飲んでました。"],
+      [1, "え、え、なんですか。それ、おれ関係あります？"],
+      [2, "……3列目は、首が痛いんですよ。……観ました。"],
+      [3, "安藤さんが、そう言ったなら。そうです。おれが誘いました。"],
+      [4, "……やっぱり、そうですよね。二番目でも、よかったんですけど。"],
+    ],
+  },
+};
+const CANDS = {
+  ando: [
+    { id: "himari", name: "冥鳴ひまり", desc: "落ち着いた低めの声。感情の型はなく、抑揚の強さだけで変わる", ok: "ゲーム可・申請なし" },
+    { id: "tsurugi", name: "中部つるぎ", desc: "怒り・おどおど・「絶望と敗北」の型がある。逆ギレと崩れが一番はっきり出る", ok: "ゲーム可・申請なし" },
+    { id: "mitama", name: "暁記ミタマ", desc: "怒り・哀しみ・ささやきの型", ok: "商用可（細かい規約は未確認）", warn: 1 },
+    { id: "sora", name: "九州そら", desc: "大人びた声。ツンツン・ささやきの型", ok: "ゲーム可・申請なし" },
+    { id: "tobari", name: "夜語トバリ", desc: "静かな声。哀しみ・呆れの型（怒りの代わりに呆れ）", ok: "商用可（細かい規約は未確認）", warn: 1 },
+  ],
+  wataru: [
+    { id: "kurono", name: "玄野武宏", desc: "若い男の人。ツンギレ・悲しみの型", ok: "商用可（細かい規約は未確認）", warn: 1 },
+    { id: "kotaro", name: "白上虎太郎", desc: "少年っぽい声。びくびく・びえーんの型。頼りなさが出る", ok: "商用可（細かい規約は未確認）", warn: 1 },
+    { id: "suzumatsu", name: "雀松朱司", desc: "落ち着いた若い男の人。型はなく、抑揚の強さだけ", ok: "商用可（細かい規約は未確認）", warn: 1 },
+    { id: "rito", name: "離途", desc: "低めの男の人。シリアスの型", ok: "商用可（細かい規約は未確認）", warn: 1 },
+  ],
+};
+const audio = new Audio();
+let lit = null, queue = [];
+function light(el) { lit?.classList.remove("on"); lit = el; el?.classList.add("on"); }
+function play(src, el) {
+  speechSynthesis?.cancel();
+  queue = [];
+  audio.src = src; audio.play(); light(el);
+}
+audio.onended = () => { if (queue.length) { const [s, e] = queue.shift(); audio.src = s; audio.play(); light(e); } else light(null); };
+const pick = JSON.parse(localStorage.getItem("bs-voice-pick") || "{}");
+function showPick() {
+  const a = CANDS.ando.find(c => c.id === pick.ando)?.name, w = CANDS.wataru.find(c => c.id === pick.wataru)?.name;
+  document.getElementById("rsText").textContent = a || w ? `安藤＝${a || "まだ"} ／ 航＝${w || "まだ"}` : "まだ";
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("pick", pick[c.dataset.who] === c.dataset.id));
+}
+for (const who of ["ando", "wataru"]) {
+  const box = document.getElementById(who), L = LINES[who];
+  for (const c of CANDS[who]) {
+    const card = document.createElement("div");
+    card.className = "card"; card.dataset.who = who; card.dataset.id = c.id;
+    const f = i => `voice/test/${c.id}_${i}.mp3`;
+    card.innerHTML = `<div class="head"><b>${c.name}</b><span class="tag ${c.warn ? "warn" : "ok"}">${c.ok}</span></div>
+      <div class="desc">${c.desc}</div>
+      <div class="desc">「${L.same}」</div>
+      <div class="row">${[0, 1, 2, 3, 4].map(i => `<button type="button" data-i="${i}">段${i}</button>`).join("")}<button type="button" class="all">通して聞く</button></div>
+      <ul class="lines">${L.scenes.map(([s, t], k) => `<li data-k="${k}"><span class="st">段${s}</span><span>${t}</span></li>`).join("")}</ul>
+      <button type="button" class="pickbtn">これにする</button>`;
+    const bs = [...card.querySelectorAll(".row button[data-i]")];
+    bs.forEach(b => (b.onclick = () => play(f(b.dataset.i), b)));
+    card.querySelector(".all").onclick = () => { play(f(0), bs[0]); queue = [1, 2, 3, 4].map(i => [f(i), bs[i]]); };
+    card.querySelectorAll(".lines li").forEach(li => (li.onclick = () => play(f(5 + +li.dataset.k), li)));
+    card.querySelector(".pickbtn").onclick = () => { pick[who] = c.id; localStorage.setItem("bs-voice-pick", JSON.stringify(pick)); showPick(); };
+    box.append(card);
+  }
+}
+showPick();
+document.querySelectorAll("[data-os]").forEach(b => (b.onclick = () => {
+  audio.pause(); light(b);
+  const [t, sex] = b.dataset.os.split("|"), u = new SpeechSynthesisUtterance(t);
+  u.lang = "ja-JP";
+  const vs = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang));
+  const re = sex === "m" ? /otoya|ichiro|keita|hattori|male|男性/i : /kyoko|haruka|ayumi|nanami|female|女性/i;
+  u.voice = vs.find(v => re.test(v.name)) || vs[0] || null;
+  u.onend = () => light(null);
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}));
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+{
+ "lines": {
+  "ando": [
+   {
+    "stage": 0,
+    "mood": "calm",
+    "t": "知らないわよ！ 本当に6時に出たの！"
+   },
+   {
+    "stage": 1,
+    "mood": "calm",
+    "t": "知らないわよ！ 本当に6時に出たの！"
+   },
+   {
+    "stage": 2,
+    "mood": "nervous",
+    "t": "知らないわよ！ 本当に6時に出たの！"
+   },
+   {
+    "stage": 3,
+    "mood": "angry",
+    "t": "知らないわよ！ 本当に6時に出たの！"
+   },
+   {
+    "stage": 4,
+    "mood": "angry",
+    "t": "知らないわよ！ 本当に6時に出たの！"
+   },
+   {
+    "stage": 0,
+    "mood": "calm",
+    "t": "6時に会社を出たわ。記録のとおりよ。"
+   },
+   {
+    "stage": 1,
+    "mood": "calm",
+    "t": "……7時前よ。たぶん。"
+   },
+   {
+    "stage": 2,
+    "mood": "sad",
+    "t": "…………。……一人じゃ、なかったわ。"
+   },
+   {
+    "stage": 3,
+    "mood": "nervous",
+    "t": "取締役の息子よ？ 断れるわけないじゃない。"
+   },
+   {
+    "stage": 4,
+    "mood": "angry",
+    "t": "人の記憶を勝手にのぞいて、何様のつもり！？ あなたたちのほうが、よっぽど汚いじゃない！"
+   },
+   {
+    "stage": 4,
+    "mood": "sad",
+    "t": "あの人は、いい人よ。……それだけ。"
+   }
+  ],
+  "wataru": [
+   {
+    "stage": 0,
+    "mood": "calm",
+    "t": "悪いのは、全部おれです。"
+   },
+   {
+    "stage": 1,
+    "mood": "calm",
+    "t": "悪いのは、全部おれです。"
+   },
+   {
+    "stage": 2,
+    "mood": "nervous",
+    "t": "悪いのは、全部おれです。"
+   },
+   {
+    "stage": 3,
+    "mood": "sad",
+    "t": "悪いのは、全部おれです。"
+   },
+   {
+    "stage": 4,
+    "mood": "sad",
+    "t": "悪いのは、全部おれです。"
+   },
+   {
+    "stage": 0,
+    "mood": "calm",
+    "t": "その夜は、ずっと家で飲んでました。"
+   },
+   {
+    "stage": 1,
+    "mood": "nervous",
+    "t": "え、え、なんですか。それ、おれ関係あります？"
+   },
+   {
+    "stage": 2,
+    "mood": "nervous",
+    "t": "……3列目は、首が痛いんですよ。……観ました。"
+   },
+   {
+    "stage": 3,
+    "mood": "sad",
+    "t": "安藤さんが、そう言ったなら。そうです。おれが誘いました。"
+   },
+   {
+    "stage": 4,
+    "mood": "sad",
+    "t": "……やっぱり、そうですよね。二番目でも、よかったんですけど。"
+   }
+  ]
+ },
+ "cands": [
+  {
+   "id": "himari",
+   "who": "ando",
+   "styles": {
+    "calm": 14
+   }
+  },
+  {
+   "id": "tsurugi",
+   "who": "ando",
+   "styles": {
+    "calm": 94,
+    "sad": 98,
+    "angry": 95,
+    "nervous": 97
+   }
+  },
+  {
+   "id": "mitama",
+   "who": "ando",
+   "styles": {
+    "calm": 122,
+    "sad": 124,
+    "angry": 123,
+    "nervous": 125
+   }
+  },
+  {
+   "id": "kurono",
+   "who": "wataru",
+   "styles": {
+    "calm": 11,
+    "sad": 41,
+    "angry": 40,
+    "nervous": 41
+   }
+  },
+  {
+   "id": "kotaro",
+   "who": "wataru",
+   "styles": {
+    "calm": 12,
+    "sad": 35,
+    "angry": 34,
+    "nervous": 33
+   }
+  },
+  {
+   "id": "suzumatsu",
+   "who": "wataru",
+   "styles": {
+    "calm": 52
+   }
+  },
+  {
+   "id": "sora",
+   "who": "ando",
+   "styles": {
+    "calm": 16,
+    "sad": 19,
+    "angry": 18,
+    "nervous": 16
+   }
+  },
+  {
+   "id": "tobari",
+   "who": "ando",
+   "styles": {
+    "calm": 118,
+    "sad": 120,
+    "angry": 121,
+    "nervous": 118
+   }
+  },
+  {
+   "id": "rito",
+   "who": "wataru",
+   "styles": {
+    "calm": 99,
+    "sad": 101,
+    "angry": 101,
+    "nervous": 99
+   }
+  }
+ ]
+}
