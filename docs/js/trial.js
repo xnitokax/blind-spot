@@ -253,8 +253,9 @@ var TRIAL = (() => {
   async function line(sp, text, opt = {}) {
     const box = $("dialog");
     box.className = `${sp.cls} ${opt.cls || ""}`;
-    $("dlWho").textContent = sp.who;
-    const el = $("dlText");
+    $("dlWho").textContent = opt.target ? `${sp.who} ── 証言中` : sp.who;
+    const el = opt.target || $("dlText");
+    if (opt.target) $("dlText").textContent = "";
     el.textContent = "";
     S.backlog.push({ cls: sp.cls, who: sp.who, text });
     // 写しの台詞は、声でも読む（ほかの人の台詞に移ったら止める）
@@ -263,7 +264,7 @@ var TRIAL = (() => {
     // 一文字ずつ
     await new Promise(res => {
       let n = 0;
-      const step = opt.cls === "blind" ? 70 : sp.cls === "sys" ? 12 : 26;
+      const step = opt.cls === "blind" ? 70 : opt.target ? 34 : sp.cls === "sys" ? 12 : 26;
       const id = setInterval(() => {
         n++;
         el.textContent = text.slice(0, n);
@@ -319,6 +320,39 @@ var TRIAL = (() => {
       if (a.end) await ending();
       render();
     }
+    await recite();
+  }
+
+  // 証言：はじめに写しが頭から読む（証言開始）→ 読み終わったら尋問（ゆさぶる・つきつける）
+  async function recite(again) {
+    if (!S.cur || S.ended || S.reciting) return;
+    const tid = curTestId(), k = `${S.cur}:${tid}`;
+    if (!again && S.recited.has(k)) return;
+    S.recited.add(k);
+    const t = curTest(), sp = speakerOf(curMind().short);
+    S.reciting = true;
+    app().classList.add("reciting");
+    SND.play("extract");
+    stamp("証言開始", t.title, "test");
+    S.sel[S.cur] = 0;
+    render();
+    $("tsLine").textContent = "";
+    await wait(1500);
+    for (let i = 0; i < t.lines.length; i++) {
+      S.sel[S.cur] = i;
+      render();
+      await line(sp, `「${t.lines[i].t}」`, { target: $("tsLine"), cls: "recite" });
+    }
+    S.sel[S.cur] = 0;
+    S.reciting = false;
+    app().classList.remove("reciting");
+    render();
+    if (again) return;
+    SND.play("show");
+    stamp("尋問開始", "CROSS-EXAMINATION", "cross");
+    await wait(1300);
+    if (!S.crossed && D.crossFirst) await say(D.crossFirst);
+    S.crossed = true;
   }
   function addRecord(id) {
     if (S.have.has(id)) return;
@@ -726,7 +760,10 @@ var TRIAL = (() => {
     $("tsCount").textContent = `${i + 1} / ${t.lines.length}`;
     const tl = $("tsLine");
     const txt = `「${t.lines[i].t}」`;
-    if (tl.textContent !== txt) { tl.textContent = txt; flashCls(tl, "swap", 400); }
+    const unheard = !S.reciting && !S.recited.has(`${S.cur}:${tid}`);
+    $("testimony").classList.toggle("unheard", unheard);
+    if (unheard) tl.textContent = "── 証言前 ──";
+    else if (!S.reciting && tl.textContent !== txt) { tl.textContent = txt; flashCls(tl, "swap", 400); }
     tl.classList.toggle("broke", S.broke.has(key(tid, i)));
     $("testimony").classList.toggle("done", S.doneTests.has(`${S.cur}:${tid}`));
     $("tsDots").innerHTML = t.lines.map((_, j) => `<i class="${j === i ? "on" : ""}${S.broke.has(key(tid, j)) ? " x" : ""}"></i>`).join("");
@@ -741,6 +778,7 @@ var TRIAL = (() => {
     lock(true);
     S.fresh = null;
     await go(id);
+    await recite();
     lock(false);
     render();
   }
@@ -748,6 +786,9 @@ var TRIAL = (() => {
     const t = curTest();
     S.sel[S.cur] = ((S.sel[S.cur] || 0) + d + t.lines.length) % t.lines.length;
     render();
+    // 尋問中に一文を選ぶと、写しがその一文をもう一度言う
+    const ln = t.lines[S.sel[S.cur]];
+    if (!S.busy && !S.broke.has(key(curTestId(), S.sel[S.cur]))) VOICE.speak(ln.t, curMind().voice);
   }
   function openLog() {
     $("blBody").innerHTML = S.backlog
@@ -758,6 +799,7 @@ var TRIAL = (() => {
   }
 
   function bind() {
+    $("tsAgain").onclick = async () => { if (S.busy || S.ended) return; lock(true); await recite(true); lock(false); render(); };
     $("prev").onclick = () => step(-1);
     $("next").onclick = () => step(1);
     $("aPress").onclick = press;
@@ -801,7 +843,7 @@ var TRIAL = (() => {
     S = {
       cur: null, test: {}, sel: {}, have: new Set(D.have), freshRec: new Set(), broke: new Set(), doneTests: new Set(), human: {}, trace: 0,
       memo: [...D.memo], wrong: {}, idle: {}, unlocked: new Set(), entered: new Set(), asked: new Set(), mode: null, pick: [], target: null,
-      busy: false, ended: false, fresh: null, backlog: [], count: { press: 0, show: 0, ask: 0, blind: 0 },
+      busy: false, ended: false, fresh: null, recited: new Set(), reciting: false, crossed: false, backlog: [], count: { press: 0, show: 0, ask: 0, blind: 0 },
     };
     for (const [id, m] of Object.entries(D.minds)) S.test[id] = m.first;
   }
@@ -810,6 +852,7 @@ var TRIAL = (() => {
     await go(D.start, true);
     render();
     await say(D.intro);
+    await recite();
     lock(false);
     render();
   }
