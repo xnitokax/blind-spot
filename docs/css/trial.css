@@ -223,11 +223,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pl-sync { font-size: 11px; color: var(--dim); display: flex; gap: 6px; align-items: baseline; }
 .pl-sync b { font-family: var(--lat); font-size: 15px; color: var(--accent); font-weight: 400; letter-spacing: 0.05em; }
 #app.crude .pl-sync b { color: var(--warn); }
-.pl-human { display: flex; gap: 3px; margin-top: 4px; }
+.pl-human { display: flex; gap: 3px; margin-top: 5px; align-items: center; }
+.pl-human span { font-family: var(--lat); font-size: 10px; letter-spacing: 0.14em; color: #8a6a58; margin-right: 4px; }
 .pl-human i { position: relative; width: 36px; height: 6px; background: #2a1810; transform: skewX(var(--skew)); }
-.pl-human i::after { content: attr(data-k); position: absolute; left: 2px; top: 7px; font-size: 9px; font-style: normal; color: #6a4f42; letter-spacing: 0.05em; transform: skewX(12deg); }
 .pl-human i.on { background: var(--ink); box-shadow: 0 0 8px rgba(255, 240, 230, 0.5); }
-.pl-human i.on::after { color: var(--ink); }
 .pl-human i.just { animation: just 1.4s; }
 @keyframes just { 0%, 40% { background: var(--accent); box-shadow: 0 0 14px var(--accent); } }
 
@@ -273,7 +272,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes flashO { 0% { opacity: 0.6; background: var(--accent); } 100% { opacity: 0; background: var(--accent); } }
 @keyframes flashI { 0% { opacity: 1; background: #000; mix-blend-mode: difference; } 12% { opacity: 1; background: #fff; mix-blend-mode: difference; } 24% { opacity: 0; } 100% { opacity: 0; } }
 
-/* つきつける：画面を斜めに切る帯。下に黒、上にオレンジ、呼び名と記録の名前 */
+/* 差しこむ：画面を斜めに切る帯。下に黒、上にオレンジ、呼び名と記録の名前 */
 #cutin { position: absolute; inset: 0; opacity: 0; }
 #cutin.on { opacity: 1; }
 #cutin .ci-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); opacity: 0; }
@@ -319,7 +318,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes ciIn { 0% { transform: rotate(-9deg) translateX(-120%); } 20% { transform: rotate(-9deg) translateX(0); } 80% { transform: rotate(-9deg) translateX(3%); } 100% { transform: rotate(-9deg) translateX(130%); } }
 @keyframes ciWord { 0% { transform: rotate(-9deg) translateX(140%); } 22% { transform: rotate(-9deg) translateX(0); } 80% { transform: rotate(-9deg) translateX(-4%); } 100% { transform: rotate(-9deg) translateX(-160%); } }
 
-/* はんこ：崩れた・予測の外・推理・証言開始 */
+/* はんこ：BREAK・予測の外・推理・出力開始・解析開始 */
 #stamp { position: absolute; left: 0; right: 0; top: 27%; height: 150px; display: grid; place-items: center; opacity: 0; }
 #stamp .st-burst {
   position: absolute;
@@ -345,9 +344,48 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #stamp span { display: block; font-family: var(--lat); font-size: 14px; letter-spacing: 0.4em; color: var(--accent); margin-top: 2px; transform: rotate(-6deg); }
 #stamp.on { animation: stamp 1.9s forwards; }
 #stamp.on .st-burst { animation: burst 1.9s forwards; }
-#stamp.break b { text-shadow: 4px 4px 0 var(--alert), 7px 7px 0 #000; }
-#stamp.break .st-burst { background: var(--alert); }
-#stamp.break span { color: var(--alert); }
+/* BREAK：飾りの爆発はなし。細い字が横に裂けて、ずれて、消える（2026/12/22 nitoka「崩れたとかダサい」） */
+#stamp.break .st-burst, #stamp.break span { display: none; }
+#stamp.break b {
+  font-family: var(--lat);
+  font-size: 64px;
+  letter-spacing: 0.18em;
+  color: var(--ink);
+  text-shadow: -3px 0 0 var(--alert), 3px 0 0 var(--accent);
+  transform: skewX(-12deg);
+}
+#stamp.break::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 12px var(--accent);
+  transform: scaleX(0);
+}
+#stamp.break.on { animation: stampQuick 1.5s forwards; }
+#stamp.break.on b { animation: tearText 1.5s steps(1) forwards; }
+#stamp.break.on::before { animation: tearLine 1.5s forwards; }
+@keyframes stampQuick { 0% { opacity: 0; } 6% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tearText {
+  0% { clip-path: inset(44% 0 44% 0); transform: skewX(-12deg) translateX(-30px); }
+  8% { clip-path: inset(0 0 52% 0); transform: skewX(-12deg) translateX(6px); }
+  14% { clip-path: inset(0 0 0 0); transform: skewX(-12deg); }
+  60% { clip-path: inset(0 0 0 0); transform: skewX(-12deg); }
+  66% { clip-path: inset(0 0 58% 0); transform: skewX(-12deg) translateX(14px); }
+  72% { clip-path: inset(48% 0 0 0); transform: skewX(-12deg) translateX(-18px); }
+  80%, 100% { clip-path: inset(50% 0 50% 0); transform: skewX(-12deg); }
+}
+@keyframes tearLine { 0% { transform: scaleX(0); opacity: 1; } 10% { transform: scaleX(1); opacity: 1; } 30% { opacity: 0.15; } 100% { transform: scaleX(1); opacity: 0; } }
+/* 写しの画面も、横に裂ける */
+#app.tear #stage { animation: tearStage 0.7s steps(1); }
+@keyframes tearStage {
+  0% { clip-path: inset(0 0 55% 0); transform: translateX(-12px); filter: hue-rotate(-20deg) saturate(1.6); }
+  15% { clip-path: inset(45% 0 0 0); transform: translateX(10px); }
+  30% { clip-path: inset(0 0 0 0); transform: translateX(-4px); filter: none; }
+  45% { clip-path: inset(30% 0 40% 0); transform: translateX(6px); }
+  60%, 100% { clip-path: none; transform: none; filter: none; }
+}
 #stamp.blind b { font-family: var(--lat); font-size: 52px; letter-spacing: 0.04em; color: #000; text-shadow: 4px 4px 0 var(--accent); }
 #stamp.blind .st-burst, #stamp.blind .st-burst::after { background: #fff; }
 #stamp.blind span { color: #000; }
@@ -621,6 +659,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bt-log { margin: 30px 0 18px; min-height: 92px; text-align: left; font: 11.5px/1.7 var(--dot); color: var(--dim); white-space: pre-wrap; }
 #btGo { width: 100%; height: 54px; border: 0; background: #000; color: var(--accent); font-family: var(--big); font-size: 19px; letter-spacing: 0.25em; transform: skewX(var(--skew)); outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: 5px 5px 0 var(--accent); }
 #btGo:disabled { opacity: 0.3; }
+.bt-credit { margin-top: 26px; font-size: 10px; letter-spacing: 0.06em; color: #6a4f42; }
 .bt-note { margin-top: 12px; font-size: 11px; color: #6a4f42; }
 
 #end { position: absolute; inset: 0; z-index: 55; display: grid; place-items: center; background: rgba(5, 3, 2, 0.88); backdrop-filter: blur(3px); animation: fade 1.2s; overflow: hidden; }

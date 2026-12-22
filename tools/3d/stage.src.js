@@ -1,9 +1,17 @@
 // =========================================================
 //  三部の写しの 3D（書き出し先：docs/3d/stage.js。tools/3d で `node build.mjs`）
-//    人形は Mixamo の Y Bot（docs/3d/mannequin.glb）、動きは docs/3d/motion/*.glb
-//    写しは、オレンジの光（ホログラム）でできている（2026/12/22 基本色をオレンジに）。うそを崩すたびに、体の一部ずつ「人の形」になる
-//      段：1 手足 → 2 頭 → 3 体つき → 4 顔（目が入って、全身が落ち着いた白になる）
-//      どこが手足・頭・体かは、頂点についている骨（skinIndex）で決める（シェーダーの中で）
+//    写しは、オレンジの光（ホログラム）でできている（2026/12/22 基本色をオレンジに）
+//    うそを崩すたびに、全身がいっしょに切りかわって、鮮明になっていく（2026/12/22 nitoka
+//    「部位が段階的に開放じゃなくて、全体がどんどん切り替わる想定だった。最初は荒い感じのなにかだったり、
+//      いろいろ取ってきたじゃん？それが切り替わってより鮮明になってく」）
+//      段0 目じるしの人（docs/3d/marker.glb）：目じるしの点だけが光る、荒いなにか
+//      段1 白い人形（mannequin.glb）の荒い光：頂点が格子に寄ってカクカク、光が途切れる
+//      段2 白い人形の、鮮明な光
+//      段3 白い人形（光がほとんど抜けて、白い人の形）
+//      段4 人（写しごとに決める。人の人形はまだない（Meshy などで作る）ので、今は白い人形がくっきりするだけ。
+//          人形を足したら FILES に足し、台本の figure で名前を指す。白黒の写真のような質感で、最後に色がにじむ）
+//    人形は Mixamo のもの。骨の名前が同じなので、同じ動き（docs/3d/motion/*.glb）がどれにも使える
+//    人形の作り方は tools/3d/figures.mjs の先頭
 //    呼び出し口：window.STAGE（init・show・human・mood・headScreen・focus・spin）
 //    spin：上をスライドすると、写しが回る（はなすと、しばらくして正面へ戻る）
 // =========================================================
@@ -11,38 +19,47 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
-const HOLO = 0xff8a2e, HOLO_CRUDE = 0xffc078, HOLO_CSS = "255,122,31";
+const HOLO = 0xff8a2e, HOLO_CRUDE = 0xffc078, HOLO_CSS = "255,138,46";
 const BASE = (document.currentScript?.src || location.href).replace(/[^/]*$/, ""); // docs/3d/
 const loader = new GLTFLoader();
 const load = url => new Promise((res, rej) => loader.load(url, res, undefined, rej));
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// 骨 → 区分（0 手足・1 頭・2 体）
-const regionOfBone = name => {
-  const n = name.replace(/^mixamorig:?/, ""); // 読みこむと「:」が消える（mixamorigHead）
-  if (n === "Neck" || n === "Head") return 1;
-  if (/^(Hips|Spine|Spine1|Spine2|LeftShoulder|RightShoulder)$/.test(n)) return 2;
-  return 0;
-};
+// 段ごとの見え方（全身がいっしょに切りかわる）
+//   fig：人形（human は写しごとの「人」）　rough：光の荒さ　grid：形の荒さ（頂点を寄せる格子の幅 m）　solid：光 → 白　dots：目じるしの点だけ光る
+const LOOK = [
+  { fig: "marker", rough: 1.0, grid: 0.06, solid: 0, dots: 1 },
+  { fig: "ybot", rough: 0.8, grid: 0.022, solid: 0, dots: 0 },
+  { fig: "ybot", rough: 0.12, grid: 0, solid: 0.08, dots: 0 },
+  { fig: "ybot", rough: 0, grid: 0, solid: 0.88, dots: 0 },
+  { fig: "human", rough: 0, grid: 0, solid: 1, dots: 0 },
+];
+const FILES = { marker: "marker.glb", ybot: "mannequin.glb" };
 
-let renderer, scene, camera, root, model, mixer, clips = {}, current = null, headBone = null, eyes = null;
-let mats = [], motes, pad, rings;
+let renderer, scene, camera, root, motes, pad, rings;
+const figs = {}; // 名前 → { group, mixer, head, meshes, current, currentName }
+let active = null;
+const clips = {};
 const U = {
   uTime: { value: 0 },
-  uProg: { value: new THREE.Vector3(0, 0, 0) }, // 手足・頭・体の「人の形」の度合い
-  uFace: { value: 0 },
+  uRough: { value: 1 },
+  uGrid: { value: 0.06 },
+  uSolid: { value: 0 },
+  uDots: { value: 1 },
+  uColor: { value: 0 },
   uReveal: { value: -1 }, // この高さ（m）より上は、まだ写っていない
   uGlitch: { value: 0 },
   uCrude: { value: 0 },
   uHolo: { value: new THREE.Color(HOLO) },
-  uUnit: { value: 1 },
 };
 const st = {
   mind: null,
-  prog: [0, 0, 0, 0], // 表示中の度合い（手足・頭・体・顔）
-  goal: [0, 0, 0, 0],
+  opt: {},
+  look: { rough: 1, grid: 0.06, solid: 0, dots: 1 },
+  goal: { rough: 1, grid: 0.06, solid: 0, dots: 1 },
   glitch: 0,
   twitch: 0,
   freezeUntil: 0,
@@ -59,64 +76,64 @@ const st = {
   lastSpin: 0,
 };
 
-function holoMaterial(base) {
-  const m = new THREE.MeshStandardMaterial({ color: base, roughness: 0.62, metalness: 0.0, transparent: true, depthWrite: true });
+// ---------------- 頂点：乱れ（横にずれる）と、荒さ（格子に寄る） ----------------
+const VERT_HEAD = `uniform float uTime; uniform float uGlitch; uniform float uUnit; uniform float uGrid;
+  varying float vWY;`;
+const VERT_SKIN = `
+  float gl = uGlitch * step(0.82, fract(sin(floor(transformed.y / uUnit * 18.0 + uTime * 22.0)) * 43758.5));
+  transformed.x += gl * 0.06 * uUnit;
+  float gq = uGrid * uUnit;
+  if (gq > 0.0001) transformed = mix(transformed, floor(transformed / gq + 0.5) * gq, 0.9);`;
+const VERT_PROJ = `vWY = (modelMatrix * vec4(transformed, 1.0)).y;`;
+function patchVertex(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", `#include <common>\n${VERT_HEAD}`)
+    .replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERT_SKIN}`)
+    .replace("#include <project_vertex>", `#include <project_vertex>\n${VERT_PROJ}`);
+}
+
+function holoMaterial(map, unit) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: map || null, roughness: 0.6, metalness: 0.0, transparent: true, depthWrite: true });
   m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U, { uRegion: { value: new Array(64).fill(0) } });
-    m.userData.shader = sh;
-    sh.vertexShader = sh.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        uniform float uRegion[64]; uniform float uTime; uniform float uGlitch; uniform float uUnit;
-        varying vec3 vReg; varying float vWY;`,
-      )
-      .replace(
-        "#include <skinning_vertex>",
-        `#include <skinning_vertex>
-        vec3 reg = vec3(0.0);
-        for (int k = 0; k < 4; k++) {
-          float r = uRegion[int(skinIndex[k])];
-          float w = skinWeight[k];
-          reg += w * vec3(1.0 - step(0.5, r), step(0.5, r) * (1.0 - step(1.5, r)), step(1.5, r));
-        }
-        vReg = reg;
-        float gl = uGlitch * step(0.82, fract(sin(floor(transformed.y / uUnit * 18.0 + uTime * 22.0)) * 43758.5));
-        transformed.x += gl * 0.06 * uUnit;`,
-      )
-      .replace(
-        "#include <project_vertex>",
-        `#include <project_vertex>
-        vWY = (modelMatrix * vec4(transformed, 1.0)).y;`,
-      );
+    Object.assign(sh.uniforms, U, { uUnit: unit });
+    patchVertex(sh);
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-        uniform vec3 uProg; uniform float uFace; uniform float uTime; uniform float uReveal; uniform float uCrude; uniform vec3 uHolo;
-        varying vec3 vReg; varying float vWY;`,
+        uniform float uTime; uniform float uReveal; uniform float uCrude; uniform vec3 uHolo;
+        uniform float uRough; uniform float uSolid; uniform float uDots; uniform float uColor;
+        varying float vWY;`,
       )
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-        float sumR = max(vReg.x + vReg.y + vReg.z, 0.001);
-        float h = clamp(dot(vReg, uProg) / sumR, 0.0, 1.0);
         vec3 Vd = normalize(vViewPosition);
         float fres = pow(1.0 - clamp(abs(dot(normalize(normal), Vd)), 0.0, 1.0), 2.0);
-        float scan = 0.62 + 0.38 * sin(vWY * 170.0 - uTime * 3.5);
-        float flick = 0.92 + 0.08 * sin(uTime * 31.0) * sin(uTime * 7.3);
+        // 光（ホログラム）：荒いほど、走査線が太く、ちらつき、横の帯が抜け落ちる
+        float rr = clamp(uRough + uCrude * 0.55 * (1.0 - uSolid), 0.0, 1.0);
+        float scan = 0.62 + 0.38 * sin(vWY * mix(170.0, 70.0, rr) - uTime * 3.5);
+        float flick = 1.0 - (0.06 + 0.4 * rr) * (0.5 + 0.5 * sin(uTime * 31.0) * sin(uTime * 7.3));
         vec3 holo = uHolo * (0.22 + fres * 2.1) * scan * flick;
         float a = clamp(0.07 + fres * 0.8, 0.0, 1.0) * (0.7 + 0.3 * scan);
-        if (uCrude > 0.5) {
-          float band = step(0.45, fract(vWY * 21.0 + floor(uTime * 4.0) * 0.37));
-          a *= 0.35 + 0.65 * band;
-          holo *= 0.6 + 0.4 * band;
-        }
-        // 人の形になった部分：光から、落ち着いた白へ。境目は少し光る
-        vec3 solid = gl_FragColor.rgb * mix(vec3(0.93, 0.95, 0.96), vec3(1.0, 0.975, 0.955), uFace);
-        float seam = smoothstep(0.0, 0.5, h) * (1.0 - smoothstep(0.5, 1.0, h));
-        vec3 col = mix(holo, solid, h) + uHolo * seam * 0.6;
-        float alpha = mix(a, 1.0, h);
+        float band = step(0.55 * rr, fract(vWY * 19.0 + floor(uTime * 6.0) * 0.37));
+        a *= mix(1.0, band, rr);
+        holo *= mix(1.0, 0.45 + 0.55 * band, rr);
+        // 目じるしの点だけ光る（目じるしの人の模様の、赤い玉）
+        #ifdef USE_MAP
+          vec3 tx = texture2D(map, vMapUv).rgb;
+          float mk = smoothstep(0.45, 0.62, (tx.r - tx.g) / max(tx.r, 0.02)) * step(0.12, tx.r);
+        #else
+          float mk = 0.0;
+        #endif
+        holo = mix(holo, uHolo * (5.0 * mk + 0.16 + fres * 1.5) * flick * (0.5 + 0.5 * band), uDots);
+        a = mix(a, max(mk, 0.1 + fres * 0.55) * (0.5 + 0.5 * band), uDots);
+        // 白い人の形：明るさだけの、白黒の写真のような質感。uColor で模様の色がにじむ
+        vec3 lit = gl_FragColor.rgb;
+        float gray = dot(lit, vec3(0.3, 0.59, 0.11));
+        vec3 solid = mix(vec3(gray * 1.15 + 0.03) * vec3(1.03, 1.0, 0.96), lit * 1.15, uColor);
+        vec3 col = mix(holo, solid, uSolid) + uHolo * fres * 1.4 * uSolid * (1.0 - uSolid);
+        float alpha = mix(a, 1.0, uSolid);
         float edge = uReveal - vWY;
         if (edge < 0.0) discard;
         col += uHolo * smoothstep(0.08, 0.0, edge) * 2.2;
@@ -124,7 +141,18 @@ function holoMaterial(base) {
         gl_FragColor = vec4(col, alpha);`,
       );
   };
-  mats.push(m);
+  return m;
+}
+// 深さだけを先に書く（体の中の継ぎ目の球が、透けて見えないように）
+function depthMaterial(unit) {
+  const m = new THREE.MeshBasicMaterial({ colorWrite: false });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U, { uUnit: unit });
+    patchVertex(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\nuniform float uReveal; varying float vWY;`)
+      .replace("void main() {", "void main() {\n  if (vWY > uReveal) discard;");
+  };
   return m;
 }
 
@@ -208,6 +236,43 @@ function buildWorld() {
   scene.add(rim);
 }
 
+// 人形を読みこんで、1.72m にそろえ、光の材質にする
+async function loadFig(name) {
+  const gltf = await load(BASE + FILES[name]);
+  const model = gltf.scene;
+  const group = new THREE.Group();
+  group.add(model);
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model, true);
+  const scale = 1.72 / (box.max.y - box.min.y);
+  model.scale.multiplyScalar(scale);
+  model.position.y = -box.min.y * scale;
+  const unit = { value: 1 / scale };
+  const fig = { name, group, model, head: null, pre: [], current: null, currentName: null };
+  const skinned = [];
+  model.traverse(o => o.isSkinnedMesh && skinned.push(o));
+  for (const o of skinned) {
+    const map = o.material?.map || null;
+    o.material = holoMaterial(map, unit);
+    o.frustumCulled = false;
+    o.renderOrder = 2;
+    // 深さだけを書く写し（同じ骨で動く）
+    const d = new THREE.SkinnedMesh(o.geometry, depthMaterial(unit));
+    d.bind(o.skeleton, o.bindMatrix);
+    d.frustumCulled = false;
+    d.renderOrder = 1;
+    o.parent.add(d);
+    fig.pre.push(d);
+  }
+  model.traverse(o => {
+    if (o.isBone && /^mixamorig:?Head$/.test(o.name)) fig.head = o;
+  });
+  fig.mixer = new THREE.AnimationMixer(model);
+  group.visible = false;
+  root.add(group);
+  figs[name] = fig;
+}
+
 async function init(container) {
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -228,88 +293,65 @@ async function init(container) {
   new ResizeObserver(resize).observe(container);
   resize();
   buildWorld();
-
-  const gltf = await load(BASE + "mannequin.glb");
-  model = gltf.scene;
   root = new THREE.Group();
   scene.add(root);
-  root.add(model);
-  model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model, true);
-  const scale = 1.72 / (box.max.y - box.min.y);
-  model.scale.multiplyScalar(scale);
-  model.position.y = -box.min.y * scale;
-  U.uUnit.value = 1 / scale;
-  model.traverse(o => {
-    if (!o.isSkinnedMesh) return;
-    const joints = o.name.includes("Joints");
-    o.material = holoMaterial(joints ? 0x9aa3a8 : 0xe9ecee);
-    o.frustumCulled = false;
-    const reg = o.skeleton.bones.map(b => regionOfBone(b.name));
-    o.material.userData.region = reg;
-    const set = () => {
-      const sh = o.material.userData.shader;
-      if (sh) for (let i = 0; i < reg.length; i++) sh.uniforms.uRegion.value[i] = reg[i];
-    };
-    o.onBeforeRender = set;
-  });
-  model.traverse(o => {
-    if (o.isBone && /^mixamorig:?Head$/.test(o.name)) headBone = o;
-  });
-  mixer = new THREE.AnimationMixer(model);
-  addEyes();
+  await Promise.all(Object.keys(FILES).map(loadFig));
   requestAnimationFrame(loop);
 }
 
-// 目：顔の段で、ふっと入る（Y Bot には顔がない）
-function addEyes() {
-  model.updateMatrixWorld(true);
-  const hp = new THREE.Vector3();
-  headBone.getWorldPosition(hp);
-  const mat = new THREE.MeshBasicMaterial({ color: 0x0b1214, transparent: true, opacity: 0 });
-  eyes = new THREE.Group();
-  for (const sx of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 12, 8), mat);
-    const wp = new THREE.Vector3(hp.x + sx * 0.031, hp.y + 0.075, hp.z + 0.083);
-    headBone.worldToLocal(wp);
-    e.position.copy(wp);
-    e.scale.setScalar(1 / headBone.getWorldScale(new THREE.Vector3()).x);
-    headBone.add(e);
-  }
-  eyes.userData.mat = mat;
-}
-
+// ---------------- 動き ----------------
 async function clip(name) {
   if (!clips[name]) clips[name] = (await load(`${BASE}motion/${name}.glb`)).animations[0];
   return clips[name];
 }
-async function play(name, fade = 0.6) {
-  if (!name) return;
+async function play(name, fade = 0.6, fig = active) {
+  if (!name || !fig) return;
   const c = await clip(name);
-  const a = mixer.clipAction(c);
-  if (current === a) return;
+  const a = fig.mixer.clipAction(c);
+  if (fig.current === a) return;
   a.reset().setEffectiveWeight(1).play();
-  if (current) current.crossFadeTo(a, fade, false);
-  current = a;
+  if (fig.current && fade > 0) fig.current.crossFadeTo(a, fade, false);
+  else if (fig.current) fig.current.stop();
+  fig.current = a;
+  fig.currentName = name;
+}
+
+// ---------------- 段 ----------------
+const figOf = n => {
+  const f = LOOK[n].fig;
+  return figs[f === "human" ? st.opt.human || "ybot" : f];
+};
+function setGoal(n, now) {
+  const L = LOOK[n];
+  st.goal = { rough: L.rough, grid: L.grid, solid: L.solid, dots: L.dots };
+  if (now) st.look = { ...st.goal };
+}
+function activate(fig) {
+  for (const f of Object.values(figs)) f.group.visible = f === fig;
+  active = fig;
 }
 
 // 写しを出す：前の写しを消して、T ポーズのまま下から写しとり、動きに入る
 async function show(id, opt = {}) {
-  st.minds[id] ||= { n: 0 };
+  st.minds[id] = { n: opt.n || 0 };
   const prev = st.mind;
   st.mind = id;
+  st.opt = opt;
   st.motions = opt.motions || {};
   if (prev) await tween(U.uReveal, U.uReveal.value, -0.1, 520);
-  // 段をそのまま写す
   const n = st.minds[id].n;
-  st.goal = [n >= 1, n >= 2, n >= 3, n >= 4].map(Number);
-  st.prog = [...st.goal];
+  setGoal(n, true);
+  U.uColor.value = 0;
   U.uCrude.value = opt.crude ? 1 : 0;
   U.uHolo.value.set(opt.crude ? HOLO_CRUDE : HOLO);
   // T ポーズ（動きを止めて、骨を元の形に）
-  mixer.stopAllAction();
-  current = null;
-  model.traverse(o => o.isSkinnedMesh && o.skeleton.pose());
+  for (const f of Object.values(figs)) {
+    f.mixer.stopAllAction();
+    f.current = null;
+    f.currentName = null;
+    f.model.traverse(o => o.isSkinnedMesh && o.skeleton.pose());
+  }
+  activate(figOf(n));
   await clip(st.motions.calm);
   U.uGlitch.value = 0.6;
   await tween(U.uReveal, -0.1, 2.05, opt.fast ? 700 : 1500, t => (U.uGlitch.value = 0.6 * (1 - t)));
@@ -317,13 +359,22 @@ async function show(id, opt = {}) {
   await play(st.motions.calm, 0.9);
 }
 
-function human(n) {
-  if (!st.mind) return;
+// 段が上がる：全身が一瞬乱れて、写し直される（人形が変わるときは、上から消えて、新しい人形を下から写す）
+async function human(n) {
+  if (!st.mind || st.minds[st.mind].n === n) return;
   st.minds[st.mind].n = n;
-  st.goal = [n >= 1, n >= 2, n >= 3, n >= 4].map(Number);
-  st.glitch = 1;
+  const next = figOf(n);
+  st.glitch = 1.5;
   st.camZGoal = 3.75;
   setTimeout(() => (st.camZGoal = 4.3), 1800);
+  if (next === active) return setGoal(n);
+  const from = active, name = from.currentName || st.motions.calm, time = from.current?.time || 0;
+  await tween(U.uReveal, 2.05, -0.1, 360);
+  activate(next);
+  setGoal(n, true);
+  await play(name, 0, next);
+  if (next.current) next.current.time = time;
+  await tween(U.uReveal, -0.1, 2.05, 900, t => (U.uGlitch.value = 0.8 * (1 - t)));
 }
 
 // 気分：lie（うそ。顔がひきつる）・press（問いつめられる）・blind（予測の外。固まる）・break（崩れる）・calm・final
@@ -335,7 +386,12 @@ function mood(m) {
   if (m === "break") { st.glitch = 1.2; play(M.hurt || M.guard || M.calm, 0.25); back(3200); st.camZGoal = 3.7; setTimeout(() => (st.camZGoal = 4.3), 1500); }
   if (m === "show") { st.glitch = 0.35; }
   if (m === "calm") play(M.calm, 0.8);
-  if (m === "final") { clearTimeout(st.motionBack); play(M.final || M.calm, 1.2); }
+  if (m === "final") {
+    clearTimeout(st.motionBack);
+    play(M.final || M.calm, 1.2);
+    // 最後の一瞬だけ、色がにじむ（模様のある人形のとき）
+    setTimeout(() => tween(U.uColor, 0, 0.85, 2600).then(() => wait(1400)).then(() => tween(U.uColor, 0.85, 0.25, 2200)), 1800);
+  }
 }
 function back(ms) {
   clearTimeout(st.motionBack);
@@ -356,16 +412,16 @@ function focus(on) {
 }
 // 頭の位置（画面の座標。先読みの吹き出しを置く）
 function headScreen() {
-  if (!headBone) return null;
+  const head = active?.head;
+  if (!head) return null;
   const p = new THREE.Vector3();
-  headBone.getWorldPosition(p);
+  head.getWorldPosition(p);
   p.y += 0.12;
   p.project(camera);
   const c = renderer.domElement;
   return { x: ((p.x + 1) / 2) * c.clientWidth, y: ((1 - p.y) / 2) * c.clientHeight };
 }
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
 function tween(u, a, b, ms, each) {
   return new Promise(res => {
     const t0 = performance.now();
@@ -386,18 +442,23 @@ function loop(now) {
   last = now;
   U.uTime.value += dt;
   // 動き（予測の外では、止まる）
-  if (mixer) mixer.update(now < st.freezeUntil ? 0 : dt);
+  if (active) active.mixer.update(now < st.freezeUntil ? 0 : dt);
   // うそ：首が、ひくっと動く
-  if (headBone && st.twitch > 0.001) {
-    headBone.rotation.y += Math.sin(now * 0.045) * 0.09 * st.twitch;
-    headBone.rotation.x += Math.sin(now * 0.031) * 0.05 * st.twitch;
+  const head = active?.head;
+  if (head && st.twitch > 0.001) {
+    head.rotation.y += Math.sin(now * 0.045) * 0.09 * st.twitch;
+    head.rotation.x += Math.sin(now * 0.031) * 0.05 * st.twitch;
     st.twitch *= Math.pow(0.04, dt);
   }
-  // 人の形の度合いを、ゆっくり目標へ
-  for (let i = 0; i < 4; i++) st.prog[i] = lerp(st.prog[i], st.goal[i], 1 - Math.pow(0.12, dt));
-  U.uProg.value.set(st.prog[0], st.prog[1], st.prog[2]);
-  U.uFace.value = st.prog[3];
-  if (eyes) eyes.userData.mat.opacity = clamp01((st.prog[3] - 0.4) / 0.6);
+  // 見え方を、ゆっくり目標へ
+  const k = 1 - Math.pow(0.15, dt);
+  for (const key of ["rough", "grid", "solid", "dots"]) st.look[key] = lerp(st.look[key], st.goal[key], k);
+  U.uRough.value = st.look.rough;
+  U.uGrid.value = st.look.grid;
+  U.uSolid.value = st.look.solid;
+  U.uDots.value = st.look.dots;
+  // 深さの先書きは、点だけの段では使わない（床が体の形に抜けて見えるので）
+  if (active) for (const d of active.pre) d.visible = st.look.dots < 0.5;
   // 乱れ
   st.glitch *= Math.pow(0.08, dt);
   U.uGlitch.value = Math.max(U.uGlitch.value * Math.pow(0.05, dt), st.glitch * (now < st.freezeUntil ? 1 : 0.6));

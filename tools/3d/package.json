@@ -3,6 +3,13 @@
   "private": true,
   "description": "三部の写しの 3D（docs/3d/stage.js）を作る。node build.mjs で書き出す",
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
-  "devDependencies": { "esbuild": "^0.24.0", "three": "0.160.0" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "esbuild": "^0.24.0",
+    "fbx2gltf": "^0.9.7-p1",
+    "three": "0.160.0"
+  }
 }

@@ -38,7 +38,7 @@
         <div class="pl-code" id="plCode"></div>
         <div class="pl-name" id="plName"></div>
         <div class="pl-sync"><span>一致率</span><b id="plSync"></b></div>
-        <div class="pl-human" id="plHuman"><i data-k="手足"></i><i data-k="頭"></i><i data-k="体"></i><i data-k="顔"></i></div>
+        <div class="pl-human" id="plHuman"><span>RES</span><i></i><i></i><i></i><i></i></div>
       </div>
 
       <!-- 先読み（頭の上に浮かぶ） -->
@@ -50,8 +50,8 @@
         <div id="cutin">
           <div class="ci-dim"></div>
           <div class="ci-black"></div>
-          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; show --evidence</span></div>
-          <div class="ci-word">PRESENT</div>
+          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; inject --evidence</span></div>
+          <div class="ci-word">INJECT</div>
         </div>
         <div id="stamp"><i class="st-burst"></i><div><b id="stampMain"></b><span id="stampSub"></span></div></div>
         <div id="toasts"></div>
@@ -60,7 +60,7 @@
       <!-- 下の操作 -->
       <section id="panel">
         <div id="testimony">
-          <div class="ts-head"><span class="ts-tag">TESTIMONY</span><b id="tsTitle"></b><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
+          <div class="ts-head"><span class="ts-tag">OUTPUT</span><b id="tsTitle"></b><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
           <div class="ts-body">
             <button id="prev" type="button" class="nav" aria-label="前の一文">‹</button>
             <p id="tsLine"></p>
@@ -76,8 +76,8 @@
         </div>
 
         <div id="actions">
-          <button id="aPress" type="button" class="act press"><span><strong>ゆさぶる</strong><small>PRESS</small></span></button>
-          <button id="aShow" type="button" class="act show"><span><strong>つきつける</strong><small>PRESENT</small></span></button>
+          <button id="aPress" type="button" class="act press"><span><strong>探る</strong><small>PROBE</small></span></button>
+          <button id="aShow" type="button" class="act show"><span><strong>差しこむ</strong><small>INJECT</small></span></button>
           <button id="aRec" type="button" class="act sub"><span><strong>記録</strong><small>FILES</small></span><em id="recN">0</em></button>
           <button id="aMemo" type="button" class="act sub"><span><strong>メモ</strong><small>NOTES</small></span><em id="memoN">0</em></button>
         </div>
@@ -110,11 +110,13 @@
           <pre class="bt-log" id="btLog"></pre>
           <button type="button" id="btGo">接続する</button>
           <div class="bt-note">タップで接続（音が出ます）</div>
+          <div class="bt-credit" id="btCredit"></div>
         </div>
       </div>
     </div>
     <script src="3d/stage.js"></script>
     <script src="js/ask.js"></script>
+    <script src="voice/trial/index.js"></script>
     <script src="js/trial.js"></script>
     <script src="js/trial-ando.js"></script>
     <script>TRIAL.boot(TRIAL_ANDO);</script>

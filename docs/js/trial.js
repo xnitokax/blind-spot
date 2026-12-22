@@ -1,10 +1,11 @@
 // =========================================================
 //  trial：三部の試作（写しの尋問）を動かす。docs/trial-test.html から TRIAL.boot(台本) で使う
 //    上に写し（3D：3d/stage.js の STAGE）、下に証言と会話。会話はタップで一行ずつ進む
-//    証言の一文ごとに「ゆさぶる」（自分が問いつめる）・「つきつける」（記録を見せる）
+//    証言の一文ごとに「探る」（自分が問いつめる）・「差しこむ」（記録を写しに差しこんで、食い違いを見せる）
+//    （名前は 2026/12/22 に、ゆさぶる → 探る、つきつける → 差しこむ、証言開始 → 出力開始、尋問開始 → 解析開始 に変えた）
 //    下の欄には自由に打てる（js/ask.js で拾う）。打っている途中、予測の内なら写しの頭の上に答えが浮かぶ（先読み）
-//    記録は2つ並べると推理が生まれる。ほかの写しの証言も、記録としてつきつけられる（対質）
-//    崩すと写しが一部ずつ人の形になる（手足 → 頭 → 体つき → 顔）
+//    記録は2つ並べると推理が生まれる。ほかの写しの証言も、記録として差しこめる（対質）
+//    崩すと写しの全身が切りかわって、鮮明になる（目じるしの点 → 荒い光 → 鮮明な光 → 白い人の形 → 人）
 //  台本の書き方は js/trial-ando.js の先頭
 // =========================================================
 
@@ -254,7 +255,7 @@ var TRIAL = (() => {
       g.connect(bus);
       s.start();
     }
-    // 予測の外・崩れた：BGM を一瞬しぼって、戻す
+    // 予測の外・BREAK：BGM を一瞬しぼって、戻す
     function duck(ms, to = 0.03) {
       if (!bus) return;
       const t = now();
@@ -264,7 +265,7 @@ var TRIAL = (() => {
     }
 
     const fx = {
-      // つきつける：柔らかい風
+      // 差しこむ：柔らかい風
       show() {
         const n = noise(0.9), f = ac.createBiquadFilter();
         f.type = "bandpass";
@@ -275,7 +276,7 @@ var TRIAL = (() => {
         env(f, 0.12, 0.18, 0.6);
         n.start();
       },
-      // ゆさぶる：低く、短く、とん
+      // 探る：低く、短く、とん
       press() {
         const o = ac.createOscillator();
         o.type = "sine";
@@ -367,6 +368,7 @@ var TRIAL = (() => {
     };
     return {
       start,
+      ctx: () => ac,
       play: k => ac && on && fx[k] && fx[k](),
       duck: (ms, to) => ac && duck(ms, to),
       toggle() {
@@ -380,9 +382,73 @@ var TRIAL = (() => {
   })();
 
   // =========================================================
-  //  声：写しの台詞だけ、端末の読み上げ（Web Speech）で読む。外と通信しない。加工はしない
-  //    写しごとに、高さと速さを変える（台本の minds.*.voice）。女性・男性の声があれば選ぶ
+  //  声：写しの台詞だけを読む
+  //    VOICEVOX で前もって作った声（docs/voice/trial。tools/voice/trial.mjs）があれば、それを鳴らす
+  //      写しの段ごとに作ってある：0 は抑揚なしの棒読み（AI）→ 4 で感情の型。段が低いほど、声もこもらせる
+  //      （2026/12/22 nitoka「声も段階的に人間っぽく抑揚つけたりできる？」）
+  //    ない写しは、端末の読み上げ（Web Speech）。写しごとに高さと速さを変える（台本の minds.*.voice）
   // =========================================================
+  const fnv = s => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h.toString(36);
+  };
+  const VV = (() => {
+    const list = window.TRIAL_VOICE?.lines || {};
+    const cache = new Map();
+    let src = null, gen = 0;
+    // 段が低いほど、こもった機械の声（低い帯だけ通す）。柔らかく、鋭くしない
+    const TONE = [
+      { lo: 260, hi: 3000 },
+      { lo: 200, hi: 4200 },
+      { lo: 120, hi: 6500 },
+      { lo: 70, hi: 10000 },
+      { lo: 50, hi: 14000 },
+    ];
+    async function buffer(url) {
+      if (!cache.has(url)) {
+        cache.set(url, fetch(url).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((res, rej) => SND.ctx().decodeAudioData(b, res, rej))));
+      }
+      return cache.get(url);
+    }
+    // 段 n にいちばん近い（n 以下を優先）作ってある段
+    const near = (have, n) => have.filter(x => x <= n).at(-1) ?? have[0];
+    return {
+      has: mind => !!list[mind],
+      credit: window.TRIAL_VOICE?.credit || "",
+      async play(mind, text, n, slow) {
+        const ac = SND.ctx();
+        this.stop();
+        const have = list[mind]?.[fnv(text.replace(/[「」]/g, "").trim())];
+        // 作っていない台詞・段（確かめ用。tools/voice/trial.mjs で作り直す）
+        if (!have || !have.includes(n)) (window.__vvMiss ||= []).push(`${mind} ${n} ${text}${have ? ` (あるのは ${have})` : ""}`);
+        if (!ac || !have) return;
+        const st = near(have, n), my = ++gen;
+        let buf;
+        try { buf = await buffer(`voice/trial/${mind}_${fnv(text.replace(/[「」]/g, "").trim())}_${st}.mp3`); } catch { return; }
+        if (my !== gen) return;
+        const s = ac.createBufferSource();
+        s.buffer = buf;
+        s.playbackRate.value = slow ? 0.92 : 1;
+        const hp = ac.createBiquadFilter(), lp = ac.createBiquadFilter(), g = ac.createGain();
+        hp.type = "highpass"; hp.frequency.value = TONE[n].lo;
+        lp.type = "lowpass"; lp.frequency.value = TONE[n].hi;
+        g.gain.value = 0.95;
+        s.connect(hp).connect(lp).connect(g).connect(ac.destination);
+        s.start();
+        SND.duck((buf.duration / s.playbackRate.value) * 1000, 0.3);
+        src = s;
+      },
+      preload(mind, text, n) {
+        const have = list[mind]?.[fnv(text.replace(/[「」]/g, "").trim())];
+        if (have && SND.ctx()) buffer(`voice/trial/${mind}_${fnv(text.replace(/[「」]/g, "").trim())}_${near(have, n)}.mp3`).catch(() => {});
+      },
+      stop() { gen++; try { src?.stop(); } catch {} src = null; },
+    };
+  })();
   const VOICE = (() => {
     const synth = window.speechSynthesis;
     let on = localStorage.getItem("uzu-voice") !== "0", voices = [];
@@ -393,12 +459,16 @@ var TRIAL = (() => {
       return voices.find(v => (sex === "m" ? m : f).test(v.name) && !(sex === "m" ? f : m).test(v.name)) || voices[0] || null;
     };
     return {
-      ok: !!synth,
-      get on() { return on && !!synth; },
+      ok: !!synth || !!window.TRIAL_VOICE,
+      get on() { return on && (!!synth || !!window.TRIAL_VOICE); },
       // iPhone は、最初にタップしたときに一度鳴らしておかないと、あとで読めない
       unlock() { if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } },
-      speak(text, v = {}, slow) {
-        if (!on || !synth) return;
+      speak(text, v = {}, slow, mind) {
+        if (!on) return;
+        // VOICEVOX の声がある写しは、そちらだけ（ない台詞は、声なし。端末の声と混ぜない）
+        if (mind && VV.has(mind.id)) { synth?.cancel(); return VV.play(mind.id, text, S.human[mind.id] || 0, slow); }
+        VV.stop();
+        if (!synth) return;
         synth.cancel();
         const u = new SpeechSynthesisUtterance(text.replace(/[「」]/g, ""));
         u.lang = "ja-JP";
@@ -409,8 +479,8 @@ var TRIAL = (() => {
         u.volume = 0.9;
         synth.speak(u);
       },
-      stop() { synth?.cancel(); },
-      toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) synth?.cancel(); return on; },
+      stop() { synth?.cancel(); VV.stop(); },
+      toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) { synth?.cancel(); VV.stop(); } return on; },
     };
   })();
 
@@ -445,7 +515,7 @@ var TRIAL = (() => {
     el.textContent = "";
     S.backlog.push({ cls: sp.cls, who: sp.who, text });
     // 写しの台詞は、声でも読む（ほかの人の台詞に移ったら止める）
-    if (sp.cls === "it") VOICE.speak(text, sp.mind?.voice, opt.cls === "blind");
+    if (sp.cls === "it") VOICE.speak(text, sp.mind?.voice, opt.cls === "blind", sp.mind);
     else VOICE.stop();
     // 一文字ずつ
     await new Promise(res => {
@@ -509,7 +579,7 @@ var TRIAL = (() => {
     await recite();
   }
 
-  // 証言：はじめに写しが頭から読む（証言開始）→ 読み終わったら尋問（ゆさぶる・つきつける）
+  // 証言：はじめに写しが頭から読む（出力開始）→ 読み終わったら尋問（探る・差しこむ）
   async function recite(again) {
     if (!S.cur || S.ended || S.reciting) return;
     const tid = curTestId(), k = `${S.cur}:${tid}`;
@@ -519,7 +589,7 @@ var TRIAL = (() => {
     S.reciting = true;
     app().classList.add("reciting");
     SND.play("extract");
-    stamp("証言開始", t.title, "test");
+    stamp("出力開始", "OUTPUT", "test");
     S.sel[S.cur] = 0;
     render();
     $("tsLine").textContent = "";
@@ -538,7 +608,7 @@ var TRIAL = (() => {
     render();
     if (again) return;
     SND.play("show");
-    stamp("尋問開始", "CROSS-EXAMINATION", "cross");
+    stamp("解析開始", "ANALYZE", "cross");
     await wait(1300);
     if (!S.crossed && D.crossFirst) await say(D.crossFirst);
     S.crossed = true;
@@ -570,7 +640,7 @@ var TRIAL = (() => {
     STAGE.human(n);
     SND.play("human");
     render(n);
-    toast("idea", "人の形", ["", "手足", "頭", "体つき", "顔"][n]);
+    toast("idea", "解像度", ["", "荒い光の人形", "鮮明な光", "白い人の形", "人"][n]);
     await wait(900);
   }
   async function go(id, first) {
@@ -580,8 +650,7 @@ var TRIAL = (() => {
     app().classList.toggle("crude", !!m.crude);
     render();
     SND.play("extract");
-    const p = STAGE.show(id, { motions: m.motions, crude: m.crude, fast: S.entered.has(id) });
-    STAGE.human(S.human[id] || 0);
+    const p = STAGE.show(id, { motions: m.motions, crude: m.crude, human: m.figure, fast: S.entered.has(id), n: S.human[id] || 0 });
     await line(speakerOf("*"), `extract subjects.mind --id ${m.code}`, { auto: true });
     await p;
     if (!S.entered.has(id)) {
@@ -591,7 +660,7 @@ var TRIAL = (() => {
   }
 
   // =========================================================
-  //  証言：ゆさぶる・つきつける
+  //  証言：探る・差しこむ
   // =========================================================
   const curMind = () => D.minds[S.cur];
   const curTestId = () => S.test[S.cur];
@@ -643,7 +712,8 @@ var TRIAL = (() => {
         SND.duck(1400, 0.06);
         bumpStress(99);
         setTimeout(() => (stressGoal = 8), 1600);
-        stamp("崩れた", "LIE BROKEN", "break");
+        stamp("BREAK", "", "break");
+        flashCls(app(), "tear", 700);
         await wait(1100);
       }
       await run(res.act);
@@ -830,7 +900,7 @@ var TRIAL = (() => {
   }
 
   // =========================================================
-  //  記録（見る・つきつける・並べる）とメモ
+  //  記録（見る・差しこむ・並べる）とメモ
   // =========================================================
   function openSheet(mode) {
     S.mode = mode;
@@ -847,7 +917,7 @@ var TRIAL = (() => {
   function renderSheet() {
     const sh = $("sheet");
     sh.className = `on ${S.mode}`;
-    $("shTitle").textContent = { show: "つきつける", rec: "記録", combine: "並べる", memo: "メモ" }[S.mode];
+    $("shTitle").textContent = { show: "差しこむ", rec: "記録", combine: "並べる", memo: "メモ" }[S.mode];
     const tabs = S.mode === "memo" || S.mode === "show" ? [] : [["rec", "一覧"], ["combine", "並べる"]];
     $("shTabs").innerHTML = tabs.map(([k, l]) => `<button type="button" data-k="${k}" class="${S.mode === k ? "on" : ""}">${l}</button>`).join("");
     $("shTabs").querySelectorAll("button").forEach(b => (b.onclick = () => { S.mode = b.dataset.k; S.pick = []; renderSheet(); }));
@@ -882,9 +952,9 @@ var TRIAL = (() => {
     const slots = $("tray").querySelectorAll(".slot");
     slots.forEach((s, i) => (s.textContent = S.pick[i] ? D.records[S.pick[i]].name : ""));
     $("trayGo").disabled = S.pick.length < 2;
-    // つきつける：下の決定
+    // 差しこむ：下の決定
     if (S.mode === "show") {
-      $("shFoot").innerHTML = `<div class="to">→ 「<b>${esc(curLine().t)}</b>」に</div><button type="button" id="doShow" ${S.target ? "" : "disabled"}>つきつける</button>`;
+      $("shFoot").innerHTML = `<div class="to">→ 「<b>${esc(curLine().t)}</b>」に</div><button type="button" id="doShow" ${S.target ? "" : "disabled"}>差しこむ</button>`;
       $("doShow").onclick = () => S.target && present(S.target);
     }
   }
@@ -1097,6 +1167,8 @@ var TRIAL = (() => {
   // ---------------- 最初の画面 ----------------
   async function boot(data) {
     D = data;
+    for (const [id, m] of Object.entries(D.minds)) m.id = id;
+    if (VV.credit) $("btCredit").textContent = `音声：${VV.credit}`;
     fresh();
     bind();
     const log = $("btLog"), btn = $("btGo");
