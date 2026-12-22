@@ -66,10 +66,11 @@ var ASK = (() => {
       for (const c of Object.values(concepts)) {
         for (const f of c.forms) {
           if (t.includes(f)) { hits.add(c.name); break; }
-          // 打ち間違い：4文字以上の言葉だけ（短い言葉でやると、関係ない言葉に当たる）
-          if (f.length >= 4) {
+          // 打ち間違い：5文字以上の言葉だけ（短い言葉でやると、関係ない言葉に当たる。「ちゃんと」が「坊ちゃん」に当たった）
+          //   1文字ちがい・1文字多いは5文字から、1文字少ないは6文字から
+          if (f.length >= 5) {
             let ok = false;
-            for (let L = f.length - 1; L <= f.length + 1 && !ok; L++)
+            for (let L = f.length - (f.length >= 6 ? 1 : 0); L <= f.length + 1 && !ok; L++)
               for (let i = 0; i + L <= t.length; i++)
                 if (near1(t.slice(i, i + L), f)) { ok = true; break; }
             if (ok) { hits.add(c.name); break; }

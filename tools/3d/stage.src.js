@@ -1,15 +1,17 @@
 // =========================================================
 //  三部の写しの 3D（書き出し先：docs/3d/stage.js。tools/3d で `node build.mjs`）
 //    人形は Mixamo の Y Bot（docs/3d/mannequin.glb）、動きは docs/3d/motion/*.glb
-//    写しは、緑の光（ホログラム）でできている。うそを崩すたびに、体の一部ずつ「人の形」になる
+//    写しは、オレンジの光（ホログラム）でできている（2026/12/22 基本色をオレンジに）。うそを崩すたびに、体の一部ずつ「人の形」になる
 //      段：1 手足 → 2 頭 → 3 体つき → 4 顔（目が入って、全身が落ち着いた白になる）
 //      どこが手足・頭・体かは、頂点についている骨（skinIndex）で決める（シェーダーの中で）
-//    呼び出し口：window.STAGE（init・show・human・mood・headScreen・focus）
+//    呼び出し口：window.STAGE（init・show・human・mood・headScreen・focus・spin）
+//    spin：上をスライドすると、写しが回る（はなすと、しばらくして正面へ戻る）
 // =========================================================
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+const HOLO = 0xff8a2e, HOLO_CRUDE = 0xffc078, HOLO_CSS = "255,122,31";
 const BASE = (document.currentScript?.src || location.href).replace(/[^/]*$/, ""); // docs/3d/
 const loader = new GLTFLoader();
 const load = url => new Promise((res, rej) => loader.load(url, res, undefined, rej));
@@ -34,7 +36,7 @@ const U = {
   uReveal: { value: -1 }, // この高さ（m）より上は、まだ写っていない
   uGlitch: { value: 0 },
   uCrude: { value: 0 },
-  uHolo: { value: new THREE.Color(0x3dffa8) },
+  uHolo: { value: new THREE.Color(HOLO) },
   uUnit: { value: 1 },
 };
 const st = {
@@ -51,6 +53,10 @@ const st = {
   motionBack: null,
   motions: {},
   minds: {}, // 写しごとの段
+  yaw: 0, // スライドで回す
+  yawVel: 0,
+  dragging: false,
+  lastSpin: 0,
 };
 
 function holoMaterial(base) {
@@ -99,7 +105,7 @@ function holoMaterial(base) {
         float fres = pow(1.0 - clamp(abs(dot(normalize(normal), Vd)), 0.0, 1.0), 2.0);
         float scan = 0.62 + 0.38 * sin(vWY * 170.0 - uTime * 3.5);
         float flick = 0.92 + 0.08 * sin(uTime * 31.0) * sin(uTime * 7.3);
-        vec3 holo = uHolo * (0.10 + fres * 1.55) * scan * flick;
+        vec3 holo = uHolo * (0.22 + fres * 2.1) * scan * flick;
         float a = clamp(0.07 + fres * 0.8, 0.0, 1.0) * (0.7 + 0.3 * scan);
         if (uCrude > 0.5) {
           float band = step(0.45, fract(vWY * 21.0 + floor(uTime * 4.0) * 0.37));
@@ -127,9 +133,9 @@ function padTexture() {
   c.width = c.height = 256;
   const g = c.getContext("2d");
   const grd = g.createRadialGradient(128, 128, 4, 128, 128, 128);
-  grd.addColorStop(0, "rgba(61,255,168,0.55)");
-  grd.addColorStop(0.35, "rgba(61,255,168,0.16)");
-  grd.addColorStop(1, "rgba(61,255,168,0)");
+  grd.addColorStop(0, `rgba(${HOLO_CSS},0.55)`);
+  grd.addColorStop(0.35, `rgba(${HOLO_CSS},0.16)`);
+  grd.addColorStop(1, `rgba(${HOLO_CSS},0)`);
   g.fillStyle = grd;
   g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
@@ -157,7 +163,7 @@ function buildWorld() {
   for (const [r, o] of [[0.55, 0.5], [0.9, 0.28], [1.4, 0.16], [2.2, 0.08]]) {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(r, r + 0.008, 128),
-      new THREE.MeshBasicMaterial({ color: 0x3dffa8, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      new THREE.MeshBasicMaterial({ color: HOLO, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.003;
@@ -171,10 +177,10 @@ function buildWorld() {
   }
   const tg = new THREE.BufferGeometry();
   tg.setAttribute("position", new THREE.Float32BufferAttribute(ticks, 3));
-  rings.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: 0x3dffa8, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending })));
+  rings.add(new THREE.LineSegments(tg, new THREE.LineBasicMaterial({ color: HOLO, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending })));
   scene.add(rings);
   // 遠くの床の格子（霧に溶ける）
-  const grid = new THREE.GridHelper(30, 60, 0x1c3a34, 0x10211d);
+  const grid = new THREE.GridHelper(30, 60, 0x3a2416, 0x1c120c);
   grid.material.transparent = true;
   grid.material.opacity = 0.5;
   scene.add(grid);
@@ -189,15 +195,15 @@ function buildWorld() {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  motes = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.028, map: dotTexture(), color: 0x3dffa8, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  motes = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.028, map: dotTexture(), color: HOLO, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   motes.userData.spd = spd;
   scene.add(motes);
   // 光
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0x0b1214, 1.1));
+  scene.add(new THREE.HemisphereLight(0xfff1e6, 0x140c08, 1.1));
   const key = new THREE.DirectionalLight(0xffffff, 2.0);
   key.position.set(1.4, 3.2, 2.6);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x3dffa8, 1.6);
+  const rim = new THREE.DirectionalLight(HOLO, 1.6);
   rim.position.set(-2.2, 2.0, -2.4);
   scene.add(rim);
 }
@@ -211,7 +217,7 @@ async function init(container) {
   renderer.setClearColor(0x000000, 0);
   container.appendChild(renderer.domElement);
   scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x05090a, 4.5, 13);
+  scene.fog = new THREE.Fog(0x0a0605, 4.5, 13);
   camera = new THREE.PerspectiveCamera(26, 1, 0.1, 60);
   const resize = () => {
     const w = container.clientWidth, h = container.clientHeight;
@@ -299,7 +305,7 @@ async function show(id, opt = {}) {
   st.goal = [n >= 1, n >= 2, n >= 3, n >= 4].map(Number);
   st.prog = [...st.goal];
   U.uCrude.value = opt.crude ? 1 : 0;
-  U.uHolo.value.set(opt.crude ? 0x7fffc8 : 0x3dffa8);
+  U.uHolo.value.set(opt.crude ? HOLO_CRUDE : HOLO);
   // T ポーズ（動きを止めて、骨を元の形に）
   mixer.stopAllAction();
   current = null;
@@ -334,6 +340,15 @@ function mood(m) {
 function back(ms) {
   clearTimeout(st.motionBack);
   st.motionBack = setTimeout(() => play(st.motions.calm, 1.0), ms);
+}
+// スライドで回す：dx は動かした量（px）。end で、はなした勢いのまま少し回って、しばらくして正面へ戻る
+function spin(dx, end) {
+  if (end) { st.dragging = false; st.lastSpin = performance.now(); return; }
+  st.dragging = true;
+  const d = dx * 0.011;
+  st.yaw += d;
+  st.yawVel = d / 0.016;
+  st.lastSpin = performance.now();
 }
 function focus(on) {
   st.camZGoal = on ? 3.8 : 4.3;
@@ -398,6 +413,16 @@ function loop(now) {
     motes.rotation.y += dt * 0.03;
   }
   if (rings) rings.rotation.y -= dt * 0.05;
+  // 回す：はなしたあとは勢いが弱まり、2.5秒さわらなければ正面へ
+  if (!st.dragging) {
+    st.yaw += st.yawVel * dt;
+    st.yawVel *= Math.pow(0.04, dt);
+    if (now - st.lastSpin > 2500) {
+      const wrap = Math.atan2(Math.sin(st.yaw), Math.cos(st.yaw));
+      st.yaw = lerp(wrap, 0, 1 - Math.pow(0.25, dt));
+    }
+  }
+  if (root) root.rotation.y = st.yaw;
   // カメラ：ゆっくり漂う
   st.camZ = lerp(st.camZ, st.camZGoal, 1 - Math.pow(0.2, dt));
   st.lookY = lerp(st.lookY, st.lookYGoal, 1 - Math.pow(0.2, dt));
@@ -408,4 +433,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.STAGE = { init, show, human, mood, focus, headScreen };
+window.STAGE = { init, show, human, mood, focus, headScreen, spin };

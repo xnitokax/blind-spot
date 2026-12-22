@@ -9,14 +9,17 @@
          3D の写しは 3d/stage.js（元は tools/3d/stage.src.js）、しくみは js/trial.js、台本は js/trial-ando.js、自由入力は js/ask.js -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic:wght@400;700&family=DotGothic16&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=BIZ+UDGothic:wght@400;700&family=Dela+Gothic+One&family=DotGothic16&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="css/trial.css" />
   </head>
   <body>
     <div id="app">
-      <!-- 写し（3D） -->
+      <!-- 背景 -->
+      <div id="bg"><span class="bg-word">BLIND//SPOT</span></div>
+      <!-- 写し（3D）。スライドで回る -->
       <div id="stage"></div>
       <div id="vignette"></div>
+      <div class="swipe-hint" id="swipeHint">◀ SWIPE ▶</div>
       <div id="frame"><i></i><i></i><i></i><i></i><span class="fr-tag" id="frTag">SUBJECT</span></div>
       <div id="stress"><span>緊張</span><div class="st-bar"><i id="stressBar"></i></div><b id="stressN">12</b></div>
 
@@ -44,15 +47,20 @@
       <!-- 演出 -->
       <div id="fx">
         <div id="flash"></div>
-        <div id="cutin"><div class="band"><span class="ci-cmd">&gt; show</span><b id="ciName"></b></div></div>
-        <div id="stamp"><b id="stampMain"></b><span id="stampSub"></span></div>
+        <div id="cutin">
+          <div class="ci-dim"></div>
+          <div class="ci-black"></div>
+          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; show --evidence</span></div>
+          <div class="ci-word">PRESENT</div>
+        </div>
+        <div id="stamp"><i class="st-burst"></i><div><b id="stampMain"></b><span id="stampSub"></span></div></div>
         <div id="toasts"></div>
       </div>
 
       <!-- 下の操作 -->
       <section id="panel">
         <div id="testimony">
-          <div class="ts-head"><span class="ts-tag">証言</span><b id="tsTitle"></b><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
+          <div class="ts-head"><span class="ts-tag">TESTIMONY</span><b id="tsTitle"></b><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
           <div class="ts-body">
             <button id="prev" type="button" class="nav" aria-label="前の一文">‹</button>
             <p id="tsLine"></p>
@@ -68,10 +76,10 @@
         </div>
 
         <div id="actions">
-          <button id="aPress" type="button" class="act press"><span>ゆさぶる</span></button>
-          <button id="aShow" type="button" class="act show"><span>つきつける</span></button>
-          <button id="aRec" type="button" class="act sub"><span>記録</span><em id="recN">0</em></button>
-          <button id="aMemo" type="button" class="act sub"><span>メモ</span><em id="memoN">0</em></button>
+          <button id="aPress" type="button" class="act press"><span><strong>ゆさぶる</strong><small>PRESS</small></span></button>
+          <button id="aShow" type="button" class="act show"><span><strong>つきつける</strong><small>PRESENT</small></span></button>
+          <button id="aRec" type="button" class="act sub"><span><strong>記録</strong><small>FILES</small></span><em id="recN">0</em></button>
+          <button id="aMemo" type="button" class="act sub"><span><strong>メモ</strong><small>NOTES</small></span><em id="memoN">0</em></button>
         </div>
         <div id="chips"></div>
         <form id="prompt" autocomplete="off">
@@ -97,7 +105,7 @@
       <!-- 最初の画面 -->
       <div id="boot">
         <div class="bt-in">
-          <div class="bt-logo">BLIND<i>//</i>SPOT</div>
+          <div class="bt-logo">BLIND<i>//</i><br />SPOT</div>
           <div class="bt-sub">三部 試作 ── 安藤の一話</div>
           <pre class="bt-log" id="btLog"></pre>
           <button type="button" id="btGo">接続する</button>

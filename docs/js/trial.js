@@ -40,7 +40,7 @@ var TRIAL = (() => {
       master = ac.createGain();
       master.gain.value = on ? 1 : 0;
       master.connect(ac.destination);
-      drone();
+      bgm();
     }
     const now = () => ac.currentTime;
     function env(node, peak, a, d, t0 = now()) {
@@ -66,28 +66,203 @@ var TRIAL = (() => {
       f.Q.value = q;
       return f;
     }
-    // 部屋の低いうなり（ずっと、ごく小さく）
-    function drone() {
-      const f = lp(260);
+    // =========================================================
+    //  BGM：ゆったりしたジャズっぽいヒップホップ（2026/12/22 nitoka「Sky lady って曲のビートみたいな感じ」「謎解きっぽく」）
+    //    曲そのものは使わない。84BPM・はねる16分・柔らかいキック・ブラシのようなスネア・ローズ風の和音・低いベース・レコードのちりちり
+    //    和音は短調（Dm9 → B♭maj9 → Gm9 → A7♭9 / Dm9 → Fmaj9 → Em7♭5 → A7♭9♭13）。4小節目の A7♭9 で、謎が残る感じ
+    //    高い音は使わない（ハイハットはごく小さく、こもらせる）
+    // =========================================================
+    let bus, swingOn = true;
+    const BPM = 84, SPB = 60 / BPM / 4, SWING = 0.17, LEVEL = 0.55;
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    const SONG = [
+      { bass: 38, keys: [53, 57, 60, 64] }, // Dm9
+      { bass: 34, keys: [50, 53, 57, 60] }, // B♭maj9
+      { bass: 31, keys: [53, 57, 58, 62] }, // Gm9
+      { bass: 33, keys: [55, 58, 61, 64] }, // A7♭9
+      { bass: 38, keys: [53, 57, 60, 64] }, // Dm9
+      { bass: 41, keys: [52, 57, 60, 64] }, // Fmaj9
+      { bass: 40, keys: [50, 55, 58, 62] }, // Em7♭5
+      { bass: 33, keys: [55, 58, 61, 65] }, // A7♭9♭13
+    ];
+    // 2小節ごとに、低い鉄琴のような短い節（4小節目と8小節目の A7 で、下がっていく）
+    const MOTIF = { 1: [[2, 62], [5, 65], [8, 69], [13, 67]], 3: [[2, 69], [5, 65], [8, 64], [12, 61]], 5: [[3, 64], [6, 60], [10, 57]], 7: [[2, 70], [5, 69], [8, 65], [12, 61]] };
+    function bgm() {
+      bus = ac.createGain();
+      bus.gain.value = 0.0001;
+      const warm = lp(3200, 0.5);
+      bus.connect(warm);
+      warm.connect(master);
+      bus.gain.setTargetAtTime(LEVEL, now() + 0.3, 1.2);
+      crackle();
+      let stepN = 0, t = now() + 0.15;
+      const tick = () => {
+        while (t < now() + 0.12) {
+          const s = stepN % 16, bar = Math.floor(stepN / 16) % SONG.length;
+          const tt = t + (swingOn && s % 2 === 1 ? SPB * SWING : 0);
+          beat(s, bar, tt);
+          stepN++;
+          t += SPB;
+        }
+      };
+      setInterval(tick, 25);
+    }
+    const V = (node, peak, a, d, t0) => {
       const g = ac.createGain();
-      g.gain.value = 0.028;
-      for (const [fr, det] of [[55, 0], [82.4, 4], [110, -3]]) {
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
+      node.connect(g);
+      g.connect(bus);
+      return g;
+    };
+    function beat(s, bar, t) {
+      const C = SONG[bar], next = SONG[(bar + 1) % SONG.length];
+      // キック（柔らかく、低く）
+      if (s === 0 || s === 10 || (s === 7 && bar % 2 === 1)) kick(t, s === 0 ? 0.5 : 0.36);
+      // スネア（ブラシのような）
+      if (s === 4 || s === 12) snare(t, 0.11);
+      if (s === 15 && bar % 4 === 3) snare(t, 0.04);
+      // ハイハット（ごく小さく）
+      if (s % 2 === 0) hat(t, s % 4 === 0 ? 0.012 : 0.02);
+      // ベース
+      if (s === 0) bass(C.bass, t, SPB * 5.5, 0.3);
+      if (s === 6) bass(C.bass, t, SPB * 1.4, 0.18);
+      if (s === 10) bass(C.bass + 7, t, SPB * 2.5, 0.2);
+      if (s === 14) bass(next.bass + (next.bass > C.bass ? -1 : 1), t, SPB * 1.6, 0.16);
+      // 和音（ローズ風）
+      if (s === 0) keys(C.keys, t, SPB * 7, 0.05);
+      if (s === 7) keys(C.keys, t, SPB * 2, 0.028);
+      if (s === 11 && bar % 2 === 0) keys(C.keys, t, SPB * 4, 0.034);
+      // 節
+      for (const [st, m] of MOTIF[bar] || []) if (st === s) vibe(m, t);
+    }
+    function kick(t, v) {
+      const o = ac.createOscillator();
+      o.type = "sine";
+      o.frequency.setValueAtTime(95, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
+      V(o, v, 0.004, 0.34, t);
+      o.start(t);
+      o.stop(t + 0.42);
+    }
+    function snare(t, v) {
+      const n = noise(0.3), f = ac.createBiquadFilter(), f2 = lp(3600);
+      f.type = "bandpass";
+      f.frequency.value = 1500;
+      f.Q.value = 0.6;
+      n.connect(f);
+      f.connect(f2);
+      V(f2, v, 0.008, 0.2, t);
+      n.start(t);
+      const o = ac.createOscillator();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(190, t);
+      o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
+      V(o, v * 0.6, 0.003, 0.09, t);
+      o.start(t);
+      o.stop(t + 0.15);
+    }
+    function hat(t, v) {
+      const n = noise(0.08), f = ac.createBiquadFilter(), f2 = lp(7000);
+      f.type = "highpass";
+      f.frequency.value = 4800;
+      n.connect(f);
+      f.connect(f2);
+      V(f2, v, 0.002, 0.035, t);
+      n.start(t);
+    }
+    function bass(m, t, dur, v) {
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), f = lp(380, 1.2);
+      o.type = "sine";
+      o2.type = "triangle";
+      o.frequency.value = o2.frequency.value = hz(m);
+      o2.detune.value = 4;
+      const g2 = ac.createGain();
+      g2.gain.value = 0.35;
+      o.connect(f);
+      o2.connect(g2);
+      g2.connect(f);
+      V(f, v, 0.02, dur, t);
+      o.start(t);
+      o2.start(t);
+      o.stop(t + dur + 0.1);
+      o2.stop(t + dur + 0.1);
+    }
+    // ローズ風：基音＋2倍音（すぐ消える）＋ゆれ。こもらせる
+    function keys(notes, t, dur, v) {
+      const f = lp(1500, 0.4);
+      const trem = ac.createGain();
+      trem.gain.value = 1;
+      const lfo = ac.createOscillator(), lg = ac.createGain();
+      lfo.frequency.value = 4.2;
+      lg.gain.value = 0.18;
+      lfo.connect(lg);
+      lg.connect(trem.gain);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.6);
+      f.connect(trem);
+      V(trem, v, 0.012, dur, t);
+      notes.forEach((m, i) => {
+        const t0 = t + i * 0.012; // 少しずらして弾く
         const o = ac.createOscillator();
         o.type = "sine";
-        o.frequency.value = fr;
-        o.detune.value = det;
+        o.frequency.value = hz(m);
+        o.detune.value = (i % 2 ? 3 : -3);
         o.connect(f);
-        o.start();
-      }
-      const lfo = ac.createOscillator(), lg = ac.createGain();
-      lfo.frequency.value = 0.07;
-      lg.gain.value = 0.012;
-      lfo.connect(lg);
-      lg.connect(g.gain);
-      lfo.start();
-      f.connect(g);
-      g.connect(master);
+        o.start(t0);
+        o.stop(t + dur + 0.6);
+        const h = ac.createOscillator(), hg = ac.createGain();
+        h.type = "sine";
+        h.frequency.value = hz(m) * 2;
+        hg.gain.setValueAtTime(0.35, t0);
+        hg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
+        h.connect(hg);
+        hg.connect(f);
+        h.start(t0);
+        h.stop(t0 + 0.3);
+      });
     }
+    // 低い鉄琴のような音（ゆっくり立ち上がって、長く残る）
+    function vibe(m, t) {
+      const o = ac.createOscillator(), f = lp(1300, 0.5);
+      o.type = "sine";
+      o.frequency.value = hz(m);
+      const o2 = ac.createOscillator(), g2 = ac.createGain();
+      o2.type = "sine";
+      o2.frequency.value = hz(m) * 4.0;
+      g2.gain.value = 0.08;
+      o.connect(f);
+      o2.connect(g2);
+      g2.connect(f);
+      V(f, 0.045, 0.03, 1.4, t);
+      o.start(t);
+      o2.start(t);
+      o.stop(t + 1.6);
+      o2.stop(t + 1.6);
+    }
+    // レコードのちりちり（ごく小さく、ずっと）
+    function crackle() {
+      const len = ac.sampleRate * 4, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 0.9 : (Math.random() * 2 - 1) * 0.012;
+      const s = ac.createBufferSource(), f = lp(3800), g = ac.createGain();
+      s.buffer = b;
+      s.loop = true;
+      g.gain.value = 0.16;
+      s.connect(f);
+      f.connect(g);
+      g.connect(bus);
+      s.start();
+    }
+    // 予測の外・崩れた：BGM を一瞬しぼって、戻す
+    function duck(ms, to = 0.03) {
+      if (!bus) return;
+      const t = now();
+      bus.gain.cancelScheduledValues(t);
+      bus.gain.setTargetAtTime(to, t, 0.04);
+      bus.gain.setTargetAtTime(LEVEL, t + ms / 1000, 0.6);
+    }
+
     const fx = {
       // つきつける：柔らかい風
       show() {
@@ -99,6 +274,16 @@ var TRIAL = (() => {
         n.connect(f);
         env(f, 0.12, 0.18, 0.6);
         n.start();
+      },
+      // ゆさぶる：低く、短く、とん
+      press() {
+        const o = ac.createOscillator();
+        o.type = "sine";
+        o.frequency.setValueAtTime(160, now());
+        o.frequency.exponentialRampToValueAtTime(70, now() + 0.18);
+        env(o, 0.22, 0.005, 0.25);
+        o.start();
+        o.stop(now() + 0.35);
       },
       // 崩れる：低い、どん
       break() {
@@ -183,6 +368,7 @@ var TRIAL = (() => {
     return {
       start,
       play: k => ac && on && fx[k] && fx[k](),
+      duck: (ms, to) => ac && duck(ms, to),
       toggle() {
         on = !on;
         localStorage.setItem("uzu-muted", on ? "0" : "1");
@@ -346,6 +532,9 @@ var TRIAL = (() => {
     S.sel[S.cur] = 0;
     S.reciting = false;
     app().classList.remove("reciting");
+    $("dialog").className = "";
+    $("dlWho").textContent = "";
+    $("dlText").textContent = "";
     render();
     if (again) return;
     SND.play("show");
@@ -416,6 +605,8 @@ var TRIAL = (() => {
     lock(true);
     clearChips();
     const ln = curLine();
+    flash("orange");
+    SND.play("press");
     await say([`我:${ln.ask || pick(D.mePress)}`]);
     STAGE.mood("press");
     bumpStress(62);
@@ -438,6 +629,7 @@ var TRIAL = (() => {
     if (typeof res === "string") res = D.shows[res];
     // カットイン
     $("ciName").textContent = D.records[recId].name;
+    $("ciWho").textContent = handle();
     flashCls($("cutin"), "on", 1200);
     SND.play("show");
     STAGE.mood("show");
@@ -448,6 +640,7 @@ var TRIAL = (() => {
         flash("white");
         SND.play("break");
         STAGE.mood("break");
+        SND.duck(1400, 0.06);
         bumpStress(99);
         setTimeout(() => (stressGoal = 8), 1600);
         stamp("崩れた", "LIE BROKEN", "break");
@@ -525,6 +718,7 @@ var TRIAL = (() => {
         flash("inv");
         SND.play("blind");
         STAGE.mood("blind");
+        SND.duck(2200, 0.004);
         bumpStress(99);
         stamp("BLIND//SPOT", "予測の外", "blind");
         await wait(1500);
@@ -541,31 +735,51 @@ var TRIAL = (() => {
       for (const x of answerOf(it)) await line(speakerOf(m.short), x, { cls: it.blind ? "blind" : it.lie ? "lie" : "" });
       if (miss_) await say(["*:先読み、不一致"]);
       const once = `${S.cur}:${curTestId()}:${it.id}`;
+      (S.askedIds ||= new Set()).add(once);
       if (it.act && !S.asked.has(once)) {
         S.asked.add(once);
         await run(it.act);
       }
     } else {
+      // 通じなかった：写しは聞き返すだけ（関係ない答えは返さない）。2回続いたら師匠が口を出す
       S.idle[S.cur] = (S.idle[S.cur] || 0) + 1;
+      S.lost = (S.lost || 0) + 1;
       const idle = m.ask.idle;
       await say([`${m.short}:${idle[(S.idle[S.cur] - 1) % idle.length]}`]);
-      if (r.options?.length) showChips(r.options, r.type === "maybe" ? "もしかして" : "たとえば");
+      if (S.lost >= 2 && D.askLost) {
+        S.lostTalk = (S.lostTalk || 0) + 1;
+        await say(D.askLost[(S.lostTalk - 1) % D.askLost.length]);
+        S.lost = 0;
+      }
+      if (r.type === "maybe" && r.options?.length) showChips(r.options, "もしかして");
+      else showChips(askable(), "聞けそうなこと");
     }
+    if (r.type === "hit") S.lost = 0;
     lock(false);
     render();
   }
+  // 今の証言で聞けること（自分で思いつく決め手は出さない。聞いたことは後ろへ）
+  function askable() {
+    const A = curMind().ask, tid = curTestId();
+    const ok = A.intents.filter(it => !it.hidden && it.id !== "greet" && (!it.at || it.at.includes(tid)));
+    const asked = it => S.asked.has(`${S.cur}:${tid}:${it.id}`) || S.askedIds?.has(`${S.cur}:${tid}:${it.id}`);
+    const order = A.suggest || [];
+    return ok.sort((a, b) => asked(a) - asked(b) || (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99)).slice(0, 4);
+  }
   function showChips(opts, head) {
     const c = $("chips");
+    c.dataset.k = head;
     c.innerHTML = `<span>${head}</span>`;
     for (const it of opts) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = it.label;
-      b.onclick = () => ask(it.label);
+      b.innerHTML = `<i>${esc(it.label)}</i>`;
+      b.onmousedown = e => e.preventDefault(); // 入力欄のフォーカスを外さない
+      b.onclick = () => { $("q").value = ""; ask(it.label); };
       c.appendChild(b);
     }
   }
-  const clearChips = () => ($("chips").innerHTML = "");
+  const clearChips = () => { $("chips").innerHTML = ""; $("chips").dataset.k = ""; };
 
   // ---------------- 先読み（打っている途中で、頭の上に浮かぶ） ----------------
   let ghostT, predictOn = false;
@@ -696,8 +910,8 @@ var TRIAL = (() => {
       addRecord(c.make);
       stamp("推理", D.records[c.make].name.replace("推理：", ""), "");
       await wait(1200);
-    } else if (c) await say(["師:それは、もう並べたろ。"]);
-    else await say(["師:……つながらねえな。"]);
+    } else if (c) await say(D.combineDone || ["師:それ、もう並べた。"]);
+    else await say(D.combineNo || ["師:……つながらないな。"]);
     lock(false);
     render();
   }
@@ -786,9 +1000,8 @@ var TRIAL = (() => {
     const t = curTest();
     S.sel[S.cur] = ((S.sel[S.cur] || 0) + d + t.lines.length) % t.lines.length;
     render();
-    // 尋問中に一文を選ぶと、写しがその一文をもう一度言う
-    const ln = t.lines[S.sel[S.cur]];
-    if (!S.busy && !S.broke.has(key(curTestId(), S.sel[S.cur]))) VOICE.speak(ln.t, curMind().voice);
+    // 行を選ぶときは、読み上げない（2026/12/22 nitoka「証言の場所を選ぶ時には読み上げいらないです」）
+    VOICE.stop();
   }
   function openLog() {
     $("blBody").innerHTML = S.backlog
@@ -817,10 +1030,29 @@ var TRIAL = (() => {
       $("q").blur();
       ask(v);
     };
-    $("q").oninput = onType;
-    $("q").onblur = () => setTimeout(hidePredict, 150);
+    $("q").oninput = () => { onType(); if ($("q").value.trim()) clearChips(); else if (!S.busy) showChips(askable(), "聞けそうなこと"); };
+    $("q").onfocus = () => { if (!S.busy && !$("q").value.trim()) showChips(askable(), "聞けそうなこと"); };
+    $("q").onblur = () => setTimeout(() => { hidePredict(); if (!S.busy && $("chips").dataset.k === "聞けそうなこと") clearChips(); }, 180);
     $("dialog").onclick = tap;
-    $("stage").onclick = tap;
+    // 上をスライドすると写しが回る。動かさずに離したら、タップ（会話を進める）
+    let sx = null, moved = 0, pid = null;
+    const st = $("stage");
+    st.addEventListener("pointerdown", e => { sx = e.clientX; moved = 0; pid = e.pointerId; st.setPointerCapture?.(pid); });
+    st.addEventListener("pointermove", e => {
+      if (sx === null || e.pointerId !== pid) return;
+      const dx = e.clientX - sx;
+      sx = e.clientX;
+      moved += Math.abs(dx);
+      if (moved > 6) { STAGE.spin?.(dx); $("swipeHint").classList.add("gone"); }
+    });
+    const up = e => {
+      if (sx === null) return;
+      if (moved <= 6) tap();
+      else STAGE.spin?.(0, true);
+      sx = null;
+    };
+    st.addEventListener("pointerup", up);
+    st.addEventListener("pointercancel", up);
     document.addEventListener("keydown", e => {
       if (document.activeElement === $("q")) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tap(); }
