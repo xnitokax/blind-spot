@@ -9,6 +9,7 @@
 //    minds … 写し。tests が証言（逆転裁判の尋問と同じ。一文ずつ ゆさぶる／つきつける）
 //      lines[n].ask … ゆさぶるときの、自分の一言　lines[n].press … 写しの返事　pressAct … そのときの動き
 //      show の値の me … つきつけたときの、自分の一言（なければ meShow から）
+//    voice … 写しの声（端末の読み上げ）：sex f／m、pitch 高さ、rate 速さ
 //    motions … 写しの動き（docs/3d/motion の名前）：calm ふだん・guard 問いつめられる・hurt 崩れる・final 最後
 //      lines[n].show … { 記録id: 動き }。brk: true なら、その一文が崩れる。崩れないもの（ずれの伏線など）は罰なし
 //      need … 全部崩れたら、その証言が終わる（done の動きへ）
@@ -91,6 +92,7 @@ var TRIAL_ANDO = {
       sync: "94%",
       first: "A1",
       motions: { calm: "idle_neutral", guard: "idle_guard", hurt: "idle_injured", final: "idle_breathing" },
+      voice: { sex: "f", pitch: 1.05, rate: 1.05 }, // 端末の読み上げ（女性の声があれば）
       miss: ["安:……何が言いたいの？", "安:それが、何？", "安:話にならないわ。"],
       tests: {
         A1: {
@@ -262,6 +264,7 @@ var TRIAL_ANDO = {
       locked: true,
       first: "K1",
       motions: { calm: "idle_a", guard: "idle_drunk", hurt: "idle_injured", final: "idle_kneel" },
+      voice: { sex: "m", pitch: 0.9, rate: 1.15 }, // 落ち着きのない早口
       enter: ["*:写しの一致率：61%（参考値）", "師:……61%？ 作りが雑だな。", "師:会社にとっちゃ、手間をかけるほどの人間じゃねえってことか。"],
       miss: ["航:え、え、なんですか。", "航:それ、おれ関係あります？", "航:……すみません、分かんないです。"],
       tests: {

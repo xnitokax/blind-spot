@@ -194,6 +194,41 @@ var TRIAL = (() => {
   })();
 
   // =========================================================
+  //  声：写しの台詞だけ、端末の読み上げ（Web Speech）で読む。外と通信しない。加工はしない
+  //    写しごとに、高さと速さを変える（台本の minds.*.voice）。女性・男性の声があれば選ぶ
+  // =========================================================
+  const VOICE = (() => {
+    const synth = window.speechSynthesis;
+    let on = localStorage.getItem("uzu-voice") !== "0", voices = [];
+    const load = () => (voices = (synth?.getVoices() || []).filter(v => /^ja/i.test(v.lang)));
+    if (synth) { load(); synth.addEventListener?.("voiceschanged", load); }
+    const pickVoice = sex => {
+      const f = /kyoko|haruka|ayumi|nanami|o-ren|sayaka|mizuki|female|女性/i, m = /otoya|ichiro|keita|hattori|daichi|male|男性/i;
+      return voices.find(v => (sex === "m" ? m : f).test(v.name) && !(sex === "m" ? f : m).test(v.name)) || voices[0] || null;
+    };
+    return {
+      ok: !!synth,
+      get on() { return on && !!synth; },
+      // iPhone は、最初にタップしたときに一度鳴らしておかないと、あとで読めない
+      unlock() { if (synth) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } },
+      speak(text, v = {}, slow) {
+        if (!on || !synth) return;
+        synth.cancel();
+        const u = new SpeechSynthesisUtterance(text.replace(/[「」]/g, ""));
+        u.lang = "ja-JP";
+        const voice = pickVoice(v.sex);
+        if (voice) u.voice = voice;
+        u.pitch = v.pitch ?? 1;
+        u.rate = (v.rate ?? 1) * (slow ? 0.8 : 1);
+        u.volume = 0.9;
+        synth.speak(u);
+      },
+      stop() { synth?.cancel(); },
+      toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) synth?.cancel(); return on; },
+    };
+  })();
+
+  // =========================================================
   //  会話（下の箱に一行ずつ。タップで進む）
   // =========================================================
   let tapWaiter = null, typing = null;
@@ -206,7 +241,7 @@ var TRIAL = (() => {
     if (tag === "我") return { cls: "me", who: handle(), text: s => s };
     if (tag === "*") return { cls: "sys", who: "SYSTEM", text: s => s };
     const m = Object.values(D.minds).find(x => x.short === tag);
-    return { cls: "it", who: m ? `${m.name}（写し）` : tag, text: s => s };
+    return { cls: "it", who: m ? `${m.name}（写し）` : tag, text: s => s, mind: m };
   }
   async function say(lines, opt = {}) {
     for (const raw of lines) {
@@ -222,6 +257,9 @@ var TRIAL = (() => {
     const el = $("dlText");
     el.textContent = "";
     S.backlog.push({ cls: sp.cls, who: sp.who, text });
+    // 写しの台詞は、声でも読む（ほかの人の台詞に移ったら止める）
+    if (sp.cls === "it") VOICE.speak(text, sp.mind?.voice, opt.cls === "blind");
+    else VOICE.stop();
     // 一文字ずつ
     await new Promise(res => {
       let n = 0;
@@ -750,6 +788,9 @@ var TRIAL = (() => {
     $("bLog").onclick = openLog;
     $("blClose").onclick = () => $("backlog").classList.remove("on");
     $("backlog").onclick = e => e.target.id === "backlog" && $("backlog").classList.remove("on");
+    $("bVoice").classList.toggle("off", !VOICE.on);
+    $("bVoice").hidden = !VOICE.ok;
+    $("bVoice").onclick = () => $("bVoice").classList.toggle("off", !VOICE.toggle());
     $("bSound").classList.toggle("off", !SND.on);
     $("bSound").onclick = () => $("bSound").classList.toggle("off", !SND.toggle());
     requestAnimationFrame(follow);
@@ -795,6 +836,7 @@ var TRIAL = (() => {
     btn.disabled = false;
     btn.onclick = async () => {
       SND.start();
+      VOICE.unlock();
       $("boot").classList.add("off");
       await begin();
     };

@@ -102,6 +102,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes bump { 30% { transform: scale(1.15); color: var(--alert); } }
 .ico { width: 30px; height: 30px; border: 1px solid var(--line); background: rgba(5, 9, 10, 0.6); border-radius: 4px; color: var(--dim); font-size: 14px; line-height: 1; display: grid; place-items: center; flex: none; }
 .ico.off { color: #2c4a40; text-decoration: line-through; }
+.ico.voice { font-size: 12px; }
 
 #minds {
   position: absolute;
