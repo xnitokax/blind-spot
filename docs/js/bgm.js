@@ -17,6 +17,12 @@
 //        Sky Lady は A♯マイナーなので、4つ上げると D♯m7・F7・A♯m7・F♯maj7（iv → V → i → VI）。
 //        短調なのに2つ目で長調の V7 に上がるところが「目が覚める」ところだと読んで、和音をこの並びに変えた（B♭マイナーで書いている）。
 //        曲の節（メロディ）はまねしていない。和音の並びだけ
+//    2026/12/23 nitoka「メロディーが、これより早い感じで、。。音楽ファイル渡しても、音の波形とかで分からん？」→ DA-Dee-MiX の Sky Lady の音を波形で読んだ
+//      （ファイルはリポジトリに入れていない。読んだのは数だけ）：
+//        テンポ 99 前後。A♯マイナー。2小節のループで、和音は2拍ずつ変わる：Bmaj9 → A♯m7/F → D♯m9 → F7sus(♭9)（ベースは D・E・A♯ から半音で次へ入る）
+//        節は C5〜D♯5 のせまい中を、16分で同じ音を連打したり、C・C♯・D と半音で揺れたりする（1拍に音の立ち上がりが 2.5 回くらい）
+//        スネアは 2・4 拍。低い音（キック・ベース）が全体の半分くらいの量
+//      → 曲の流れ（和音の並び・速さ・節の動き方）を、この形に寄せた。節そのものは写していない（形の似た、自分の節）
 //    聞きくらべは docs/bgm-test.html（選んだ曲は trial-test.html でも鳴る）
 //  使い方：const p = BGM.create(AudioContext, 出口のノード, 曲の名前); p.duck(ms, 量); p.stop();
 // =========================================================
@@ -30,9 +36,84 @@ var BGM = (() => {
   //     keys：[何番目, 長さ, 強さ]（和音をつまむ。ネタを切り貼りしたような刻み）
   //     lead：小節ごとの [何番目, 音, 長さ]（ローズの単音。ループの歌）
   const SONGS = {
+    // 2小節ループの曲（groove）：32こま（16分×2小節）で、和音・ベース・節を直接書く
     a: {
-      name: "Magic Lady の和音（バンド・ピアノとトランペット）",
-      desc: "iv → V → i → VI を1小節ずつ。生のバンドの版。ピアノが刻み、やわらかいトランペットが歌う",
+      name: "Sky Lady の流れ（バンド・ピアノとトランペット）",
+      bright: true,
+      desc: "波形から読んだ形：99BPM・2拍ずつ変わる和音（Bmaj9 → A♯m7/F → D♯m9 → F7sus♭9）。トランペットが16分で細かく刻み、ピアノが和音を刺す",
+      bpm: 99,
+      swing: 0.12,
+      level: 0.44,
+      room: 0.24,
+      groove: {
+        lead: "horn",
+        comp: "piano",
+        // 和音：[何こま目, 長さ, 音]
+        chords: [
+          [0, 3, [58, 61, 63, 66]], [3, 4, [58, 61, 63, 66]],   // Bmaj9（ベース B）
+          [8, 3, [56, 58, 61, 65]], [11, 4, [56, 58, 61, 65]],  // A♯m7/F
+          [16, 3, [54, 58, 61, 65]], [19, 4, [54, 58, 61, 65]], // D♯m9
+          [24, 3, [58, 60, 63, 66]], [27, 4, [58, 60, 63, 66]], // F7sus(♭9)
+        ],
+        // ベース：[何こま目, 音, 長さ, 強さ]
+        bass: [
+          [0, 35, 3, 0.34], [6, 35, 1.5, 0.2], [8, 41, 3, 0.3], [12, 41, 1.5, 0.18], [14, 38, 2, 0.22],
+          [16, 39, 3, 0.34], [20, 39, 1, 0.18], [22, 39, 1.5, 0.2], [24, 41, 1.5, 0.28], [26, 40, 1, 0.18], [28, 41, 1.5, 0.24], [30, 34, 2, 0.24],
+        ],
+        kick: [[0, 0.6], [3, 0.32], [9, 0.45], [16, 0.6], [19, 0.32], [23, 0.28], [25, 0.45], [26, 0.3]],
+        snare: [[4, 0.13], [12, 0.13], [20, 0.13], [28, 0.13]],
+        ghost: [[7, 0.022], [15, 0.026], [23, 0.022], [31, 0.03]],
+        hat: [0.05, 0.024, 0.11],
+        open: [14, 30],
+        // 節：2小節ぶん。せまい中を16分で刻み、C・C♯・D と半音で揺れる
+        mel: [
+          [[0, 74, 2], [2, 74, 1], [3, 73, 2], [6, 74, 1], [7, 72, 2], [10, 73, 1], [11, 73, 1], [12, 73, 2], [14, 72, 2],
+           [16, 73, 1], [17, 73, 1], [18, 75, 2], [20, 73, 1], [22, 70, 2], [24, 72, 1], [25, 72, 1], [26, 73, 2], [28, 72, 1], [29, 70, 3]],
+          [[2, 70, 1], [3, 72, 1], [4, 73, 3], [8, 73, 1], [9, 74, 1], [10, 73, 2], [12, 72, 2],
+           [16, 75, 3], [20, 74, 1], [21, 73, 1], [22, 72, 2], [26, 70, 2], [28, 68, 3]],
+        ],
+        // 8小節（2小節×4）のうち、どの節を吹くか（null は休み）。0 回目は前奏で吹かない
+        order: [0, 1, 0, null],
+      },
+    },
+    b: {
+      name: "Sky Lady の流れ（ビート・ローズ）",
+      bright: true,
+      desc: "同じ形を、Sweet William の版のように打ちこみのビートで。和音も節もローズ",
+      bpm: 99,
+      swing: 0.14,
+      level: 0.48,
+      groove: {
+        lead: "rhodes",
+        comp: "rhodes",
+        chords: [
+          [0, 3, [58, 61, 63, 66]], [3, 4, [58, 61, 63, 66]],
+          [8, 3, [56, 58, 61, 65]], [11, 4, [56, 58, 61, 65]],
+          [16, 3, [54, 58, 61, 65]], [19, 4, [54, 58, 61, 65]],
+          [24, 3, [58, 60, 63, 66]], [27, 4, [58, 60, 63, 66]],
+        ],
+        bass: [
+          [0, 35, 3, 0.34], [6, 35, 1.5, 0.2], [8, 41, 3, 0.3], [12, 41, 1.5, 0.18], [14, 38, 2, 0.22],
+          [16, 39, 3, 0.34], [20, 39, 1, 0.18], [22, 39, 1.5, 0.2], [24, 41, 1.5, 0.28], [26, 40, 1, 0.18], [28, 41, 1.5, 0.24], [30, 34, 2, 0.24],
+        ],
+        kick: [[0, 0.62], [3, 0.34], [9, 0.48], [16, 0.62], [19, 0.34], [25, 0.48], [26, 0.32]],
+        snare: [[4, 0.15], [12, 0.15], [20, 0.15], [28, 0.15]],
+        clap: [[4, 0.05], [12, 0.05], [20, 0.05], [28, 0.05]],
+        ghost: [[15, 0.03], [31, 0.03]],
+        hat: [0.05, 0.024, 0.1],
+        open: [],
+        mel: [
+          [[0, 74, 2], [2, 74, 1], [3, 73, 2], [6, 74, 1], [7, 72, 2], [10, 73, 1], [11, 73, 1], [12, 73, 2], [14, 72, 2],
+           [16, 73, 1], [17, 73, 1], [18, 75, 2], [20, 73, 1], [22, 70, 2], [24, 72, 1], [25, 72, 1], [26, 73, 2], [28, 72, 1], [29, 70, 3]],
+          [[2, 70, 1], [3, 72, 1], [4, 73, 3], [8, 73, 1], [9, 74, 1], [10, 73, 2], [12, 72, 2],
+           [16, 75, 3], [20, 74, 1], [21, 73, 1], [22, 72, 2], [26, 70, 2], [28, 68, 3]],
+        ],
+        order: [0, 1, 0, 1],
+      },
+    },
+    c: {
+      name: "前の版（Magic Lady のコード・1小節ずつ）",
+      desc: "ひとつ前の版。くらべる用",
       bpm: 96,
       per: 1,
       swing: 0.22,
@@ -75,60 +156,6 @@ var BGM = (() => {
         hornLoops: [1, 2],
       },
     },
-    b: {
-      name: "Magic Lady の和音（ビート・ローズのループ）",
-      desc: "同じ和音を1小節ずつ。Sweet William の版の作り方：ローズのループに、太いキックと乾いたスネアの打ちこみ",
-      bpm: 96,
-      per: 1,
-      swing: 0.2,
-      level: 0.46,
-      chords: [
-        { bass: 39, keys: [54, 58, 61, 65], pn: [54, 58, 61, 65] }, // E♭m9（iv）
-        { bass: 41, keys: [57, 62, 63, 67], pn: [57, 62, 63, 67] }, // F13（V。短調の中で長調に上がる、目が覚めるところ）
-        { bass: 46, keys: [53, 56, 60, 61], pn: [56, 60, 61, 65] }, // B♭m9（i）
-        { bass: 42, keys: [58, 61, 65, 68], pn: [58, 61, 65, 68] }, // G♭maj9（VI）
-      ],
-      pat: {
-        kick: [[0, 0.62], [7, 0.4], [10, 0.5]],
-        snare: [[4, 0.15], [12, 0.15]],
-        clap: [[4, 0.05], [12, 0.05]],
-        ghost: [[15, 0.03]],
-        hat: [0.016, 0.007],
-        bass: [[0, "r", 3.5, 0.32], [7, "r", 1, 0.18], [10, "5", 2, 0.22], [14, "a", 1.6, 0.18]],
-        keys: [[0, 3, 0.05], [3, 1, 0.03], [6, 2.5, 0.04], [11, 1.5, 0.032]],
-        lead: {
-          1: [[8, 69, 2], [10, 72, 2], [12, 69, 3]],
-          3: [[6, 70, 2], [8, 72, 2], [10, 70, 2], [12, 65, 4]],
-        },
-      },
-    },
-    c: {
-      name: "Magic Lady の和音（ビート・2小節ずつ）",
-      desc: "b と同じ作りで、和音が2小節ずつゆっくり変わる版。どちらが近いか、くらべる用",
-      bpm: 96,
-      per: 2,
-      swing: 0.2,
-      level: 0.46,
-      chords: [
-        { bass: 39, keys: [54, 58, 61, 65], pn: [54, 58, 61, 65] }, // E♭m9（iv）
-        { bass: 41, keys: [57, 62, 63, 67], pn: [57, 62, 63, 67] }, // F13（V。短調の中で長調に上がる、目が覚めるところ）
-        { bass: 46, keys: [53, 56, 60, 61], pn: [56, 60, 61, 65] }, // B♭m9（i）
-        { bass: 42, keys: [58, 61, 65, 68], pn: [58, 61, 65, 68] }, // G♭maj9（VI）
-      ],
-      pat: {
-        kick: [[0, 0.62], [7, 0.4], [10, 0.5]],
-        snare: [[4, 0.15], [12, 0.15]],
-        clap: [[4, 0.05], [12, 0.05]],
-        ghost: [[15, 0.03]],
-        hat: [0.016, 0.007],
-        bass: [[0, "r", 3.5, 0.32], [7, "r", 1, 0.18], [10, "5", 2, 0.22], [14, "a", 1.6, 0.18]],
-        keys: [[0, 3, 0.05], [3, 1, 0.03], [6, 2.5, 0.04], [11, 1.5, 0.032]],
-        lead: {
-          1: [[2, 69, 2], [4, 72, 2], [8, 69, 3], [12, 67, 4]],
-          3: [[2, 70, 2], [4, 72, 2], [6, 70, 2], [8, 65, 6]],
-        },
-      },
-    },
   };
 
   function create(ac, out, name) {
@@ -158,7 +185,7 @@ var BGM = (() => {
     const khp = ac.createBiquadFilter();
     khp.type = "highpass";
     khp.frequency.value = 150;
-    const klp = lp(2600, 0.6);
+    const klp = lp(S.bright ? 3800 : 2600, 0.6);
     kbus.connect(sat);
     sat.connect(khp);
     khp.connect(klp);
@@ -260,6 +287,17 @@ var BGM = (() => {
         n.start(t + d);
       }
     }
+    // スネアの皮の明るい鳴り（波形の中音〜中高の量を原曲に寄せる）
+    function snareTop(t, v) {
+      const n = noise(0.2), f = ac.createBiquadFilter(), f2 = lp(5500);
+      f.type = "bandpass";
+      f.frequency.value = 2600;
+      f.Q.value = 0.8;
+      n.connect(f);
+      f.connect(f2);
+      V(f2, v, 0.003, 0.12, t);
+      n.start(t);
+    }
     function hat(t, v) {
       if (v <= 0) return;
       const n = noise(0.05), f = ac.createBiquadFilter(), f2 = lp(7000);
@@ -344,7 +382,7 @@ var BGM = (() => {
     // 生ピアノ：倍音を重ねて、上の倍音ほど早く消える。ハンマーは丸く。離すとダンパーで止まる
     function piano(m, t, dur, v, i = 0) {
       const t0 = t + i * 0.011, f0 = hz(m);
-      const g = ac.createGain(), f = lp(Math.min(3000, 1200 + v * 22000), 0.5);
+      const g = ac.createGain(), f = lp(Math.min(S.bright ? 4600 : 3000, (S.bright ? 1800 : 1200) + v * (S.bright ? 42000 : 22000)), 0.5);
       g.gain.value = 1;
       g.connect(f);
       f.connect(bus);
@@ -375,6 +413,7 @@ var BGM = (() => {
       o.frequency.value = o2.frequency.value = f0;
       o2.detune.value = 7;
       for (const x of [o, o2]) {
+        if (dur < 0.3) break; // 短い音はしゃくらない
         x.detune.setValueAtTime(x === o2 ? -28 : -35, t);
         x.detune.linearRampToValueAtTime(x === o2 ? 7 : 0, t + 0.07);
       }
@@ -395,11 +434,12 @@ var BGM = (() => {
       hp.frequency.value = 180;
       // 息の強さで明るさが変わる（いちばん明るくても 1,700Hz まで）
       f.frequency.setValueAtTime(380, t);
-      f.frequency.linearRampToValueAtTime(1700, t + 0.09);
-      f.frequency.setTargetAtTime(1150, t + 0.12, 0.2);
+      f.frequency.linearRampToValueAtTime(S.bright ? 2800 : 1700, t + Math.min(0.09, dur * 0.4));
+      f.frequency.setTargetAtTime(S.bright ? 1900 : 1150, t + 0.12, 0.2);
       f.frequency.setTargetAtTime(500, end, 0.06);
+      const atk = Math.min(0.06, dur * 0.3);
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(v, t + 0.06);
+      g.gain.linearRampToValueAtTime(v, t + atk);
       g.gain.setTargetAtTime(v * 0.82, t + 0.08, 0.15);
       g.gain.setTargetAtTime(0.0001, end, 0.07);
       const og = ac.createGain();
@@ -433,7 +473,32 @@ var BGM = (() => {
     // 生演奏らしい揺れ：時間（秒）と強さ
     const hum = (t, ms) => t + (Math.random() * 2 - 1) * (ms / 1000);
     const vel = v => v * (0.88 + Math.random() * 0.22);
+    function grooveStep(s, bar, t, loop) {
+      const G = S.groove, k = (bar % 2) * 16 + s, pair = Math.floor(bar / 2) % 4;
+      const H = ms => hum(t, ms), Vv = vel;
+      for (const [x, v] of G.kick) if (x === k) kick(H(4), Vv(v));
+      for (const [x, v] of G.snare) if (x === k) snare(H(4) + 0.01, Vv(v));
+      for (const [x, v] of G.clap || []) if (x === k) clap(t + 0.01, Vv(v));
+      for (const [x, v] of G.ghost) if (x === k) snare(H(6), Vv(v));
+      hat(H(5), Vv(s % 2 ? G.hat[1] : s % 4 === 0 ? G.hat[0] * 0.7 : G.hat[0]));
+      if (G.hat[2]) for (const x of [4, 12, 20, 28]) if (x === k) snareTop(H(4) + 0.01, G.hat[2]);
+      for (const x of G.open) if (x === k) openHat(H(4), 0.012);
+      for (const [x, m, len, v] of G.bass) if (x === k) bass(m, H(3), SPB * len, Vv(v));
+      for (const [x, len, notes] of G.chords) {
+        if (x !== k) continue;
+        if (G.comp === "piano") notes.forEach((m, i) => piano(m + (i >= 2 ? 12 : 0), H(5), SPB * len, Vv(x % 8 === 0 ? 0.055 : 0.044), i));
+        else notes.forEach((m, i) => rhodes(m, t, SPB * len, x % 8 === 0 ? 0.05 : 0.038, i));
+      }
+      // はじめの2小節だけは前奏で、節なし
+      const which = loop === 0 && pair === 0 ? null : G.order[pair];
+      if (which != null) for (const [x, m, len] of G.mel[which]) {
+        if (x !== k) continue;
+        if (G.lead === "horn") horn(m, H(6) + 0.008, SPB * len * 0.92, 0.055);
+        else rhodes(m, t, SPB * len, 0.055);
+      }
+    }
     function step(s, bar, t0, loop = 0) {
+      if (S.groove) return grooveStep(s, bar, t0, loop);
       const t = t0;
       const per = S.per || 2; // 1つの和音が何小節か
       const P = S.pat, ci = Math.floor(bar / per) % S.chords.length, C = S.chords[ci], next = S.chords[(ci + 1) % S.chords.length];
