@@ -39,7 +39,7 @@
     <main>
       <h1>BLIND<i>//</i>SPOT</h1>
       <div class="sub">三部の曲 ── 聞きくらべ</div>
-      <p class="lead">テンポを上げて、オシャレさを足した3曲。どれもその場で鳴らしているオリジナルで、高い音は使っていません。「これにする」を押すと、三部の試作でもその曲が鳴ります。</p>
+      <p class="lead">Sky Lady（96BPM・A♯マイナー・ローズのループのラップのビート）に寄せた曲。ネタの音は使わず、その場で鳴らしているオリジナルです。後ろのざらざらは抜きました。「これにする」を押すと、三部の試作でもその曲が鳴ります。</p>
       <div id="list"></div>
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
     </main>
@@ -57,7 +57,7 @@
         list.querySelectorAll(".song").forEach(el => {
           const k = el.dataset.k;
           el.querySelector(".play").onclick = () => toggle(k);
-          el.querySelector(".pick").onclick = () => { localStorage.setItem("trial-bgm", k); draw(); };
+          el.querySelector(".pick").onclick = () => { localStorage.setItem("trial-bgm2", k); draw(); };
         });
       }
       function toggle(k) {
