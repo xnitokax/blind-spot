@@ -23,6 +23,12 @@
 //        節は C5〜D♯5 のせまい中を、16分で同じ音を連打したり、C・C♯・D と半音で揺れたりする（1拍に音の立ち上がりが 2.5 回くらい）
 //        スネアは 2・4 拍。低い音（キック・ベース）が全体の半分くらいの量
 //      → 曲の流れ（和音の並び・速さ・節の動き方）を、この形に寄せた。節そのものは写していない（形の似た、自分の節）
+//    2026/12/23 nitoka「んー、気持ち悪いかも。違うね。」
+//      → どこが気持ち悪いか切り分けるため、聞きくらべでパート（太鼓・ベース・和音・節）を消せるようにした。
+//        音がぶつからない版（d）も足した：♭9 や半音の揺れをやめ、和音は Bmaj7 → A♯m7 → D♯m7 → F7 の素直な形、節も和音の音だけ
+//    2026/12/23 nitoka「メロディラインが違いすぎて気持ち悪い」
+//      → 節は Sky Lady の節を写すわけにいかない（曲の節は、その曲そのもの）。なので a・b は節をなくし、和音とビートだけにした。
+//        自分の節を乗せた版は d（ぶつからない版）だけ残す
 //    聞きくらべは docs/bgm-test.html（選んだ曲は trial-test.html でも鳴る）
 //  使い方：const p = BGM.create(AudioContext, 出口のノード, 曲の名前); p.duck(ms, 量); p.stop();
 // =========================================================
@@ -38,9 +44,9 @@ var BGM = (() => {
   const SONGS = {
     // 2小節ループの曲（groove）：32こま（16分×2小節）で、和音・ベース・節を直接書く
     a: {
-      name: "Sky Lady の流れ（バンド・ピアノとトランペット）",
+      name: "Sky Lady の流れ（節なし・バンド）",
       bright: true,
-      desc: "波形から読んだ形：99BPM・2拍ずつ変わる和音（Bmaj9 → A♯m7/F → D♯m9 → F7sus♭9）。トランペットが16分で細かく刻み、ピアノが和音を刺す",
+      desc: "波形から読んだ形：99BPM・2拍ずつ変わる和音（Bmaj9 → A♯m7/F → D♯m9 → F7sus♭9）。節はなし。ピアノが和音を刺し、ベースと太鼓が回る",
       bpm: 99,
       swing: 0.12,
       level: 0.44,
@@ -73,13 +79,13 @@ var BGM = (() => {
            [16, 75, 3], [20, 74, 1], [21, 73, 1], [22, 72, 2], [26, 70, 2], [28, 68, 3]],
         ],
         // 8小節（2小節×4）のうち、どの節を吹くか（null は休み）。0 回目は前奏で吹かない
-        order: [0, 1, 0, null],
+        order: [null, null, null, null],
       },
     },
     b: {
-      name: "Sky Lady の流れ（ビート・ローズ）",
+      name: "Sky Lady の流れ（節なし・ビート）",
       bright: true,
-      desc: "同じ形を、Sweet William の版のように打ちこみのビートで。和音も節もローズ",
+      desc: "同じ形を、Sweet William の版のように打ちこみのビートで。和音はローズ。節はなし",
       bpm: 99,
       swing: 0.14,
       level: 0.48,
@@ -108,7 +114,42 @@ var BGM = (() => {
           [[2, 70, 1], [3, 72, 1], [4, 73, 3], [8, 73, 1], [9, 74, 1], [10, 73, 2], [12, 72, 2],
            [16, 75, 3], [20, 74, 1], [21, 73, 1], [22, 72, 2], [26, 70, 2], [28, 68, 3]],
         ],
-        order: [0, 1, 0, 1],
+        order: [null, null, null, null],
+      },
+    },
+    d: {
+      name: "Sky Lady の流れ（ぶつからない版）",
+      desc: "a と同じ速さ・同じ2小節のループで、音がぶつかるところをなくした版。和音は Bmaj7 → A♯m7 → D♯m7 → F7、節は和音の音だけ",
+      bright: true,
+      bpm: 99,
+      swing: 0.12,
+      level: 0.44,
+      room: 0.24,
+      groove: {
+        lead: "horn",
+        comp: "piano",
+        chords: [
+          [0, 3, [59, 63, 66, 70]], [3, 4, [59, 63, 66, 70]],   // Bmaj7
+          [8, 3, [56, 61, 65, 70]], [11, 4, [56, 61, 65, 70]],  // A♯m7
+          [16, 3, [54, 58, 61, 63]], [19, 4, [54, 58, 61, 63]], // D♯m7
+          [24, 3, [57, 60, 63, 65]], [27, 4, [57, 60, 63, 65]], // F7
+        ],
+        bass: [
+          [0, 35, 3, 0.34], [6, 35, 1.5, 0.2], [8, 41, 3, 0.3], [12, 41, 1.5, 0.18], [14, 38, 2, 0.22],
+          [16, 39, 3, 0.34], [20, 39, 1, 0.18], [22, 39, 1.5, 0.2], [24, 41, 3, 0.28], [28, 41, 1.5, 0.24], [30, 34, 2, 0.24],
+        ],
+        kick: [[0, 0.6], [3, 0.32], [9, 0.45], [16, 0.6], [19, 0.32], [23, 0.28], [25, 0.45], [26, 0.3]],
+        snare: [[4, 0.13], [12, 0.13], [20, 0.13], [28, 0.13]],
+        ghost: [[7, 0.022], [15, 0.026], [23, 0.022], [31, 0.03]],
+        hat: [0.05, 0.024, 0.11],
+        open: [14, 30],
+        mel: [
+          [[0, 73, 2], [2, 70, 1], [3, 73, 2], [6, 75, 2], [8, 73, 2], [10, 72, 1], [11, 70, 2], [14, 68, 2],
+           [16, 70, 2], [18, 73, 1], [19, 72, 2], [22, 70, 2], [24, 72, 2], [26, 69, 2], [28, 72, 3]],
+          [[2, 66, 1], [3, 68, 1], [4, 70, 3], [8, 73, 2], [10, 72, 2], [12, 70, 3],
+           [16, 73, 3], [20, 72, 1], [21, 70, 1], [22, 68, 2], [24, 69, 3], [28, 65, 3]],
+        ],
+        order: [0, 1, 0, null],
       },
     },
     c: {
@@ -158,7 +199,9 @@ var BGM = (() => {
     },
   };
 
-  function create(ac, out, name) {
+  // opts.mute：{ drums, bass, chords, mel } を true にすると、そのパートを鳴らさない（2小節ループの曲だけ）
+  function create(ac, out, name, opts = {}) {
+    const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
@@ -476,6 +519,7 @@ var BGM = (() => {
     function grooveStep(s, bar, t, loop) {
       const G = S.groove, k = (bar % 2) * 16 + s, pair = Math.floor(bar / 2) % 4;
       const H = ms => hum(t, ms), Vv = vel;
+      if (!mute.drums) {
       for (const [x, v] of G.kick) if (x === k) kick(H(4), Vv(v));
       for (const [x, v] of G.snare) if (x === k) snare(H(4) + 0.01, Vv(v));
       for (const [x, v] of G.clap || []) if (x === k) clap(t + 0.01, Vv(v));
@@ -483,15 +527,16 @@ var BGM = (() => {
       hat(H(5), Vv(s % 2 ? G.hat[1] : s % 4 === 0 ? G.hat[0] * 0.7 : G.hat[0]));
       if (G.hat[2]) for (const x of [4, 12, 20, 28]) if (x === k) snareTop(H(4) + 0.01, G.hat[2]);
       for (const x of G.open) if (x === k) openHat(H(4), 0.012);
-      for (const [x, m, len, v] of G.bass) if (x === k) bass(m, H(3), SPB * len, Vv(v));
+      }
+      if (!mute.bass) for (const [x, m, len, v] of G.bass) if (x === k) bass(m, H(3), SPB * len, Vv(v));
       for (const [x, len, notes] of G.chords) {
-        if (x !== k) continue;
+        if (x !== k || mute.chords) continue;
         if (G.comp === "piano") notes.forEach((m, i) => piano(m + (i >= 2 ? 12 : 0), H(5), SPB * len, Vv(x % 8 === 0 ? 0.055 : 0.044), i));
         else notes.forEach((m, i) => rhodes(m, t, SPB * len, x % 8 === 0 ? 0.05 : 0.038, i));
       }
       // はじめの2小節だけは前奏で、節なし
       const which = loop === 0 && pair === 0 ? null : G.order[pair];
-      if (which != null) for (const [x, m, len] of G.mel[which]) {
+      if (which != null && !mute.mel) for (const [x, m, len] of G.mel[which]) {
         if (x !== k) continue;
         if (G.lead === "horn") horn(m, H(6) + 0.008, SPB * len * 0.92, 0.055);
         else rhodes(m, t, SPB * len, 0.055);
@@ -546,6 +591,8 @@ var BGM = (() => {
 
     return {
       name: S.name,
+      groove: !!S.groove,
+      setMute(part, on) { mute[part] = !!on; },
       duck(ms, to = 0.03) {
         const t0 = now();
         bus.gain.cancelScheduledValues(t0);
