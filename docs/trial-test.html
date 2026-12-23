@@ -26,7 +26,7 @@
       <!-- 上の帯 -->
       <header id="hud">
         <div class="addr"><i class="led"></i><span>mind://</span><b id="addrCode">──</b></div>
-        <div class="trace" id="traceBox"><span>逆探知</span><div class="meter"><i id="trace"></i></div><b id="traceN">0%</b></div>
+        <div class="trace" id="traceBox"><span class="eye">◉</span><span>視線</span><div class="meter"><i id="trace"></i></div><b id="traceN">0%</b></div>
         <button id="bVoice" type="button" class="ico voice" aria-label="写しの声">声</button>
         <button id="bSound" type="button" class="ico" aria-label="音">♪</button>
         <button id="bLog" type="button" class="ico" aria-label="これまでの会話">≡</button>
@@ -50,8 +50,8 @@
         <div id="cutin">
           <div class="ci-dim"></div>
           <div class="ci-black"></div>
-          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; inject --evidence</span></div>
-          <div class="ci-word">INJECT</div>
+          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; overlay --evidence</span></div>
+          <div class="ci-word">OVERLAY</div>
         </div>
         <div id="stamp"><i class="st-burst"></i><div><b id="stampMain"></b><span id="stampSub"></span></div></div>
         <div id="toasts"></div>
@@ -60,7 +60,7 @@
       <!-- 下の操作 -->
       <section id="panel">
         <div id="testimony">
-          <div class="ts-head"><span class="ts-tag">OUTPUT</span><b id="tsTitle"></b><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
+          <div class="ts-head"><span class="ts-tag">OUTPUT</span><b id="tsTitle"></b><span id="tsNeed"></span><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
           <div class="ts-body">
             <button id="prev" type="button" class="nav" aria-label="前の一文">‹</button>
             <p id="tsLine"></p>
@@ -76,8 +76,8 @@
         </div>
 
         <div id="actions">
-          <button id="aPress" type="button" class="act press"><span><strong>探る</strong><small>PROBE</small></span></button>
-          <button id="aShow" type="button" class="act show"><span><strong>差しこむ</strong><small>INJECT</small></span></button>
+          <button id="aPress" type="button" class="act press"><span><strong>潜る</strong><small>DIVE</small></span></button>
+          <button id="aShow" type="button" class="act show"><span><strong>重ねる</strong><small>OVERLAY</small></span></button>
           <button id="aRec" type="button" class="act sub"><span><strong>記録</strong><small>FILES</small></span><em id="recN">0</em></button>
           <button id="aMemo" type="button" class="act sub"><span><strong>メモ</strong><small>NOTES</small></span><em id="memoN">0</em></button>
         </div>
@@ -93,7 +93,7 @@
       <div id="sheet">
         <div class="sh-in">
           <div class="sh-head"><b id="shTitle"></b><div class="sh-tabs" id="shTabs"></div><button type="button" id="shClose" class="ico">×</button></div>
-          <div id="tray"><div class="slot" data-i="0"></div><span>＋</span><div class="slot" data-i="1"></div><button type="button" id="trayGo">並べる</button></div>
+          <div id="tray"><div class="slot" data-i="0"></div><span>＋</span><div class="slot" data-i="1"></div></div>
           <div class="sh-body" id="shBody"></div>
           <div class="sh-foot" id="shFoot"></div>
         </div>
@@ -117,6 +117,7 @@
     <script src="3d/stage.js"></script>
     <script src="js/ask.js"></script>
     <script src="voice/trial/index.js"></script>
+    <script src="js/bgm.js"></script>
     <script src="js/trial.js"></script>
     <script src="js/trial-ando.js"></script>
     <script>TRIAL.boot(TRIAL_ANDO);</script>

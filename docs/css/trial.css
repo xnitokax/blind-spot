@@ -272,7 +272,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes flashO { 0% { opacity: 0.6; background: var(--accent); } 100% { opacity: 0; background: var(--accent); } }
 @keyframes flashI { 0% { opacity: 1; background: #000; mix-blend-mode: difference; } 12% { opacity: 1; background: #fff; mix-blend-mode: difference; } 24% { opacity: 0; } 100% { opacity: 0; } }
 
-/* 差しこむ：画面を斜めに切る帯。下に黒、上にオレンジ、呼び名と記録の名前 */
+/* 潜る：写しの画面に吸いこまれる */
+#app.dive #stage { animation: dive 0.7s ease-out; }
+@keyframes dive { 0% { transform: scale(1); filter: none; } 30% { transform: scale(1.06); filter: blur(1.5px) brightness(1.3); } 100% { transform: scale(1); filter: none; } }
+/* 視線：外すと、目が光る */
+.trace .eye { color: var(--alert); font-size: 12px; margin-right: -2px; }
+.trace.bump .eye { animation: eye 0.6s; }
+@keyframes eye { 30% { text-shadow: 0 0 10px var(--alert); transform: scale(1.5); } }
+/* 重ねる：画面を斜めに切る帯。下に黒、上にオレンジ、呼び名と記録の名前 */
 #cutin { position: absolute; inset: 0; opacity: 0; }
 #cutin.on { opacity: 1; }
 #cutin .ci-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.45); opacity: 0; }
@@ -298,6 +305,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #cutin .ci-who { font-family: var(--lat); font-size: 13px; letter-spacing: 0.3em; }
 #cutin b { font-family: var(--big); font-weight: 400; font-size: 25px; line-height: 1.2; letter-spacing: 0.02em; white-space: nowrap; }
+#cutin b.two { font-size: 17px; white-space: normal; line-height: 1.3; max-width: 70%; }
 #cutin .ci-cmd { font-family: var(--dot); font-size: 11px; opacity: 0.6; }
 #cutin .ci-word {
   position: absolute;
@@ -477,6 +485,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ts-dots i.on { background: var(--accent); }
 .ts-dots i.x { background: var(--alert); }
 .ts-dots i.x.on { box-shadow: 0 0 0 1px var(--ink); }
+/* まだ聞いていない一文：点線の「？」 */
+.ts-dots i.q { background: repeating-linear-gradient(90deg, var(--accent2) 0 3px, transparent 3px 6px); opacity: 0.85; animation: qBlink 1.6s steps(2) infinite; }
+@keyframes qBlink { 50% { opacity: 0.4; } }
+#tsNeed { font-family: var(--lat); font-size: 11px; letter-spacing: 0.12em; color: var(--alert); }
+#tsNeed.ok { color: var(--dim); }
+/* 証言に一文ふえた */
+#testimony.grow { animation: grow 1.4s; }
+@keyframes grow { 0% { box-shadow: inset 0 0 0 2px var(--ink); background: rgba(255, 122, 31, 0.28); } 100% { box-shadow: inset 0 0 0 0 transparent; background: rgba(0, 0, 0, 0.82); } }
 /* 証言を聞く前は、中身を伏せる */
 #testimony.unheard #tsLine { color: var(--dim); font-weight: 400; font-size: 13px; letter-spacing: 0.2em; justify-content: center; }
 #testimony.unheard .ts-body .nav, #testimony.unheard #tsAgain, #testimony.unheard .ts-dots { visibility: hidden; }
@@ -595,7 +611,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sh-tabs button { font-size: 12px; font-weight: 700; padding: 4px 12px; border: 0; background: #241510; color: var(--dim); transform: skewX(var(--skew)); }
 .sh-tabs button.on { color: #000; background: var(--accent); }
 #tray { display: none; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--line); background: #0d0806; }
-#sheet.combine #tray { display: flex; }
+#sheet.show #tray { display: flex; }
+.sh-hint { font-size: 11px; color: var(--dim); letter-spacing: 0.05em; }
 #tray > span { color: var(--accent); font-family: var(--lat); }
 #tray .slot { flex: 1; min-width: 0; height: 42px; border: 1px dashed rgba(255, 122, 31, 0.5); display: flex; align-items: center; padding: 0 8px; font-size: 11.5px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #tray .slot:empty::before { content: "選ぶ"; color: #6a4f42; }

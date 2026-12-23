@@ -1,10 +1,12 @@
 // =========================================================
 //  trial：三部の試作（写しの尋問）を動かす。docs/trial-test.html から TRIAL.boot(台本) で使う
 //    上に写し（3D：3d/stage.js の STAGE）、下に証言と会話。会話はタップで一行ずつ進む
-//    証言の一文ごとに「探る」（自分が問いつめる）・「差しこむ」（記録を写しに差しこんで、食い違いを見せる）
-//    （名前は 2026/12/22 に、ゆさぶる → 探る、つきつける → 差しこむ、証言開始 → 出力開始、尋問開始 → 解析開始 に変えた）
-//    下の欄には自由に打てる（js/ask.js で拾う）。打っている途中、予測の内なら写しの頭の上に答えが浮かぶ（先読み）
-//    記録は2つ並べると推理が生まれる。ほかの写しの証言も、記録として差しこめる（対質）
+//    証言の一文ごとに「潜る」（その一文の記憶に潜って、問いつめる）・「重ねる」（記録を1つか2つ、その一文に重ねて、ずれを見せる）
+//    （名前：2026/12/22 ゆさぶる → 探る、つきつける → 差しこむ。2026/12/23 探る → 潜る（dive）、差しこむ・並べる → 重ねる に）
+//    下の欄は聞きこみ（js/ask.js で拾う）。関係ないことは一言で返る。大事なことを聞くと、証言に一文ふえる（隠れた行。点が「？」）
+//      （2026/12/23 nitoka「自由入力が生かされてなさすぎる」。設定メモの nitoka の流れ「必要なところは複数の文章が出てくる」）
+//    打っている途中、予測の内なら写しの頭の上に答えが浮かぶ（先読み）。ほかの写しの証言も、記録として重ねられる（対質）
+//    外すと「視線」が上がる（写しに見返される。2026/12/23 逆探知から変えた）
 //    崩すと写しの全身が切りかわって、鮮明になる（目じるしの点 → 荒い光 → 鮮明な光 → 白い人の形 → 人）
 //  台本の書き方は js/trial-ando.js の先頭
 // =========================================================
@@ -67,202 +69,11 @@ var TRIAL = (() => {
       f.Q.value = q;
       return f;
     }
-    // =========================================================
-    //  BGM：ゆったりしたジャズっぽいヒップホップ（2026/12/22 nitoka「Sky lady って曲のビートみたいな感じ」「謎解きっぽく」）
-    //    曲そのものは使わない。84BPM・はねる16分・柔らかいキック・ブラシのようなスネア・ローズ風の和音・低いベース・レコードのちりちり
-    //    和音は短調（Dm9 → B♭maj9 → Gm9 → A7♭9 / Dm9 → Fmaj9 → Em7♭5 → A7♭9♭13）。4小節目の A7♭9 で、謎が残る感じ
-    //    高い音は使わない（ハイハットはごく小さく、こもらせる）
-    // =========================================================
-    let bus, swingOn = true;
-    const BPM = 84, SPB = 60 / BPM / 4, SWING = 0.17, LEVEL = 0.55;
-    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-    const SONG = [
-      { bass: 38, keys: [53, 57, 60, 64] }, // Dm9
-      { bass: 34, keys: [50, 53, 57, 60] }, // B♭maj9
-      { bass: 31, keys: [53, 57, 58, 62] }, // Gm9
-      { bass: 33, keys: [55, 58, 61, 64] }, // A7♭9
-      { bass: 38, keys: [53, 57, 60, 64] }, // Dm9
-      { bass: 41, keys: [52, 57, 60, 64] }, // Fmaj9
-      { bass: 40, keys: [50, 55, 58, 62] }, // Em7♭5
-      { bass: 33, keys: [55, 58, 61, 65] }, // A7♭9♭13
-    ];
-    // 2小節ごとに、低い鉄琴のような短い節（4小節目と8小節目の A7 で、下がっていく）
-    const MOTIF = { 1: [[2, 62], [5, 65], [8, 69], [13, 67]], 3: [[2, 69], [5, 65], [8, 64], [12, 61]], 5: [[3, 64], [6, 60], [10, 57]], 7: [[2, 70], [5, 69], [8, 65], [12, 61]] };
-    function bgm() {
-      bus = ac.createGain();
-      bus.gain.value = 0.0001;
-      const warm = lp(3200, 0.5);
-      bus.connect(warm);
-      warm.connect(master);
-      bus.gain.setTargetAtTime(LEVEL, now() + 0.3, 1.2);
-      crackle();
-      let stepN = 0, t = now() + 0.15;
-      const tick = () => {
-        while (t < now() + 0.12) {
-          const s = stepN % 16, bar = Math.floor(stepN / 16) % SONG.length;
-          const tt = t + (swingOn && s % 2 === 1 ? SPB * SWING : 0);
-          beat(s, bar, tt);
-          stepN++;
-          t += SPB;
-        }
-      };
-      setInterval(tick, 25);
-    }
-    const V = (node, peak, a, d, t0) => {
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak, t0 + a);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
-      node.connect(g);
-      g.connect(bus);
-      return g;
-    };
-    function beat(s, bar, t) {
-      const C = SONG[bar], next = SONG[(bar + 1) % SONG.length];
-      // キック（柔らかく、低く）
-      if (s === 0 || s === 10 || (s === 7 && bar % 2 === 1)) kick(t, s === 0 ? 0.5 : 0.36);
-      // スネア（ブラシのような）
-      if (s === 4 || s === 12) snare(t, 0.11);
-      if (s === 15 && bar % 4 === 3) snare(t, 0.04);
-      // ハイハット（ごく小さく）
-      if (s % 2 === 0) hat(t, s % 4 === 0 ? 0.012 : 0.02);
-      // ベース
-      if (s === 0) bass(C.bass, t, SPB * 5.5, 0.3);
-      if (s === 6) bass(C.bass, t, SPB * 1.4, 0.18);
-      if (s === 10) bass(C.bass + 7, t, SPB * 2.5, 0.2);
-      if (s === 14) bass(next.bass + (next.bass > C.bass ? -1 : 1), t, SPB * 1.6, 0.16);
-      // 和音（ローズ風）
-      if (s === 0) keys(C.keys, t, SPB * 7, 0.05);
-      if (s === 7) keys(C.keys, t, SPB * 2, 0.028);
-      if (s === 11 && bar % 2 === 0) keys(C.keys, t, SPB * 4, 0.034);
-      // 節
-      for (const [st, m] of MOTIF[bar] || []) if (st === s) vibe(m, t);
-    }
-    function kick(t, v) {
-      const o = ac.createOscillator();
-      o.type = "sine";
-      o.frequency.setValueAtTime(95, t);
-      o.frequency.exponentialRampToValueAtTime(42, t + 0.14);
-      V(o, v, 0.004, 0.34, t);
-      o.start(t);
-      o.stop(t + 0.42);
-    }
-    function snare(t, v) {
-      const n = noise(0.3), f = ac.createBiquadFilter(), f2 = lp(3600);
-      f.type = "bandpass";
-      f.frequency.value = 1500;
-      f.Q.value = 0.6;
-      n.connect(f);
-      f.connect(f2);
-      V(f2, v, 0.008, 0.2, t);
-      n.start(t);
-      const o = ac.createOscillator();
-      o.type = "triangle";
-      o.frequency.setValueAtTime(190, t);
-      o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
-      V(o, v * 0.6, 0.003, 0.09, t);
-      o.start(t);
-      o.stop(t + 0.15);
-    }
-    function hat(t, v) {
-      const n = noise(0.08), f = ac.createBiquadFilter(), f2 = lp(7000);
-      f.type = "highpass";
-      f.frequency.value = 4800;
-      n.connect(f);
-      f.connect(f2);
-      V(f2, v, 0.002, 0.035, t);
-      n.start(t);
-    }
-    function bass(m, t, dur, v) {
-      const o = ac.createOscillator(), o2 = ac.createOscillator(), f = lp(380, 1.2);
-      o.type = "sine";
-      o2.type = "triangle";
-      o.frequency.value = o2.frequency.value = hz(m);
-      o2.detune.value = 4;
-      const g2 = ac.createGain();
-      g2.gain.value = 0.35;
-      o.connect(f);
-      o2.connect(g2);
-      g2.connect(f);
-      V(f, v, 0.02, dur, t);
-      o.start(t);
-      o2.start(t);
-      o.stop(t + dur + 0.1);
-      o2.stop(t + dur + 0.1);
-    }
-    // ローズ風：基音＋2倍音（すぐ消える）＋ゆれ。こもらせる
-    function keys(notes, t, dur, v) {
-      const f = lp(1500, 0.4);
-      const trem = ac.createGain();
-      trem.gain.value = 1;
-      const lfo = ac.createOscillator(), lg = ac.createGain();
-      lfo.frequency.value = 4.2;
-      lg.gain.value = 0.18;
-      lfo.connect(lg);
-      lg.connect(trem.gain);
-      lfo.start(t);
-      lfo.stop(t + dur + 0.6);
-      f.connect(trem);
-      V(trem, v, 0.012, dur, t);
-      notes.forEach((m, i) => {
-        const t0 = t + i * 0.012; // 少しずらして弾く
-        const o = ac.createOscillator();
-        o.type = "sine";
-        o.frequency.value = hz(m);
-        o.detune.value = (i % 2 ? 3 : -3);
-        o.connect(f);
-        o.start(t0);
-        o.stop(t + dur + 0.6);
-        const h = ac.createOscillator(), hg = ac.createGain();
-        h.type = "sine";
-        h.frequency.value = hz(m) * 2;
-        hg.gain.setValueAtTime(0.35, t0);
-        hg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.25);
-        h.connect(hg);
-        hg.connect(f);
-        h.start(t0);
-        h.stop(t0 + 0.3);
-      });
-    }
-    // 低い鉄琴のような音（ゆっくり立ち上がって、長く残る）
-    function vibe(m, t) {
-      const o = ac.createOscillator(), f = lp(1300, 0.5);
-      o.type = "sine";
-      o.frequency.value = hz(m);
-      const o2 = ac.createOscillator(), g2 = ac.createGain();
-      o2.type = "sine";
-      o2.frequency.value = hz(m) * 4.0;
-      g2.gain.value = 0.08;
-      o.connect(f);
-      o2.connect(g2);
-      g2.connect(f);
-      V(f, 0.045, 0.03, 1.4, t);
-      o.start(t);
-      o2.start(t);
-      o.stop(t + 1.6);
-      o2.stop(t + 1.6);
-    }
-    // レコードのちりちり（ごく小さく、ずっと）
-    function crackle() {
-      const len = ac.sampleRate * 4, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() < 0.0009 ? (Math.random() * 2 - 1) * 0.9 : (Math.random() * 2 - 1) * 0.012;
-      const s = ac.createBufferSource(), f = lp(3800), g = ac.createGain();
-      s.buffer = b;
-      s.loop = true;
-      g.gain.value = 0.16;
-      s.connect(f);
-      f.connect(g);
-      g.connect(bus);
-      s.start();
-    }
-    // 予測の外・BREAK：BGM を一瞬しぼって、戻す
-    function duck(ms, to = 0.03) {
-      if (!bus) return;
-      const t = now();
-      bus.gain.cancelScheduledValues(t);
-      bus.gain.setTargetAtTime(to, t, 0.04);
-      bus.gain.setTargetAtTime(LEVEL, t + ms / 1000, 0.6);
-    }
+    // BGM は js/bgm.js（テンポ違いの3曲。docs/bgm-test.html で選ぶと、ここでも鳴る）
+    let player;
+    function bgm() { if (window.BGM) player = BGM.create(ac, master, BGM.pick()); }
+    // 予測の外・BREAK・写しの声：BGM を一瞬しぼって、戻す
+    function duck(ms, to = 0.03) { player?.duck(ms, to); }
 
     const fx = {
       // 差しこむ：柔らかい風
@@ -563,6 +374,8 @@ var TRIAL = (() => {
   // =========================================================
   async function run(acts = []) {
     for (const a of acts) {
+      // reveal：隠れた行を出す（出たときだけ then を話す）
+      if (a.reveal) { if ((await reveal(a.reveal)) && a.then) await say(a.then); render(); continue; }
       if (a.say) await say(a.say);
       if (a.add) for (const id of a.add) addRecord(id);
       if (a.unmemo) S.memo = S.memo.filter(m => !a.unmemo.includes(m.text));
@@ -594,12 +407,13 @@ var TRIAL = (() => {
     render();
     $("tsLine").textContent = "";
     await wait(1500);
-    for (let i = 0; i < t.lines.length; i++) {
+    const vis = visIdx(t);
+    for (const i of vis) {
       S.sel[S.cur] = i;
       render();
       await line(sp, `「${t.lines[i].t}」`, { target: $("tsLine"), cls: "recite" });
     }
-    S.sel[S.cur] = 0;
+    S.sel[S.cur] = vis[0] ?? 0;
     S.reciting = false;
     app().classList.remove("reciting");
     $("dialog").className = "";
@@ -612,6 +426,21 @@ var TRIAL = (() => {
     await wait(1300);
     if (!S.crossed && D.crossFirst) await say(D.crossFirst);
     S.crossed = true;
+    // 証言を聞き終えたあとの、師匠のひとこと（隠れた行がある証言で、聞きこみへ向ける）
+    if (t.heard) await say(t.heard);
+  }
+  // 聞きこみで、隠れた行が証言に出てくる
+  async function reveal(lineId) {
+    const t = curTest(), j = t.lines.findIndex(l => l.id === lineId), k = `${S.cur}:${lineId}`;
+    if (j < 0 || S.revealed.has(k)) return false;
+    S.revealed.add(k);
+    S.sel[S.cur] = j;
+    render();
+    flashCls($("testimony"), "grow", 1400);
+    SND.play("add");
+    toast("", "証言", "一文ふえた");
+    await say([`*:証言に追加 ── 「${t.lines[j].t}」`]);
+    return true;
   }
   function addRecord(id) {
     if (S.have.has(id)) return;
@@ -666,6 +495,12 @@ var TRIAL = (() => {
   const curTestId = () => S.test[S.cur];
   const curTest = () => curMind().tests[curTestId()];
   const curLine = () => curTest().lines[S.sel[S.cur] || 0];
+  // 隠れた行は、聞きこみで出てくるまで見えない
+  const lineVisible = (t, j) => !t.lines[j].hidden || S.revealed.has(`${S.cur}:${t.lines[j].id}`);
+  const visIdx = t => t.lines.map((_, j) => j).filter(j => lineVisible(t, j));
+  // 崩すべき行（need）：数字＝その行、配列＝どれか一つ、["any", …]＝どれか一つ
+  const needItems = t => { const n = t.need || []; return n[0] === "any" ? [n.slice(1)] : n; };
+  const needOk = (tid, x) => (Array.isArray(x) ? x.some(i => S.broke.has(key(tid, i))) : S.broke.has(key(tid, x)));
   const key = (tid, i) => `${S.cur}:${tid}:${i}`;
   const lock = on => { S.busy = on; app().classList.toggle("busy", on); if (on) hidePredict(); };
 
@@ -675,6 +510,7 @@ var TRIAL = (() => {
     clearChips();
     const ln = curLine();
     flash("orange");
+    flashCls(app(), "dive", 700);
     SND.play("press");
     await say([`我:${ln.ask || pick(D.mePress)}`]);
     STAGE.mood("press");
@@ -687,17 +523,22 @@ var TRIAL = (() => {
   }
   const pick = arr => arr[(S.count.press + S.count.show + S.count.ask) % arr.length];
 
-  async function present(recId) {
+  // 重ねる：記録を1つか2つ、今の一文に重ねる。台本の show のキーは「記録id」か「記録id+記録id」
+  const showKey = ids => [...ids].sort().join("+");
+  async function present(ids) {
     if (S.busy) return;
+    ids = [].concat(ids);
     closeSheet();
     lock(true);
     clearChips();
     S.count.show++;
     const tid = curTestId(), idx = S.sel[S.cur] || 0, ln = curLine();
-    let res = ln.show?.[recId];
+    const want = showKey(ids);
+    let res = Object.entries(ln.show || {}).find(([k]) => showKey(k.split("+")) === want)?.[1];
     if (typeof res === "string") res = D.shows[res];
     // カットイン
-    $("ciName").textContent = D.records[recId].name;
+    $("ciName").textContent = ids.map(id => D.records[id].name).join(" ＋ ");
+    $("ciName").className = ids.length > 1 ? "two" : "";
     $("ciWho").textContent = handle();
     flashCls($("cutin"), "on", 1200);
     SND.play("show");
@@ -732,6 +573,7 @@ var TRIAL = (() => {
     flashCls(app(), "shake", 420);
     flashCls($("traceBox"), "bump", 520);
     SND.play("miss");
+    STAGE.mood("stare");
     render();
     const m = curMind();
     S.wrong[tid] = (S.wrong[tid] || 0) + 1;
@@ -746,7 +588,7 @@ var TRIAL = (() => {
     const t = curMind().tests[tid];
     const need = t.need || [];
     if (!need.length) return;
-    const ok = need[0] === "any" ? need.slice(1).some(i => S.broke.has(key(tid, i))) : need.every(i => S.broke.has(key(tid, i)));
+    const ok = needItems(t).every(x => needOk(tid, x));
     if (ok && !S.doneTests.has(`${S.cur}:${tid}`)) {
       S.doneTests.add(`${S.cur}:${tid}`);
       await run(t.done);
@@ -834,7 +676,10 @@ var TRIAL = (() => {
     const ok = A.intents.filter(it => !it.hidden && it.id !== "greet" && (!it.at || it.at.includes(tid)));
     const asked = it => S.asked.has(`${S.cur}:${tid}:${it.id}`) || S.askedIds?.has(`${S.cur}:${tid}:${it.id}`);
     const order = A.suggest || [];
-    return ok.sort((a, b) => asked(a) - asked(b) || (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99)).slice(0, 4);
+    // まだ出ていない一文につながる質問を先に（予測の外の質問＝ hidden は出さない）
+    const t = curTest();
+    const pending = it => { const r = it.act?.find(x => x.reveal)?.reveal; return r && t.lines.some(l => l.id === r) && !S.revealed.has(`${S.cur}:${r}`) ? 0 : 1; };
+    return ok.sort((a, b) => pending(a) - pending(b) || asked(a) - asked(b) || (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99)).slice(0, 4);
   }
   function showChips(opts, head) {
     const c = $("chips");
@@ -900,7 +745,7 @@ var TRIAL = (() => {
   }
 
   // =========================================================
-  //  記録（見る・差しこむ・並べる）とメモ
+  //  記録（見る・重ねる）とメモ
   // =========================================================
   function openSheet(mode) {
     S.mode = mode;
@@ -917,10 +762,8 @@ var TRIAL = (() => {
   function renderSheet() {
     const sh = $("sheet");
     sh.className = `on ${S.mode}`;
-    $("shTitle").textContent = { show: "差しこむ", rec: "記録", combine: "並べる", memo: "メモ" }[S.mode];
-    const tabs = S.mode === "memo" || S.mode === "show" ? [] : [["rec", "一覧"], ["combine", "並べる"]];
-    $("shTabs").innerHTML = tabs.map(([k, l]) => `<button type="button" data-k="${k}" class="${S.mode === k ? "on" : ""}">${l}</button>`).join("");
-    $("shTabs").querySelectorAll("button").forEach(b => (b.onclick = () => { S.mode = b.dataset.k; S.pick = []; renderSheet(); }));
+    $("shTitle").textContent = { show: "重ねる", rec: "記録", memo: "メモ" }[S.mode];
+    $("shTabs").innerHTML = S.mode === "show" ? `<span class="sh-hint">記録を1つか2つ</span>` : "";
     const body = $("shBody");
     if (S.mode === "memo") {
       const ord = t => (t === "?" ? 99 : (([h, m]) => (h < 12 ? h + 24 : h) + m / 60)(t.split(":").map(Number)));
@@ -939,7 +782,7 @@ var TRIAL = (() => {
           `<div class="grp">${label}</div>` +
           ids
             .map(id => {
-              const sel = S.mode === "show" ? S.target === id : S.pick.includes(id);
+              const sel = S.pick.includes(id);
               return `<button type="button" class="card ${k}${sel ? " pick" : ""}${S.mode === "show" ? " show" : ""}${S.freshRec.has(id) ? " fresh" : ""}" data-id="${id}"><b>${esc(D.records[id].name)}</b><span>${esc(D.records[id].text)}</span></button>`;
             })
             .join("")
@@ -948,42 +791,19 @@ var TRIAL = (() => {
       .join("");
     S.freshRec.clear();
     body.querySelectorAll(".card").forEach(b => (b.onclick = () => tapCard(b.dataset.id)));
-    // 並べる：上の2つの枠
+    // 重ねる：上の2つの枠と、下の決定
     const slots = $("tray").querySelectorAll(".slot");
     slots.forEach((s, i) => (s.textContent = S.pick[i] ? D.records[S.pick[i]].name : ""));
-    $("trayGo").disabled = S.pick.length < 2;
-    // 差しこむ：下の決定
     if (S.mode === "show") {
-      $("shFoot").innerHTML = `<div class="to">→ 「<b>${esc(curLine().t)}</b>」に</div><button type="button" id="doShow" ${S.target ? "" : "disabled"}>差しこむ</button>`;
-      $("doShow").onclick = () => S.target && present(S.target);
+      $("shFoot").innerHTML = `<div class="to">→ 「<b>${esc(curLine().t)}</b>」に</div><button type="button" id="doShow" ${S.pick.length ? "" : "disabled"}>重ねる</button>`;
+      $("doShow").onclick = () => S.pick.length && present(S.pick);
     }
   }
   function tapCard(id) {
-    if (S.mode === "show") S.target = S.target === id ? null : id;
-    else if (S.mode === "combine") {
-      if (S.pick.includes(id)) S.pick = S.pick.filter(x => x !== id);
-      else S.pick = [...S.pick, id].slice(-2);
-    } else return;
+    if (S.mode !== "show") return;
+    if (S.pick.includes(id)) S.pick = S.pick.filter(x => x !== id);
+    else S.pick = [...S.pick, id].slice(-2);
     renderSheet();
-  }
-  async function combine() {
-    if (S.pick.length < 2 || S.busy) return;
-    const [a, b] = S.pick;
-    closeSheet();
-    lock(true);
-    clearChips();
-    await say([`我:${D.records[a].name}と、${D.records[b].name}。……並べると。`]);
-    const c = D.combos.find(c => (c.a === a && c.b === b) || (c.a === b && c.b === a));
-    if (c && !S.have.has(c.make)) {
-      await say(c.say);
-      flash("white");
-      addRecord(c.make);
-      stamp("推理", D.records[c.make].name.replace("推理：", ""), "");
-      await wait(1200);
-    } else if (c) await say(D.combineDone || ["師:それ、もう並べた。"]);
-    else await say(D.combineNo || ["師:……つながらないな。"]);
-    lock(false);
-    render();
   }
 
   // =========================================================
@@ -999,18 +819,18 @@ var TRIAL = (() => {
     el.id = "end";
     el.innerHTML = `<div class="en-in"><div class="k">EPISODE CLEAR</div><h2>安藤の一話</h2><div class="ok">安藤 樹里の疑いは、晴れた。</div>
       <div class="left">まだ合わないこと</div><ul>${left.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
-      <div class="stat"><span>逆探知 <b>${S.trace}%</b></span><span>聞いた数 <b>${S.count.ask}</b></span><span>予測の外 <b>${S.count.blind}</b></span></div>
+      <div class="stat"><span>視線 <b>${S.trace}%</b></span><span>聞いた数 <b>${S.count.ask}</b></span><span>予測の外 <b>${S.count.blind}</b></span></div>
       <button type="button" id="again">もう一度</button></div>`;
     app().appendChild(el);
     $("again").onclick = () => restart();
   }
   async function gameover() {
     S.ended = true;
-    await say(["*:逆探知 100% ── 回線を切断", "師:……ちっ、捕まったか。回線を切るぞ。", "師:欲張りすぎだ。……次は、もう少しうまく逃げろ。"]);
+    await say(["*:視線 100% ── 写しが、こちらを記憶した", "師:……見られすぎた。回線、切るぞ。", "師:向こうに顔を覚えられた。……次は、もう少しうまくやれ。"]);
     const el = document.createElement("div");
     el.id = "end";
     el.className = "over";
-    el.innerHTML = `<div class="en-in"><div class="k">CONNECTION LOST</div><h2>回線が切れた</h2><button type="button" id="again">最初から</button></div>`;
+    el.innerHTML = `<div class="en-in"><div class="k">YOU ARE SEEN</div><h2>見つかった</h2><button type="button" id="again">最初から</button></div>`;
     app().appendChild(el);
     $("again").onclick = () => restart();
   }
@@ -1041,7 +861,11 @@ var TRIAL = (() => {
     });
     const t = curTest(), tid = curTestId(), i = S.sel[S.cur] || 0;
     $("tsTitle").textContent = t.title;
-    $("tsCount").textContent = `${i + 1} / ${t.lines.length}`;
+    const vis = visIdx(t);
+    $("tsCount").textContent = `${vis.indexOf(i) + 1} / ${vis.length}`;
+    const items = needItems(t), got = items.filter(x => needOk(tid, x)).length;
+    $("tsNeed").textContent = items.length ? `BREAK ${got}/${items.length}` : "";
+    $("tsNeed").classList.toggle("ok", items.length > 0 && got === items.length);
     const tl = $("tsLine");
     const txt = `「${t.lines[i].t}」`;
     const unheard = !S.reciting && !S.recited.has(`${S.cur}:${tid}`);
@@ -1050,8 +874,9 @@ var TRIAL = (() => {
     else if (!S.reciting && tl.textContent !== txt) { tl.textContent = txt; flashCls(tl, "swap", 400); }
     tl.classList.toggle("broke", S.broke.has(key(tid, i)));
     $("testimony").classList.toggle("done", S.doneTests.has(`${S.cur}:${tid}`));
-    $("tsDots").innerHTML = t.lines.map((_, j) => `<i class="${j === i ? "on" : ""}${S.broke.has(key(tid, j)) ? " x" : ""}"></i>`).join("");
-    $("prev").disabled = $("next").disabled = t.lines.length < 2;
+    // 隠れた行は「？」の点（まだ聞いていない一文がある、という印）
+    $("tsDots").innerHTML = t.lines.map((_, j) => (lineVisible(t, j) ? `<i class="${j === i ? "on" : ""}${S.broke.has(key(tid, j)) ? " x" : ""}"></i>` : `<i class="q"></i>`)).join("");
+    $("prev").disabled = $("next").disabled = vis.length < 2;
     $("recN").textContent = S.have.size;
     $("memoN").textContent = S.memo.length;
     $("ps1").textContent = `${handle()}>`;
@@ -1067,8 +892,8 @@ var TRIAL = (() => {
     render();
   }
   function step(d) {
-    const t = curTest();
-    S.sel[S.cur] = ((S.sel[S.cur] || 0) + d + t.lines.length) % t.lines.length;
+    const v = visIdx(curTest()), at = Math.max(0, v.indexOf(S.sel[S.cur] || 0));
+    S.sel[S.cur] = v[(at + d + v.length) % v.length];
     render();
     // 行を選ぶときは、読み上げない（2026/12/22 nitoka「証言の場所を選ぶ時には読み上げいらないです」）
     VOICE.stop();
@@ -1091,7 +916,6 @@ var TRIAL = (() => {
     $("aMemo").onclick = () => !S.busy && openSheet("memo");
     $("shClose").onclick = closeSheet;
     $("sheet").onclick = e => e.target.id === "sheet" && closeSheet();
-    $("trayGo").onclick = combine;
     $("tray").querySelectorAll(".slot").forEach((s, i) => (s.onclick = () => { S.pick.splice(i, 1); renderSheet(); }));
     $("prompt").onsubmit = e => {
       e.preventDefault();
@@ -1145,7 +969,7 @@ var TRIAL = (() => {
     S = {
       cur: null, test: {}, sel: {}, have: new Set(D.have), freshRec: new Set(), broke: new Set(), doneTests: new Set(), human: {}, trace: 0,
       memo: [...D.memo], wrong: {}, idle: {}, unlocked: new Set(), entered: new Set(), asked: new Set(), mode: null, pick: [], target: null,
-      busy: false, ended: false, fresh: null, recited: new Set(), reciting: false, crossed: false, backlog: [], count: { press: 0, show: 0, ask: 0, blind: 0 },
+      busy: false, ended: false, fresh: null, recited: new Set(), revealed: new Set(), reciting: false, crossed: false, backlog: [], count: { press: 0, show: 0, ask: 0, blind: 0 },
     };
     for (const [id, m] of Object.entries(D.minds)) S.test[id] = m.first;
   }

@@ -377,7 +377,7 @@ async function human(n) {
   await tween(U.uReveal, -0.1, 2.05, 900, t => (U.uGlitch.value = 0.8 * (1 - t)));
 }
 
-// 気分：lie（うそ。顔がひきつる）・press（問いつめられる）・blind（予測の外。固まる）・break（崩れる）・calm・final
+// 気分：lie（うそ。顔がひきつる）・press（問いつめられる）・blind（予測の外。固まる）・break（崩れる）・stare（見返す）・calm・final
 function mood(m) {
   const M = st.motions;
   if (m === "lie") st.twitch = 1;
@@ -385,6 +385,8 @@ function mood(m) {
   if (m === "blind") { st.freezeUntil = performance.now() + 1700; st.glitch = 0.9; }
   if (m === "break") { st.glitch = 1.2; play(M.hurt || M.guard || M.calm, 0.25); back(3200); st.camZGoal = 3.7; setTimeout(() => (st.camZGoal = 4.3), 1500); }
   if (m === "show") { st.glitch = 0.35; }
+  // stare：外したとき。写しが正面に向き直って、こちらに寄ってくる（視線。見返される）
+  if (m === "stare") { st.yawVel = 0; st.lastSpin = 0; st.glitch = 0.5; st.camZGoal = 3.55; st.lookYGoal = 1.42; setTimeout(() => { st.camZGoal = 4.3; st.lookYGoal = 1.24; }, 1400); }
   if (m === "calm") play(M.calm, 0.8);
   if (m === "final") {
     clearTimeout(st.motionBack);

@@ -12,14 +12,14 @@ const asker = (mind, tid) => {
 const cases = [
   // 安藤 A1
   ["ando", "A1", "何時に会社を出たの？", "exit"], ["ando", "A1", "退社したのはいつ", "exit"], ["ando", "A1", "6時に出た？", "exit"],
-  ["ando", "A1", "家に着いたのは何時？", "home"], ["ando", "A1", "何時に帰宅した", "home"], ["ando", "A1", "マンションに入ったのは？", "home"], ["ando", "A1", "いつ帰ったの", "home"],
+  ["ando", "A1", "家に着いたのは何時？", "home"], ["ando", "A1", "何時に帰宅した", "home"], ["ando", "A1", "マンションに入ったのは？", "home"], ["ando", "A1", "いつ帰ったの", "home"], ["ando", "A1", "何時に着いた？", "home"], ["ando", "A1", "到着は何時", "home"], ["ando", "A1", "帰った時間は？", "home"],
   ["ando", "A1", "電車は遅れてた？", "train"], ["ando", "A1", "何線に乗ったの", null], ["ando", "A1", "駅の改札は？", "train"],
   ["ando", "A1", "あの夜何してた？", "doing"], ["ando", "A1", "どこにいたの", "doing"], ["ando", "A1", "6時間何をしていたんですか", "doing"], ["ando", "A1", "どう過ごしてた？", "doing"],
   ["ando", "A1", "本当に？", "doubt"], ["ando", "A1", "嘘ついてない？", "doubt"], ["ando", "A1", "こんばんは", "greet"],
   ["ando", "A1", "石田くんって知ってる？", "wataru"], ["ando", "A1", "取締役のこと", "boss"], ["ando", "A1", "一人だった？", "alone"], ["ando", "A1", "誰と一緒だった", "alone"],
   // 安藤 A2
   ["ando", "A2", "映画の結末は？", "ending"], ["ando", "A2", "ラストどうなった", "ending"], ["ando", "A2", "映画どうだった？", "ending"], ["ando", "A2", "どんな話だった", "ending"], ["ando", "A2", "感想を聞かせて", "ending"], ["ando", "A2", "面白かった？", "ending"],
-  ["ando", "A2", "チケットいくら？", "price"], ["ando", "A2", "料金は", "price"], ["ando", "A2", "値段はいくらでした", "price"],
+  ["ando", "A2", "チケットいくら？", "price"], ["ando", "A2", "料金は", "price"], ["ando", "A2", "値段はいくらでした", "price"], ["ando", "A2", "安いっていくら？", "price"], ["ando", "A2", "チケット代は", "price"], ["ando", "A2", "何円だった", "price"],
   ["ando", "A2", "何の映画？", "movie"], ["ando", "A2", "映画館はどこ", "movie"], ["ando", "A2", "なんで映画なの", "movie"],
   ["ando", "A2", "一人で観たの？", "alone"], ["ando", "A2", "誰と観た？", "alone"],
   // 安藤 A3
