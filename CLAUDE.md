@@ -14,6 +14,7 @@
 - ビルド：開発用サーバーを立てて `tools/build.html` を開き、「ビルド」を押す → `docs/scenario.data.js` と `docs/scenario.more.js` が書き出される
   - サーバー：Windows は `tools/serve.ps1`、それ以外（クラウドなど）は `node tools/serve.mjs`（どちらも http://localhost:8766/）
   - 台本を変えたら、ビルドしてからコミットする
+  - 試作のページ（trial-test・bgm-test など）の js・css を変えたら、コミットの前に `node tools/bump-test.mjs`（?v=日時 をつけて、キャッシュで前のままになるのを防ぐ。2026/12/23 nitoka「なんか変わった？リンク合ってる？」）
 - ウズのコードモード用の試作：`uzu-code/`（SDK のつなぎ・HUD をよける CSS・manifest）
   - ゲーム本体は `docs/` から `public/` へ、`npm run dev` / `build` の前に自動で写す（`tools/sync.mjs`）。`public/` の写しは git に入れない
   - `docs/index.html` の `<script>` を増やしたら、`uzu-code/index.html` にも同じものを足す
