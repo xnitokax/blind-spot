@@ -29,10 +29,15 @@
 //    2026/12/23 nitoka「メロディラインが違いすぎて気持ち悪い」
 //      → 節は Sky Lady の節を写すわけにいかない（曲の節は、その曲そのもの）。なので a・b は節をなくし、和音とビートだけにした。
 //        自分の節を乗せた版は d（ぶつからない版）だけ残す
+//    2026/12/23 nitoka「おしゃれじゃない！あのビートを聞いた感動がない！」「俺、stdio one 5買ってるけど、使ってみたい？笑」
+//      → その場の合成では限界。本物の Rhodes を録った音（jRhodes3c）で鳴らした曲を、前もって書き出して流す版（r）を足した。
+//        作り方は tools/beat/skylady_flow.py（同じ MIDI を 素材/曲/skylady-flow/ に書き出す。nitoka の Studio One で鳴らし直せる）
+//        file の曲は、mp3 をそのまま輪にして鳴らす
 //    聞きくらべは docs/bgm-test.html（選んだ曲は trial-test.html でも鳴る）
 //  使い方：const p = BGM.create(AudioContext, 出口のノード, 曲の名前); p.duck(ms, 量); p.stop();
 // =========================================================
 var BGM = (() => {
+  const BASE = (typeof document !== "undefined" && document.currentScript?.src || "").replace(/js\/bgm\.js.*$/, "");
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   // 曲。chords：bass（ベースの根音）・keys（ローズの和音）。2小節ずつ同じ和音のループ
@@ -42,6 +47,13 @@ var BGM = (() => {
   //     keys：[何番目, 長さ, 強さ]（和音をつまむ。ネタを切り貼りしたような刻み）
   //     lead：小節ごとの [何番目, 音, 長さ]（ローズの単音。ループの歌）
   const SONGS = {
+    r: {
+      name: "Sky Lady の流れ（本物のローズ）",
+      desc: "「節なし・ビート」と同じ形を、1977年の本物の Rhodes の音で鳴らして書き出した版。ローズが左右にゆれて、上の音が少しずつ動く。太鼓とベースはまだ仮",
+      bpm: 99,
+      level: 0.55,
+      file: "bgm/skylady-flow-preview.mp3",
+    },
     // 2小節ループの曲（groove）：32こま（16分×2小節）で、和音・ベース・節を直接書く
     a: {
       name: "Sky Lady の流れ（節なし・バンド）",
@@ -203,6 +215,7 @@ var BGM = (() => {
   function create(ac, out, name, opts = {}) {
     const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
+    if (S.file) return createFile(ac, out, S);
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
     const lp = (freq, q = 0.7) => {
@@ -609,6 +622,47 @@ var BGM = (() => {
     };
   }
 
+  // 書き出した曲を輪にして鳴らす
+  const bufCache = {};
+  function createFile(ac, out, S) {
+    const bus = ac.createGain();
+    bus.gain.value = 0.0001;
+    bus.connect(out);
+    let src = null, stopped = false;
+    const url = new URL(S.file, BASE || location.href).href;
+    (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))))
+      .then(buf => {
+        if (stopped) return;
+        src = ac.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(bus);
+        src.start();
+        bus.gain.setTargetAtTime(S.level, ac.currentTime, 0.4);
+      })
+      .catch(() => {});
+    return {
+      name: S.name,
+      groove: false,
+      setMute() {},
+      duck(ms, to = 0.03) {
+        const t0 = ac.currentTime;
+        bus.gain.cancelScheduledValues(t0);
+        bus.gain.setTargetAtTime(to, t0, 0.04);
+        bus.gain.setTargetAtTime(S.level, t0 + ms / 1000, 0.6);
+      },
+      stop() {
+        stopped = true;
+        const t0 = ac.currentTime;
+        bus.gain.cancelScheduledValues(t0);
+        bus.gain.setTargetAtTime(0.0001, t0, 0.15);
+        setTimeout(() => { try { src?.stop(); } catch {} bus.disconnect(); }, 900);
+      },
+    };
+  }
+
   // 選んだ曲（2026/12/23 作り直しで、保存の名前を変えた。前に選んだ曲は引きつがない）
-  return { SONGS, create, pick: () => localStorage.getItem("trial-bgm2") || "a" };
+  // 書き出した曲に使った音のクレジット
+  const CREDIT = "ローズの音：jRhodes3c（Jeffrey Learman）";
+  return { SONGS, create, CREDIT, pick: () => localStorage.getItem("trial-bgm3") || "r" };
 })();
