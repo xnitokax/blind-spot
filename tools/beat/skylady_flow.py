@@ -245,6 +245,29 @@ def write_melody_midi():
     g = mido.MidiFile(os.path.join(OUT_MID, "skylady-flow_all.mid"))
     g.tracks += f.tracks[1:]
     g.save(os.path.join(OUT_MID, "skylady-flow_full.mid"))
+    # 音色の聞きくらべ用：節 A2 を GM の楽器番号ちがいで並べる（Studio One は番号で Presence の音色を選ぶ）
+    # 2026/12/24 nitoka「もっと音きれいになったりするんかな？…インストロメンタルを変えるしかないんかな？」「音声の入れ替えとかやってみて」
+    TONES = [("Tone vib (Vibraphone)", 11, 0), ("Tone gtr (Jazz Guitar)", 26, -12), ("Tone flute (Flute)", 73, 0),
+             ("Tone sax (Tenor Sax)", 66, -12), ("Tone ep (E.Piano)", 4, 0), ("Tone mute (Muted Trumpet)", 59, 0)]
+    ev = melody_events()["tere"]
+    h2 = mido.MidiFile(os.path.join(OUT_MID, "skylady-flow_all.mid"))
+    for ch, (name, prog, sh) in zip([2, 3, 4, 5, 6, 7], TONES):
+        tr = mido.MidiTrack()
+        tr.append(mido.MetaMessage("track_name", name=name, time=0))
+        tr.append(mido.Message("program_change", channel=ch, program=prog, time=0))
+        msgs = []
+        for t, d, _, m, v in ev:
+            a = max(0, tick(t))
+            msgs.append((a, 1, mido.Message("note_on", channel=ch, note=m + sh, velocity=int(v))))
+            msgs.append((a + max(1, tick(d)), 0, mido.Message("note_off", channel=ch, note=m + sh, velocity=0)))
+        msgs.sort(key=lambda x: (x[0], x[1]))
+        last = 0
+        for a, _, msg in msgs:
+            msg.time = a - last
+            last = a
+            tr.append(msg)
+        h2.tracks.append(tr)
+    h2.save(os.path.join(OUT_MID, "skylady-flow_tones.mid"))
 
 
 def write_midi(ev):
