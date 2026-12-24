@@ -184,12 +184,13 @@ def drums(ev, base, dv, last):
     def hit(k, m, v, ln=1, dt=0.0):
         ev.append((at(base + k) + hum(4) + dt, ln * SPB, "drums", m, max(1, min(127, v + random.randint(-6, 4)))))
     if dv == "break":
-        for k, v in [(0, 92), (4, 86), (8, 98)]:          # かん、かん、かん
-            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 60, v))
+        # かん、かん、かん（Studio One では GM の 115 が竹のマリンバになる。A♯3 でやわらかく）
+        for k, v in [(0, 92), (4, 86), (8, 98)]:
+            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 58, v))
         return
     if dv == "break2":
         for k, v in [(0, 92), (4, 86), (14, 96)]:         # かん、かん、……かん
-            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 60, v))
+            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 58, v))
         return
     fill = last and dv in ("full", "breath", "light", "ride")
     for k in range(32):
@@ -234,7 +235,7 @@ def write_midi(ev, total):
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Woodblock)", 4, 115)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Bamboo Marimba)", 4, 115)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
