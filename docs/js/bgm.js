@@ -58,7 +58,7 @@ var BGM = (() => {
       desc: "BREAK 0/3：ローズ・ベース（と、かんかんかん）だけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
       bpm: 99,
       level: 0.62,
-      layers: ["bgm/skylady-long-base.mp3", "bgm/skylady-long-drums.mp3", "bgm/skylady-long-color.mp3", "bgm/skylady-long-lead.mp3"],
+      layers: ["bgm/skylady-long-base.mp3?v=2", "bgm/skylady-long-drums.mp3?v=2", "bgm/skylady-long-color.mp3?v=2", "bgm/skylady-long-lead.mp3?v=2"],
       stageNames: ["ローズ・ベース", "＋太鼓", "＋ビブラフォン・合いの手", "＋トランペット（そろう）"],
       introSec: 9.69696,
       loopSec: 159.99986,
