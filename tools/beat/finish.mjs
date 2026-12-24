@@ -300,11 +300,19 @@ function save(name, all, kbps = 160) {
     fs.writeFileSync(path.join(outDir, name + ".mp3"), Buffer.concat(parts));
   } else writeWav(path.join(outDir, name + ".wav"), sr, all);
 }
+function saveMono(name, x, kbps = 96) {
+  if (!lame) return writeWav(path.join(outDir, name + ".wav"), sr, [x, x]);
+  const enc = new lame.Mp3Encoder(1, sr, kbps), a = Int16Array.from(x, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767)), parts = [];
+  for (let i = 0; i < a.length; i += 1152) parts.push(Buffer.from(enc.encodeBuffer(a.subarray(i, i + 1152))));
+  parts.push(Buffer.from(enc.flush()));
+  fs.writeFileSync(path.join(outDir, name + ".mp3"), Buffer.concat(parts));
+}
 try { lame = await import(pathToFileURL(path.join(process.cwd(), "node_modules/@breezystack/lamejs/dist/lamejs.js")).href); } catch {}
 const info = {};
 // --layers：崩すたびに曲が豪華になる版（2026/12/24 nitoka「一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？正直、この音楽、勝ってるときな感じなんだよね」）
 //   全部そろった曲と同じ大きさの基準で、層ごとに書き出す。ゲームは全部を同時に鳴らし、崩すたびに次の層を上げる。4つを足すと元の曲
-//     0 base ：ローズ・ベース・かん（はじめから鳴る）
+//     0 base ：ローズ・ベース（はじめから鳴る。段が低いうちは大きめに鳴らす）
+//       kan  ：かん（はじめから鳴る。大きさは変えない）
 //     1 drums：太鼓
 //     2 color：ビブラフォン・ローズの合いの手
 //     3 lead ：トランペット（キラーフレーズ）
@@ -315,10 +323,23 @@ if (LAYERS) {
   const full = build(stems, "mel_long", sr);
   const fixed = { bodyGain: full.bodyGain, finalScale: full.finalScale, r2gain: full.r2gain };
   if (!stems.rhodes2chords || !stems.rhodes2lick) throw new Error("Rhodes2 Chords / Rhodes2 Lick のステムがない（skylady_long.py の split）");
+  // ベースの倍音：小さいスピーカー（ノート PC・スマホ）は 150Hz より下をほとんど鳴らさないので、
+  //   ベースを歪ませて 2〜6 倍の高さの倍音を作り、少し足す（2026/12/24 nitoka「なんか、小さいんじゃないかな。ベース。」）
+  const bassH = (() => {
+    const b = stems.bass, n = b[0].length, m = new Float32Array(n);
+    let pk = 1e-6; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs((b[0][i] + b[1][i]) / 2));
+    for (let i = 0; i < n; i++) m[i] = Math.tanh(((b[0][i] + b[1][i]) / 2 / pk) * 3);
+    let y = [m, Float32Array.from(m)];
+    y = filt(filt(filt(filt(y, sr, "hp", 170, 0.7), sr, "hp", 170, 0.7), sr, "lp", 1100, 0.7), sr, "lp", 1100, 0.7);
+    scale(y, (rms(b) * 0.85) / Math.max(1e-6, rms(y)));
+    return sum(b, y);
+  })();
   const parts = {
     // 本物のローズは、和音（Rhodes2 Chords）と合いの手（Rhodes2 Lick）に分けたものを使う（skylady_long.py が書き出す）
     //   2026/12/24 nitoka「え、最初にリードがあるんだけど？」：合いの手が一番下の層に混ざっていた
-    base: { rhodes: stems.rhodes, rhodes2: stems.rhodes2chords, bass: stems.bass, kan: stems.kan, drums: zero(), mel: zero() },
+    //   かんは別の層にして、ゲームが段の低いうちローズとベースだけを大きめに鳴らせるようにする
+    base: { rhodes: stems.rhodes, rhodes2: stems.rhodes2chords, bass: bassH, drums: zero(), mel: zero() },
+    kan: { rhodes: zero(), bass: zero(), kan: stems.kan, drums: zero(), mel: zero() },
     drums: { rhodes: zero(), bass: zero(), drums: stems.drums, mel: zero() },
     color: { rhodes: zero(), rhodes2: stems.rhodes2lick, bass: zero(), drums: zero(), mel: sum(stems.part_vib, stems.part_lick) },
     lead: { rhodes: zero(), bass: zero(), drums: zero(), mel: sum(stems.part_lead) },

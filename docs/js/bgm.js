@@ -55,10 +55,15 @@ var BGM = (() => {
     //   証言の「BREAK 0/3」の数と、鳴る層の数がそろう。全部崩すと、完成版がそろって鳴る（勝ってるとき）。次の証言でまた 0 から
     layers: {
       name: "崩すたびに豪華になる版（完成版を層に分けた）",
-      desc: "BREAK 0/3：ローズ・ベース（と、かんかんかん）だけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
+      desc: "BREAK 0/3：ローズ・ベース（大きめ）と、かんかんかんだけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
       bpm: 99,
       level: 0.62,
-      layers: ["bgm/skylady-long-base.mp3?v=2", "bgm/skylady-long-drums.mp3?v=2", "bgm/skylady-long-color.mp3?v=2", "bgm/skylady-long-lead.mp3?v=2"],
+      layers: ["bgm/skylady-long-base.mp3?v=3", "bgm/skylady-long-drums.mp3?v=3", "bgm/skylady-long-color.mp3?v=3", "bgm/skylady-long-lead.mp3?v=3"],
+      // いつも同じ大きさで鳴る層（かん）
+      always: ["bgm/skylady-long-kan.mp3?v=3"],
+      // 段ごとの、いちばん下の層（ローズ・ベース）の大きさ。段が低いうちは大きめに（全部そろうと完成版と同じ）
+      //   2026/12/24 nitoka「なんか、小さいんじゃないかな。ベース。」「大きくしてほしいな」
+      baseGain: [1.5, 1.3, 1.1, 1],
       stageNames: ["ローズ・ベース", "＋太鼓", "＋ビブラフォン・合いの手", "＋トランペット（そろう）"],
       introSec: 9.69696,
       loopSec: 159.99986,
@@ -772,14 +777,16 @@ var BGM = (() => {
     bus.gain.value = 0.0001;
     bus.connect(out);
     const BAR = (4 * 60) / S.bpm;
-    const gains = S.layers.map((_, i) => {
+    const want = (i, n) => (i > n ? 0 : i === 0 ? S.baseGain?.[n] ?? 1 : 1);
+    const files = [...S.layers, ...(S.always || [])];
+    const gains = files.map((_, i) => {
       const g = ac.createGain();
-      g.gain.value = i <= stage0 ? 1 : 0;
+      g.gain.value = i < S.layers.length ? want(i, stage0) : 1;
       g.connect(bus);
       return g;
     });
     let srcs = [], stopped = false, stage = stage0, t0 = 0, songStart = 0, loopStart = 0, loopEnd = 0;
-    Promise.all(S.layers.map(f => load(ac, f)))
+    Promise.all(files.map(f => load(ac, f)))
       .then(bufs => {
         if (stopped) return;
         // 頭の無音（mp3 の遅れ）は、いちばん下の層で測る。どの層も同じ道具で書き出したので、遅れは同じ
@@ -825,11 +832,11 @@ var BGM = (() => {
         if (n === stage) return;
         stage = n;
         const at = nextBar();
-        gains.forEach((g, i) => {
-          const want = i <= n ? 1 : 0;
+        gains.slice(0, S.layers.length).forEach((g, i) => {
+          const w = want(i, n), up = w >= g.gain.value;
           g.gain.cancelScheduledValues(at);
           // 上げるときは 1 小節の半分くらいで、下げるときは少しゆっくり
-          g.gain.setTargetAtTime(want, at, want ? 0.35 : 0.8);
+          g.gain.setTargetAtTime(w, at, up ? 0.35 : 0.8);
         });
       },
       setMute() {},
