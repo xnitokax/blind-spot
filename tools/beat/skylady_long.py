@@ -5,19 +5,19 @@
 #                    「もっと長くしてもいいけどね。ループして何回も聞くフレーズじゃないようなさ感じする」
 #                    「音なくなって、かんかんかんの音だけ響いて、次に進むとかいいよね」
 #                    「3分弱ぐらいで作ってみる？」
-#  形（前奏4小節は最初の1回だけ。そのあと 68 小節＝約2分45秒を回す）
+#  形（前奏4小節は最初の1回だけ。そのあと 66 小節＝約2分40秒を回す。2026/12/24 の聞き直しで作り直した。くわしくは SECTIONS）
 #    前奏 4   ローズとハイハット（仕上げで、こもった音から晴れる）
-#    A1   8   キラーフレーズ（A2「てっ、てれって…」）→ こたえ → キラーフレーズ → 終わりのこたえ
-#    A2   8   ローズが主役。ライドシンバルで少し景色を変える。トランペットはひと言だけ
-#    ブレイク 2  全部の音が消えて「かん、かん、かん」だけが響く
-#    B1   8   和音が変わる（1小節に1つ。G♯m9 → C♯13 → F♯maj9 → Bmaj9♯11 → D♯m9 → G♯13 → Cm7♭5 → F7♭9）。ビブラフォンの別の節
-#    B2   8   同じ和音。ビブラフォン＋トランペットが長い音で裏の線（ガイドトーン）
+#    A1   8   キラーフレーズ（A2「てっ、てれって…」）→ こたえ → キラーフレーズ → こたえ
+#    A2   8   キラーフレーズの頭（て・・てれ・て）を和音に合わせて動かす。トランペットとローズのかけ合い、16分の駆け上がり
+#    ブレイク 1  音が消えて「かん、かん、かん」→ スネアとベースで、すぐ戻る
+#    B1   8   和音が変わる（1小節に1つ）。ビブラフォンが刻む別の節
+#    B2   8   ビブラフォンとトランペットが2拍ずつ投げ合う
 #    A3   8   キラーフレーズがもどる
-#    C    8   太鼓をうすく。トランペットが静かな別の節
-#    ブレイク 2  もう一度「かん、かん、…かん」
-#    B3   8   B の和音。ビブラフォンだけで、うすく
-#    息つぎ 8  ローズとベース。最後の小節で太鼓がつないで、A1 へもどる
-#  キラーフレーズは A1 と A3 だけ（続けては鳴らさない）。節はどれも、その時の和音とぶつからない音だけ（下で確かめる）
+#    D    8   キラーフレーズの頭を投げ合う → ハモりでキラーフレーズ
+#    ブレイク 2  「かん、かん、…かん」→ すぐ戻る
+#    B3   8   ビブラフォンの節に、トランペットがハモる
+#    A4   8   キラーフレーズをハモりで。最後は低くおさまって A1 へ
+#  キラーフレーズは続けては鳴らさない（間にこたえが入る）。節は長くても 3 こま未満。どれも、その時の和音とぶつからない音だけ（下で確かめる）
 #
 #  使い方：python3 -I tools/beat/skylady_long.py [jRhodes3c の flac のフォルダ]
 #    → 素材/曲/skylady-long/skylady-long.mid（Studio One で開く）
@@ -51,57 +51,119 @@ B_CH = [
 ]
 
 # ---------- 節（[こま, 音, 長さ]。2小節＝32こまひと組。A は和音が8こまごと、B は16こまごと） ----------
+#   2026/12/24 nitoka（長い版の1回目を聞いて）「かんかんかんの後で、すぐ音もどってきよ。ここら辺空白取りすぎ。B1MIDIっぽすぎ。
+#     ってか、A2手抜き感ある。なんか違うんだよね。」「とにかく、一音が長かったりしすぎなのかも？」
+#     「楽しくおしゃれを。キラーフレーズも。後半一回落ち着きすぎかな？」
+#   → 長い音をやめて、1〜2こまで刻む。裏に入る音・合いの手を足して、止まらずに動く形にした
 HOOK0 = F.MELODIES["tere"]["phrases"][0]
 HOOK1 = F.MELODIES["tere"]["phrases"][1]
-ANS1 = [(2, 66, 1), (3, 68, 1), (4, 70, 3), (10, 70, 1), (11, 68, 1), (12, 65, 4),
-        (18, 68, 1), (19, 70, 1), (20, 73, 4), (24, 72, 2), (26, 70, 2), (28, 68, 3)]
-ANS2 = [(0, 75, 2), (2, 73, 1), (3, 70, 2), (6, 68, 2), (8, 70, 4), (12, 72, 2),
-        (16, 73, 6), (24, 70, 6), (30, 72, 2)]
-ANS3 = [(0, 75, 2), (2, 73, 1), (3, 70, 2), (6, 68, 2), (8, 70, 4), (12, 68, 2),
-        (16, 66, 6), (24, 65, 8)]                     # A3 の終わり：低くおさまる
-CNT_A = [(12, 70, 1), (13, 73, 3)]                    # A2 のひと言
-CNT_B = [(24, 72, 1), (25, 70, 1), (26, 68, 4)]
-C_MEL = [
-    [(0, 66, 6), (8, 65, 4), (12, 68, 3), (16, 70, 8), (24, 68, 6)],
-    [(0, 63, 6), (8, 65, 6), (16, 66, 4), (20, 68, 2), (22, 70, 2), (24, 72, 8)],
-    [(0, 70, 4), (4, 68, 2), (6, 66, 2), (8, 65, 8), (16, 66, 3), (19, 63, 5), (24, 65, 8)],
-    [(0, 63, 12), (16, 61, 6), (24, 60, 4), (28, 63, 4)],
+ANS1 = [(2, 66, 1), (3, 68, 1), (4, 70, 1), (6, 70, 1), (7, 68, 1), (10, 70, 1), (11, 68, 1), (12, 65, 1), (14, 68, 2),
+        (18, 68, 1), (19, 70, 1), (20, 73, 1), (22, 73, 1), (23, 70, 1), (24, 72, 1), (26, 70, 1), (27, 68, 1), (28, 70, 2)]
+ANS2 = [(0, 75, 1), (2, 73, 1), (3, 70, 1), (6, 68, 1), (7, 70, 1), (8, 72, 1), (10, 70, 1), (11, 72, 1), (12, 73, 2),
+        (16, 73, 1), (18, 70, 1), (19, 68, 1), (20, 66, 2), (23, 68, 1), (24, 70, 1), (26, 72, 1), (27, 70, 1), (28, 72, 2)]
+ANS3 = [(0, 75, 1), (2, 73, 1), (3, 70, 1), (6, 68, 1), (8, 70, 1), (10, 68, 1), (11, 65, 2),
+        (16, 66, 1), (18, 65, 1), (19, 63, 1), (20, 65, 2), (24, 68, 1), (26, 65, 1), (27, 63, 1), (28, 65, 2)]  # 低くおさまって頭へ
+# A2：キラーフレーズの頭（て・・てれ・て）を和音に合わせて動かす。トランペットとローズのかけ合い
+A2_T = [
+    [(0, 73, .8), (3, 70, 1), (4, 73, .8), (6, 75, .8), (10, 72, 1), (12, 70, 1), (13, 68, 2),
+     (16, 70, .8), (19, 66, 1), (20, 70, .8), (22, 73, .8), (24, 72, 1), (26, 70, 1), (27, 68, 2)],
+    [(16, 73, 1), (17, 75, 1), (18, 73, 1), (20, 70, 2)],
+    [(0, 73, .5), (1, 75, .5), (2, 73, .5), (3, 70, 1), (5, 73, .5), (6, 75, 1), (8, 72, .5), (9, 73, .5), (10, 72, .5),
+     (11, 70, 1), (13, 68, 1), (14, 70, 1), (16, 73, 1), (18, 70, 1), (19, 68, 1), (20, 66, 1), (22, 65, 1),
+     (24, 68, 1), (25, 70, 1), (26, 72, 2)],
+    [(8, 72, 1), (10, 73, 1), (11, 72, 1), (12, 70, 2), (24, 72, 1), (26, 70, 1), (27, 68, 1), (28, 70, 1), (30, 72, 1)],
 ]
-# B の節（ビブラフォン）：2小節ずつ4つ
+A2_R = [  # ローズの合いの手（1音ずつ）
+    [],
+    [(1, 70, 1), (2, 73, 1), (3, 75, 1), (5, 73, 1), (6, 70, 1), (9, 72, 1), (10, 70, 1), (11, 68, 1), (13, 65, 2),
+     (25, 72, 1), (26, 70, 1), (27, 68, 1), (29, 70, 2)],
+    [],
+    [(0, 73, 1), (1, 75, 1), (3, 73, 1), (4, 70, 1), (6, 68, 1), (16, 66, 1), (17, 68, 1), (18, 70, 1), (20, 73, 1), (22, 70, 1)],
+]
+# B1：ビブラフォン。刻んで、裏に入る
 B_MEL = [
-    [(0, 70, 3), (4, 68, 2), (6, 66, 6), (14, 63, 2), (16, 65, 6), (24, 68, 2), (26, 70, 4), (30, 71, 2)],
-    [(0, 73, 8), (10, 70, 2), (12, 68, 4), (16, 65, 3), (20, 66, 2), (22, 70, 10)],
-    [(0, 73, 4), (4, 70, 2), (6, 66, 4), (12, 65, 4), (16, 63, 3), (20, 65, 2), (22, 66, 4), (26, 68, 6)],
-    [(0, 70, 6), (8, 66, 4), (12, 63, 4), (16, 69, 6), (24, 66, 4), (28, 65, 4)],
+    [(0, 70, 1), (2, 68, 1), (3, 66, 1), (6, 68, 1), (7, 70, 2), (10, 71, 1), (12, 70, 1), (14, 68, 1),
+     (16, 65, 1), (18, 68, 1), (19, 70, 1), (22, 71, 1), (23, 70, 1), (26, 68, 1), (28, 65, 1), (30, 63, 1)],
+    [(0, 73, 1), (2, 70, 1), (3, 68, 1), (6, 66, 1), (7, 68, 1), (10, 70, 2), (13, 73, 1), (14, 68, 1),
+     (16, 70, 1), (18, 66, 1), (19, 65, 1), (22, 63, 1), (23, 65, 1), (26, 66, 2), (29, 70, 1), (30, 73, 1)],
+    [(0, 73, 1), (2, 70, 1), (3, 66, 1), (6, 65, 1), (7, 66, 1), (10, 70, 1), (11, 73, 1), (14, 70, 1),
+     (16, 72, 1), (18, 70, 1), (19, 68, 1), (22, 66, 1), (23, 65, 1), (26, 63, 1), (28, 65, 1), (30, 66, 1)],
+    [(0, 70, 1), (2, 66, 1), (3, 63, 1), (6, 66, 1), (7, 68, 1), (10, 70, 2), (13, 72, 1), (14, 70, 1),
+     (16, 69, 1), (18, 66, 1), (19, 65, 1), (22, 63, 1), (23, 66, 1), (26, 69, 2), (29, 72, 2)],
 ]
-B_MEL_END = [(0, 70, 6), (8, 66, 4), (12, 63, 4), (16, 69, 8), (26, 66, 6)]
-# B2 のトランペット：和音の3度・7度をつなぐ長い音（ガイドトーン）
-B_GUIDE = [
-    [(2, 66, 12), (18, 65, 12)],
-    [(2, 65, 12), (18, 63, 12)],
-    [(2, 66, 12), (18, 66, 12)],
-    [(2, 63, 12), (18, 63, 12)],
+# D：キラーフレーズの頭を、トランペットとビブラフォンで投げ合う
+D_T = [
+    [(0, 73, .8), (3, 70, 1), (4, 73, .8), (6, 75, .8), (16, 70, .8), (19, 66, 1), (20, 70, .8), (22, 73, .8)],
+    [(8, 72, 1), (10, 70, 1), (11, 68, 1), (12, 70, 1), (24, 68, 1), (26, 70, 1), (27, 72, 2)],
+    None, None,
 ]
+D_V = [
+    [(10, 72, 1), (12, 73, 1), (13, 70, 2), (26, 72, 1), (27, 70, 1), (28, 68, 2)],
+    [(0, 75, 1), (2, 73, 1), (3, 70, 1), (4, 73, .8), (6, 75, .8), (16, 73, .8), (19, 70, 1), (20, 73, .8), (22, 75, .8)],
+    None, None,
+]
+
+
+def harm(ph, pcs_at, low=56):
+    """節の下に、和音の中で3〜4つ下の音を重ねる（ハモり）"""
+    out = []
+    for k, m, ln in ph:
+        pcs = pcs_at(k)
+        h = next((x for x in range(m - 3, m - 6, -1) if x % 12 in pcs), None)
+        if h and h >= low:
+            out.append((k, h, ln))
+    return out
+
+
+A_PCS = lambda k: A_CH[(k // 8) % 4][4]
+B_PCS = lambda u: (lambda k: B_CH[(u * 2 + k // 16) % 8][3])
+# B2・B3：かけ合いの型（同じリズムで、ビブラフォンが聞いて、トランペットが返す）
+CALL = [(0, 1), (2, 1), (3, 1), (6, 2)]
+
+
+def trade(u, first="vib"):
+    """2小節の中で、8こまずつ交互に。和音の音から近い音を選んで、上がる／下がる"""
+    pcs_at = B_PCS(u)
+    tv, tt, m = [], [], 70
+    for q in range(4):
+        who = (first if q % 2 == 0 else ("lead" if first == "vib" else "vib"))
+        step = 1 if q % 2 == 0 else -1
+        for k, ln in CALL:
+            kk = q * 8 + k
+            pcs = pcs_at(kk)
+            while m % 12 not in pcs:
+                m += step
+            if m > 75: m -= 5
+            if m < 63: m += 5
+            while m % 12 not in pcs:
+                m += 1
+            (tv if who == "vib" else tt).append((kk, m, ln))
+            m += step * 2
+    return tv, tt
+
+
+B2_V, B2_T = zip(*[trade(u, "vib" if u % 2 == 0 else "lead") for u in range(4)])
 
 # ---------- 形 ----------
 # (名前, 和音の種類, 2小節の数, ローズ, ベース, 太鼓, 節の並び)
-#   節の並び：2小節ごとに [(トラック, 節), ...] のリスト
+#   節の並び：2小節ごとに [(トラック, 節), ...]。ブレイクは1小節
 SECTIONS = [
     ("前奏", "A", 2, "A", None, "intro", [[], []]),
     ("A1", "A", 4, "A", "on", "full", [[("lead", HOOK0)], [("lead", ANS1)], [("lead", HOOK1)], [("lead", ANS2)]]),
-    ("A2", "A", 4, "B", "on", "ride", [[("lead", CNT_A)], [], [("lead", CNT_B)], []]),
+    ("A2", "A", 4, "B", "on", "ride", [[("lead", t)] + ([("rlick", r)] if r else []) for t, r in zip(A2_T, A2_R)]),
     ("ブレイク1", "-", 1, None, None, "break", [[]]),
-    ("B1", "B", 4, "B", "on", "light", [[("vib", m)] for m in B_MEL]),
-    ("B2", "B", 4, "B", "on", "ride", [[("vib", m), ("lead", g)] for m, g in zip(B_MEL[:3] + [B_MEL_END], B_GUIDE)]),
-    ("A3", "A", 4, "A", "on", "full", [[("lead", HOOK0)], [("lead", ANS1)], [("lead", HOOK1)], [("lead", ANS3)]]),
-    ("C", "A", 4, "B", "on", "light", [[("lead", m)] for m in C_MEL]),
+    ("B1", "B", 4, "B", "on", "full2", [[("vib", m)] for m in B_MEL]),
+    ("B2", "B", 4, "B", "on", "ride", [[("vib", v), ("lead", t)] for v, t in zip(B2_V, B2_T)]),
+    ("A3", "A", 4, "A", "on", "full", [[("lead", HOOK0)], [("lead", ANS1)], [("lead", HOOK1)], [("lead", ANS2)]]),
+    ("D", "A", 4, "B", "on", "full2", [[("lead", D_T[0]), ("vib", D_V[0])], [("lead", D_T[1]), ("vib", D_V[1])],
+                                     [("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("lead", ANS1), ("rlick", A2_R[1])]]),
     ("ブレイク2", "-", 1, None, None, "break2", [[]]),
-    ("B3", "B", 4, "B", "on", "light", [[("vib", m)] for m in B_MEL[:3] + [B_MEL_END]]),
-    ("息つぎ", "A", 4, "A", "on", "breath", [[], [], [], []]),
+    ("B3", "B", 4, "B", "on", "ride", [[("vib", m), ("lead", harm(m, B_PCS(u)))] for u, m in enumerate(B_MEL)]),
+    ("A4", "A", 4, "A", "on", "full", [[("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("lead", ANS2), ("rlick", A2_R[3])],
+                                     [("lead", HOOK1), ("vib", harm(HOOK1, A_PCS))], [("lead", ANS3)]]),
 ]
 INTRO_BARS = 4
-LOOP_BARS = sum(s[2] for s in SECTIONS) * 2 - INTRO_BARS
-BREAKS = []  # 仕上げで響きを深くする小節（1 から数える）
+BREAKS = []  # 「かん」の小節（1 から数える）
 
 
 def at(k):
@@ -112,22 +174,26 @@ def hum(ms):
     return random.uniform(-ms, ms) / 1000
 
 
-def chord_at(kind, k):
-    """2小節の中の k こま目の和音"""
-    if kind == "A":
-        return A_CH[(k // 8) % 4]
-    return None
+def vel_of(base, k, pos):
+    """強弱：2小節の山（なかほどが強い）＋裏の音を少し立てる＋ばらつき"""
+    import math
+    return int(max(28, min(124, base + 9 * math.sin(math.pi * pos) + (5 if k % 4 == 2 else 0) - (6 if k % 2 == 1 else 0) + random.randint(-7, 5))))
+
+
+# ローズの刻みの型（同じ型が続かないように、小節ごとに変える）
+A_HITS = [F.RHODES_HITS, [(0, 2, 90), (3, 2, 70), (6, 2, 62)], F.RHODES_HITS, [(0, 3, 88), (5, 3, 72)]]
+B_HITS = [[(0, 3, 88), (3, 2, 66), (6, 2, 60), (10, 3, 80)], [(0, 2, 86), (4, 3, 72), (8, 2, 64), (11, 3, 78)],
+          [(2, 3, 82), (6, 2, 62), (8, 3, 78), (14, 2, 70)], [(0, 3, 90), (3, 3, 70), (10, 2, 66), (13, 2, 74)]]
 
 
 def build():
     ev, bad = [], []
-    unit = 0  # 2小節の通し番号
+    unit, base = 0, 0
     for name, kind, n, rv, bv, dv, mel in SECTIONS:
         for u in range(n):
-            base = unit * 32
+            ulen = 16 if dv.startswith("break") else 32
             if dv.startswith("break"):
-                BREAKS.append(unit * 2 + 1)
-            # その2小節の和音： [(先頭のこま, 長さ, ベース, 声部, 使ってよい音)]
+                BREAKS.append(base // 16 + 1)
             if kind == "A":
                 chs = [(i * 8, 8, c[1], (c[2] if rv == "A" else c[3]), c[4]) for i, c in enumerate(A_CH)]
             elif kind == "B":
@@ -136,97 +202,93 @@ def build():
             else:
                 chs = []
             last = (u == n - 1)
-            # ローズ
+            # ローズ（和音を少し崩して弾く・いちばん上の音を立てる）
             for ci, (k0, ln, root, voice, pc) in enumerate(chs):
-                hits = F.RHODES_HITS if ln == 8 else [(0, 5, 90), (6, 2, 66), (10, 5, 80)]
-                if dv == "breath" and ln == 8:
-                    hits = [(0, 6, 82)]
+                hits = A_HITS[(unit * 4 + ci) % 4] if ln == 8 else B_HITS[(unit * 2 + ci) % 4]
+                roll = random.uniform(0.008, 0.022)
                 for k, l, vel in hits:
-                    t = at(base + k0 + k) + hum(6)
+                    t = at(base + k0 + k) + hum(6) + 0.006
                     for j, m in enumerate(voice):
-                        v = max(30, min(120, vel + random.randint(-6, 6) - (10 if dv in ("intro", "breath") else 0)))
-                        ev.append((t + j * 0.006, l * SPB * 0.95, "rhodes", m, v))
+                        v = vel + random.randint(-6, 6) - (10 if dv == "intro" else 0) + (6 if j == len(voice) - 1 else -3)
+                        ev.append((t + j * roll, l * SPB * 0.9, "rhodes", m, max(30, min(120, v))))
             # ベース
             if bv == "on":
                 if kind == "A":
-                    pat = F.BASS if dv != "breath" else [(0, "r", 6, 92), (16, "r", 6, 88)]
-                    for k, spec, ln, vel in pat:
+                    for k, spec, ln, vel in F.BASS:
                         ci = (k // 8) % 4
                         m = F.bass_note(ci, spec, A_CH[ci][1])
                         ev.append((at(base + k) + hum(4), ln * SPB, "bass", m, vel + random.randint(-5, 5)))
+                    if last:  # 区切りの前に、上の音へはねる
+                        ev.append((at(base + 29) + hum(3), SPB, "bass", A_CH[3][1] + 12, 72))
                 else:
                     for ci, (k0, ln, root, voice, pc) in enumerate(chs):
                         nxt = chs[ci + 1][2] if ci + 1 < len(chs) else B_CH[(u * 2 + 2) % 8][1]
-                        for k, spec, l, vel in [(0, "r", 5, 100), (6, "r", 1.5, 70), (8, "r", 3, 88), (14, "a", 1.6, 78)]:
-                            m = root if spec == "r" else (nxt - 1 if nxt > root else nxt + 1)
-                            ev.append((at(base + k0 + k) + hum(4), l * SPB, "bass", m, vel + random.randint(-5, 5)))
-            # 太鼓
+                        for k, spec, l, vel in [(0, "r", 3, 100), (3, "r", 1, 60), (6, "5", 1, 72), (8, "r", 2, 90),
+                                                (11, "o", 1, 74), (12, "r", 1, 64), (14, "a", 1.6, 82)]:
+                            m = {"r": root, "5": root + 7, "o": root + 12}.get(spec) or (nxt - 1 if nxt > root else nxt + 1)
+                            ev.append((at(base + k0 + k) + hum(4), l * SPB, "bass", m, vel + random.randint(-6, 4)))
+            elif dv.startswith("break"):
+                # ブレイクのあと、すぐ戻る：最後に次の和音（G♯）へベースが半音で入る
+                ev.append((at(base + 14) + hum(3), 2 * SPB, "bass", 43, 84))
             drums(ev, base, dv, last)
             # 節
             for trk, ph in mel[u]:
                 for k, m, ln in ph:
-                    # ぶつからないか
                     pcs = next((c[4] for c in chs if c[0] <= k < c[0] + c[1]), None)
                     if pcs is not None and m % 12 not in pcs:
                         bad.append((name, u, trk, k, m))
-                    acc = (6 if k % 2 == 0 else -10) if ph in (HOOK0, HOOK1) else 0
-                    vel = {"lead": 84, "vib": 80}[trk] + acc + random.randint(-6, 4)
-                    if ph in B_GUIDE:
-                        vel -= 16
-                    ev.append((at(base + k) + random.uniform(-0.006, 0.006), ln * SPB * 0.92, trk, m, vel))
+                    pos = k / 32
+                    if trk == "rlick":
+                        ev.append((at(base + k) + hum(8) + 0.008, ln * SPB * 0.85, "rhodes", m, vel_of(78, k, pos)))
+                        continue
+                    acc = (6 if k % 2 == 0 else -8) if ph in (HOOK0, HOOK1) else 0
+                    v = vel_of({"lead": 82, "vib": 78}[trk], k, pos) + acc
+                    ln2 = ln * random.uniform(0.78, 0.95)  # 少し短めに切る（止めの「っ」）
+                    ev.append((at(base + k) + hum(9) + 0.005, ln2 * SPB, trk, m, max(28, min(124, v))))
+            base += ulen
             unit += 1
     if bad:
         raise SystemExit(f"節の音が和音とぶつかる: {bad}")
-    return sorted(ev), unit * 32 * SPB
+    return sorted(ev), base * SPB
 
 
 def drums(ev, base, dv, last):
     def hit(k, m, v, ln=1, dt=0.0):
-        ev.append((at(base + k) + hum(4) + dt, ln * SPB, "drums", m, max(1, min(127, v + random.randint(-6, 4)))))
-    if dv == "break":
-        # かん、かん、かん（Studio One では GM の 115 が竹のマリンバになる。A♯3 でやわらかく）
-        for k, v in [(0, 92), (4, 86), (8, 98)]:
+        ev.append((at(base + k) + hum(4) + dt, ln * SPB, "drums", m, max(1, min(127, v + random.randint(-7, 5)))))
+    if dv.startswith("break"):
+        # かん、かん、かん（Studio One では GM の 115 が竹のマリンバ。A♯3 でやわらかく）→ すぐ戻る
+        for k, v in ([(0, 92), (4, 86), (8, 98)] if dv == "break" else [(0, 92), (3, 80), (8, 98)]):
             ev.append((at(base + k) + hum(2), SPB * 2, "kan", 58, v))
+        for k, v in [(12, 46), (13, 58), (14, 72), (15, 88)]:  # スネアで次へ
+            hit(k, 38, v)
         return
-    if dv == "break2":
-        for k, v in [(0, 92), (4, 86), (14, 96)]:         # かん、かん、……かん
-            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 58, v))
-        return
-    fill = last and dv in ("full", "breath", "light", "ride")
+    fill = last
+    KICK2 = [(0, 108), (3, 66), (7, 80), (10, 92), (16, 108), (19, 66), (22, 84), (26, 70)]
     for k in range(32):
-        # ハイハット／ライド
-        if dv in ("full", "intro", "light", "breath"):
-            hv = (64 if k % 4 == 0 else 78) if k % 2 == 0 else 38
+        if dv in ("full", "full2", "intro"):
+            hv = (64 if k % 4 == 0 else 78) if k % 2 == 0 else (38 if dv != "full2" else 50)
             if dv == "intro":
                 hv = int(hv * 0.8)
-            if dv in ("light", "breath"):
-                hv = int(hv * 0.7)
-                if k % 2 == 1:
-                    hv = 0
-            if hv and (k not in F.OPEN or dv != "full"):
+            if k not in F.OPEN or dv == "intro":
                 hit(k, 42, hv, 0.5)
-        if dv == "ride" and k % 4 in (0, 3):
-            hit(k, 51, 70 if k % 4 == 0 else 48, 2)
-        if dv in ("full", "ride"):
-            if dv == "full" and k in F.OPEN:
+        if dv == "ride":
+            if k % 4 in (0, 3) or (k % 8 == 6):
+                hit(k, 51, 72 if k % 4 == 0 else 50, 2)
+            if k % 8 == 4:
+                hit(k, 44 if 44 else 42, 50, 0.5)
+        if dv in ("full", "full2", "ride"):
+            if dv != "ride" and k in F.OPEN:
                 hit(k, 46, 62, 2)
-            for x, v in F.KICK:
+            for x, v in (KICK2 if dv == "full2" else F.KICK):
                 if x == k and not (fill and k >= 24):
                     hit(k, 36, v)
             for x, v in F.SNARE:
                 if x == k:
                     hit(k, 38, v, dt=0.008)
-            for x, v in F.GHOST:
+            for x, v in F.GHOST + [(10, 30), (26, 32)]:
                 if x == k:
                     hit(k, 38, v)
-        if dv in ("light", "breath"):
-            if k in (0, 16):
-                hit(k, 36, 96)
-            if k in (9, 25) and dv == "light":
-                hit(k, 36, 70)
-            if k in (4, 12, 20, 28):
-                hit(k, 38, 62 if dv == "light" else 50, dt=0.008)
-        if fill and k in (24, 26, 27, 29, 30, 31):
+        if fill and k in (24, 26, 27, 29, 30, 31) and dv != "intro":
             hit(k, 38, 50 + (k - 24) * 8)
 
 
@@ -295,7 +357,8 @@ def render_rhodes(ev, total, folder, path):
 def main():
     ev, total = build()
     p = write_midi(ev, total)
-    print("MIDI:", p, f"{total:.1f} 秒（前奏 {INTRO_BARS} 小節＋輪 {LOOP_BARS} 小節）", "ブレイク:", BREAKS)
+    bars = round(total / (16 * SPB))
+    print("MIDI:", p, f"{total:.1f} 秒（前奏 {INTRO_BARS} 小節＋輪 {bars - INTRO_BARS} 小節）", "ブレイク:", BREAKS)
     if len(sys.argv) > 1:
         out = os.path.join(sys.argv[2] if len(sys.argv) > 2 else OUT, "skylady-long - Rhodes2.wav")
         render_rhodes(ev, total, sys.argv[1], out)
