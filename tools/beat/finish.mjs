@@ -1,0 +1,261 @@
+// =========================================================
+//  三部の曲の仕上げ（Studio One のステム → ゲームで流す mp3）
+//    2026/12/24 nitoka「もっと音きれいになったりするんかな？…インストロメンタルを変えるしかないんかな？」
+//                     「わーんとかのゆがみも入ってるんだよね。最初の部分が明けたらクリアになるとか？
+//                       いっぱい使ってもいいからオシャレでゲームに合う感じで頼む。」
+//    やること
+//      - 前奏（1〜4小節）：こもった音から、だんだん晴れてクリアになる（揺れも大きめから落ち着く）
+//      - 本編（5〜16小節 → 1〜4小節 の16小節）：輪にして鳴らす。ゲームは前奏のあと、ここだけを回す
+//      - テープの揺れ（わーん）：ゆっくりの揺れ＋細かい揺れ。輪の長さで割り切れる速さにして、つなぎ目で途切れない
+//      - 部屋の響き・テープの温かさ・高いほうを少し丸める
+//    使い方（Node だけで動く。mp3 にするには、動かすフォルダで npm i @breezystack/lamejs）
+//      node finish.mjs <ステムのフォルダ> <出力フォルダ>
+//    ステムは Studio One の「ステムをエクスポート」（トラック・ソングスタート/エンド間）で書き出したもの
+//      "skylady-flow_tones - Rhodes (E.Piano).wav" など。節は "Tone xxx (...)" の数だけ候補を作る
+// =========================================================
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const BPM = 99;
+const BAR = (4 * 60) / BPM;
+const INTRO_BARS = 4;
+const LOOP_BARS = 16;
+
+// ---------- WAV ----------
+function readWav(file) {
+  const b = fs.readFileSync(file);
+  let p = 12, fmt = null, data = null;
+  while (p + 8 <= b.length) {
+    const id = b.toString("ascii", p, p + 4), n = b.readUInt32LE(p + 4);
+    if (id === "fmt ") fmt = { tag: b.readUInt16LE(p + 8), ch: b.readUInt16LE(p + 10), sr: b.readUInt32LE(p + 12), bits: b.readUInt16LE(p + 22) };
+    if (id === "data") data = b.subarray(p + 8, p + 8 + n);
+    p += 8 + n + (n & 1);
+  }
+  const bps = fmt.bits / 8, frames = Math.floor(data.length / (bps * fmt.ch));
+  const ch = Array.from({ length: 2 }, () => new Float32Array(frames));
+  for (let i = 0; i < frames; i++) for (let c = 0; c < 2; c++) {
+    const o = (i * fmt.ch + Math.min(c, fmt.ch - 1)) * bps;
+    let v;
+    if (fmt.tag === 3) v = data.readFloatLE(o);
+    else if (fmt.bits === 16) v = data.readInt16LE(o) / 32768;
+    else if (fmt.bits === 24) v = data.readIntLE(o, 3) / 8388608;
+    else v = data.readInt32LE(o) / 2147483648;
+    ch[c][i] = v;
+  }
+  return { sr: fmt.sr, ch };
+}
+function writeWav(file, sr, [L, R]) {
+  const n = L.length, b = Buffer.alloc(44 + n * 4);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 4, 4); b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(sr, 24);
+  b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) {
+    b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, L[i])) * 32767), 44 + i * 4);
+    b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, R[i])) * 32767), 46 + i * 4);
+  }
+  fs.writeFileSync(file, b);
+}
+
+// ---------- 道具 ----------
+const st = n => [new Float32Array(n), new Float32Array(n)];
+const slice = (s, a, b) => s.map(c => c.slice(a, b));
+const rms = s => { let q = 0, n = 0; for (const c of s) for (const v of c) { q += v * v; n++; } return Math.sqrt(q / Math.max(1, n)); };
+const peak = s => { let m = 0; for (const c of s) for (const v of c) m = Math.max(m, Math.abs(v)); return m; };
+const addTo = (dst, src, g = 1, at = 0) => { for (let c = 0; c < 2; c++) for (let i = 0; i < src[c].length && at + i < dst[c].length; i++) dst[c][at + i] += src[c][i] * g; };
+const scale = (s, g) => { for (const c of s) for (let i = 0; i < c.length; i++) c[i] *= g; return s; };
+
+// 輪のまま処理する（後ろを前に足してから処理し、後半を取る。IIR や響きが、つなぎ目で途切れない）
+function circ(s, fn) {
+  const n = s[0].length;
+  const two = s.map(c => { const d = new Float32Array(n * 2); d.set(c); d.set(c, n); return d; });
+  const out = fn(two);
+  return out.map(c => c.slice(n));
+}
+
+// 双二次フィルター（RBJ）
+function coef(type, f, sr, q = 0.707, db = 0) {
+  const w = (2 * Math.PI * Math.min(f, sr * 0.45)) / sr, cs = Math.cos(w), sn = Math.sin(w), al = sn / (2 * q), A = Math.pow(10, db / 40);
+  let b0, b1, b2, a0, a1, a2;
+  if (type === "lp") { b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+  else if (type === "hp") { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+  else if (type === "hs") { const s2 = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) + (A - 1) * cs + s2); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - s2); a0 = (A + 1) - (A - 1) * cs + s2; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - s2; }
+  else if (type === "ls") { const s2 = 2 * Math.sqrt(A) * al; b0 = A * ((A + 1) - (A - 1) * cs + s2); b1 = 2 * A * ((A - 1) - (A + 1) * cs); b2 = A * ((A + 1) - (A - 1) * cs - s2); a0 = (A + 1) + (A - 1) * cs + s2; a1 = -2 * ((A - 1) + (A + 1) * cs); a2 = (A + 1) + (A - 1) * cs - s2; }
+  else { b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; } // peak
+  return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0];
+}
+function filt(s, sr, type, f, q, db) {
+  const [b0, b1, b2, a1, a2] = coef(type, f, sr, q, db);
+  for (const c of s) { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < c.length; i++) { const x = c[i], y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; c[i] = y; } }
+  return s;
+}
+// 動く低域通過（前奏の「こもり → 晴れ」）
+function sweepLP(s, sr, fAt, q = 0.8) {
+  for (const c of s) {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0, k = null;
+    for (let i = 0; i < c.length; i++) {
+      if (i % 32 === 0) k = coef("lp", fAt(i / sr), sr, q);
+      const [b0, b1, b2, a1, a2] = k, x = c[i], y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y; c[i] = y;
+    }
+  }
+  return s;
+}
+
+// 部屋の響き（Freeverb のつくり）
+function reverb(s, sr, { room = 0.84, damp = 0.5, pre = 0.022 } = {}) {
+  const k = sr / 44100, combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], aps = [556, 441, 341, 225];
+  const n = s[0].length, out = st(n), pd = Math.round(pre * sr);
+  for (let c = 0; c < 2; c++) {
+    const sp = c ? 23 : 0, inp = s[0].map((v, i) => (s[0][i] + s[1][i]) * 0.5);
+    const acc = new Float32Array(n);
+    for (const L0 of combs) {
+      const L = Math.round((L0 + sp) * k), buf = new Float32Array(L); let p = 0, store = 0;
+      for (let i = 0; i < n; i++) {
+        const x = i >= pd ? inp[i - pd] : 0, y = buf[p];
+        store = y * (1 - damp) + store * damp;
+        buf[p] = x * 0.015 + store * room; p = (p + 1) % L; acc[i] += y;
+      }
+    }
+    for (const L0 of aps) {
+      const L = Math.round((L0 + sp) * k), buf = new Float32Array(L); let p = 0;
+      for (let i = 0; i < n; i++) { const b = buf[p], x = acc[i]; acc[i] = -x + b; buf[p] = x + b * 0.5; p = (p + 1) % L; }
+    }
+    out[c] = acc;
+  }
+  return out;
+}
+
+// テープの揺れ（わーん）：読み出す位置を、ゆっくり・細かく揺らす
+//   速さは「輪（16小節）の中に何回」で決める → つなぎ目でも揺れがそろう
+function wow(s, sr, t0, depth = 1, circular = false) {
+  const n = s[0].length, LOOP = LOOP_BARS * BAR, base = 220, out = st(n);
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i / sr, ph = (2 * Math.PI * (((t % LOOP) + LOOP) % LOOP)) / LOOP;
+    const g = typeof depth === "function" ? depth(i / sr) : depth;
+    const d = base + g * (46 * Math.sin(20 * ph) + 20 * Math.sin(7 * ph + 1.3)) + 1.1 * Math.sin(233 * ph + 0.4);
+    let r = i - d;
+    if (circular) r = ((r % n) + n) % n; else if (r < 0) r = 0;
+    const a = Math.floor(r), f = r - a, b = circular ? (a + 1) % n : Math.min(a + 1, n - 1);
+    for (let c = 0; c < 2; c++) out[c][i] = s[c][a] * (1 - f) + s[c][b] * f;
+  }
+  return out;
+}
+
+// テープの温かさ（やわらかく頭をつぶす）
+function tape(s, drive = 1.25) { const k = Math.tanh(drive); for (const c of s) for (let i = 0; i < c.length; i++) c[i] = Math.tanh(c[i] * drive) / k; return s; }
+
+// まとめる（ゆるいコンプ）
+function glue(s, sr, thr, ratio = 2) {
+  const n = s[0].length, at = Math.exp(-1 / (0.012 * sr)), rl = Math.exp(-1 / (0.18 * sr));
+  let e = 0;
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(Math.abs(s[0][i]), Math.abs(s[1][i]));
+    e = x > e ? at * e + (1 - at) * x : rl * e + (1 - rl) * x;
+    const g = e > thr ? Math.pow(e / thr, 1 / ratio - 1) : 1;
+    s[0][i] *= g; s[1][i] *= g;
+  }
+  return s;
+}
+
+// 横の広がり（M/S）
+function width(s, w) { for (let i = 0; i < s[0].length; i++) { const m = (s[0][i] + s[1][i]) / 2, d = ((s[0][i] - s[1][i]) / 2) * w; s[0][i] = m + d; s[1][i] = m - d; } return s; }
+
+// ---------- 組み立て ----------
+function mixPart(P, sr, { circular, introT0 = null }) {
+  const n = P.rhodes[0].length;
+  const run = fn => (x => (circular ? circ(x, fn) : fn(x)));
+  // 楽器ごとの音づくり
+  const rh = run(x => filt(filt(x, sr, "hs", 5200, 0.7, -3), sr, "ls", 220, 0.7, 1.5))(P.rhodes);
+  const bs = run(x => filt(x, sr, "lp", 2600, 0.7))(P.bass);
+  const dr = run(x => filt(filt(x, sr, "hs", 7000, 0.7, -4.5), sr, "hp", 35, 0.7))(P.drums);
+  const ml = run(x => filt(filt(filt(x, sr, "hp", 170, 0.7), sr, "lp", 6500, 0.7), sr, "hs", 3800, 0.7, -2.5))(P.mel);
+  // 響き
+  const send = st(n);
+  addTo(send, rh, 0.22); addTo(send, ml, 0.38); addTo(send, dr, 0.05);
+  const wet = (circular ? circ(send, x => reverb(x, sr)) : reverb(send, sr));
+  filt(filt(wet, sr, "hp", 260, 0.7), sr, "lp", 5500, 0.7);
+  width(wet, 1.35);
+  const mix = st(n);
+  addTo(mix, rh, 1); addTo(mix, bs, 1); addTo(mix, dr, 1); addTo(mix, ml, 1); addTo(mix, wet, 0.9);
+  return mix;
+}
+
+function master(mix, sr, { circular, t0, depth }) {
+  let m = wow(mix, sr, t0, depth, circular);
+  const g = 0.62 / Math.max(1e-6, peak(m)); scale(m, g);
+  m = (circular ? circ(m, x => glue(x, sr, 0.18)) : glue(m, sr, 0.18));
+  tape(m, 1.3);
+  m = circular ? circ(m, x => filt(filt(x, sr, "hs", 7500, 0.7, -2.5), sr, "hp", 28, 0.7)) : filt(filt(m, sr, "hs", 7500, 0.7, -2.5), sr, "hp", 28, 0.7);
+  return m;
+}
+
+function build(stems, melKey, sr) {
+  const B = Math.round(BAR * sr), I = INTRO_BARS * B, Lp = LOOP_BARS * B;
+  const get = k => stems[k];
+  const P = { rhodes: get("rhodes"), bass: get("bass"), drums: get("drums"), mel: get(melKey) };
+  // 本編の輪：5〜16小節 → 1〜4小節（16小節の終わりの残り音は、輪の頭へ重ねる）
+  const body = {}, intro = {};
+  for (const [k, s] of Object.entries(P)) {
+    const a = slice(s, I, Lp), b = slice(s, 0, I), tail = slice(s, Lp, s[0].length);
+    addTo(b, tail, 1);
+    body[k] = [new Float32Array(Lp), new Float32Array(Lp)];
+    for (let c = 0; c < 2; c++) { body[k][c].set(a[c]); body[k][c].set(b[c], a[c].length); }
+    intro[k] = slice(s, 0, I);
+  }
+  const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: INTRO_BARS * BAR, depth: 1 });
+  // 前奏：同じ音づくり＋こもり → 晴れ。揺れも大きめから落ち着く
+  const im = mixPart(intro, sr, { circular: false });
+  const len = I / sr, open0 = len * 0.55;
+  const depth = t => 1 + 1.4 * Math.max(0, 1 - t / len);
+  let introMix = master(im, sr, { circular: false, t0: 0, depth });
+  const fAt = t => (t < open0 ? 380 : 380 * Math.pow(18000 / 380, Math.min(1, (t - open0) / (len - open0)) ** 1.6));
+  sweepLP(introMix, sr, fAt, 0.9);
+  for (let i = 0; i < I; i++) {
+    const t = i / sr, k = Math.min(1, t / len), w = 0.35 + 0.65 * k * k, g = 0.82 + 0.18 * k;
+    const m = (introMix[0][i] + introMix[1][i]) / 2, d = ((introMix[0][i] - introMix[1][i]) / 2) * w;
+    introMix[0][i] = (m + d) * g; introMix[1][i] = (m - d) * g;
+  }
+  // 前奏と本編の大きさをそろえる（本編の山に合わせる）
+  const all = st(I + Lp);
+  addTo(all, introMix, 1, 0); addTo(all, bodyMix, 1, I);
+  scale(all, 0.89 / peak(all));
+  return { all, introSec: I / sr, loopSec: Lp / sr };
+}
+
+// ---------- 実行 ----------
+const [dir = ".", outDir = "out"] = process.argv.slice(2);
+fs.mkdirSync(outDir, { recursive: true });
+const files = fs.readdirSync(dir).filter(f => /\.wav$/i.test(f) && !/\(\d+\)\.wav$/i.test(f));
+const stems = {}, mels = [];
+let sr = 44100;
+for (const f of files) {
+  const nm = f.replace(/^.* - /, "").replace(/\.wav$/i, "");
+  const w = readWav(path.join(dir, f)); sr = w.sr;
+  let key = null;
+  if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
+  else if (/^Tone (\w+)/i.test(nm)) { key = "mel_" + nm.match(/^Tone (\w+)/i)[1].toLowerCase(); mels.push(key); }
+  if (key) stems[key] = w.ch;
+}
+// 節の大きさ：nitoka が「いいじゃん」と言ったミュートトランペットの大きさにそろえ、少しだけ控えめに
+const ref = stems.mel_mute ? rms(stems.mel_mute) : null;
+for (const k of mels) if (ref) scale(stems[k], (ref * 0.85) / Math.max(1e-6, rms(stems[k])));
+
+// mp3 にする道具（@breezystack/lamejs。lamejs の直した版）。今いるフォルダの node_modules から読む
+let lame = null;
+try { lame = await import(pathToFileURL(path.join(process.cwd(), "node_modules/@breezystack/lamejs/dist/lamejs.js")).href); } catch {}
+const info = {};
+for (const k of mels) {
+  const { all, introSec, loopSec } = build(stems, k, sr);
+  const name = "skylady-" + k.replace("mel_", "");
+  if (lame) {
+    const enc = new lame.Mp3Encoder(2, sr, 160), toI = c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+    const L = toI(all[0]), R = toI(all[1]), parts = [];
+    for (let i = 0; i < L.length; i += 1152) parts.push(Buffer.from(enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152))));
+    parts.push(Buffer.from(enc.flush()));
+    fs.writeFileSync(path.join(outDir, name + ".mp3"), Buffer.concat(parts));
+  } else writeWav(path.join(outDir, name + ".wav"), sr, all);
+  info[name] = { introSec: +introSec.toFixed(5), loopSec: +loopSec.toFixed(5), peak: +peak(all).toFixed(3), rms: +rms(all).toFixed(4) };
+  console.log(name, info[name]);
+}
+fs.writeFileSync(path.join(outDir, "info.json"), JSON.stringify(info, null, 1));

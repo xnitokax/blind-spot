@@ -992,7 +992,7 @@ var TRIAL = (() => {
   async function boot(data) {
     D = data;
     for (const [id, m] of Object.entries(D.minds)) m.id = id;
-    $("btCredit").textContent = [VV.credit ? `音声：${VV.credit}` : "", BGM.SONGS[BGM.pick()]?.file ? BGM.CREDIT : ""].filter(Boolean).join("　");
+    $("btCredit").textContent = [VV.credit ? `音声：${VV.credit}` : "", BGM.creditOf(BGM.pick())].filter(Boolean).join("　");
     fresh();
     bind();
     const log = $("btLog"), btn = $("btGo");

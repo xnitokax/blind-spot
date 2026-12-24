@@ -636,6 +636,16 @@ var BGM = (() => {
         src = ac.createBufferSource();
         src.buffer = buf;
         src.loop = true;
+        // 前奏つきの曲：前奏は1回だけ、そのあと本編だけを回す。
+        //   mp3 は頭に数十ミリ秒の無音が入る（ブラウザで長さがちがう）ので、最初に音が出たところを 0 とみなす
+        if (S.loopSec) {
+          const d = buf.getChannelData(0), lim = Math.min(d.length, Math.round(buf.sampleRate * 0.12));
+          let off = 0;
+          while (off < lim && Math.abs(d[off]) < 0.002) off++;
+          if (off >= lim) off = 0;
+          src.loopStart = off / buf.sampleRate + (S.introSec || 0);
+          src.loopEnd = src.loopStart + S.loopSec;
+        }
         src.connect(bus);
         src.start();
         bus.gain.setTargetAtTime(S.level, ac.currentTime, 0.4);
@@ -664,5 +674,6 @@ var BGM = (() => {
   // 選んだ曲（2026/12/23 作り直しで、保存の名前を変えた。前に選んだ曲は引きつがない）
   // 書き出した曲に使った音のクレジット
   const CREDIT = "ローズの音：jRhodes3c（Jeffrey Learman）";
-  return { SONGS, create, CREDIT, pick: () => localStorage.getItem("trial-bgm3") || "r" };
+  const creditOf = k => (SONGS[k]?.file ? SONGS[k].credit ?? CREDIT : "");
+  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem("trial-bgm3") || "r" };
 })();
