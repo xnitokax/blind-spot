@@ -46,7 +46,64 @@ var BGM = (() => {
   //     bass：[何番目, 音, 長さ（16分いくつ）, 強さ]。音は r 根音・5 五度・8 一つ上・7 七度・a 次の和音へ半音でつなぐ
   //     keys：[何番目, 長さ, 強さ]（和音をつまむ。ネタを切り貼りしたような刻み）
   //     lead：小節ごとの [何番目, 音, 長さ]（ローズの単音。ループの歌）
+  // 2026/12/24 仕上げ版（Studio One のステム → tools/beat/finish.mjs）。節 A2 の音色ちがい
+  //   nitoka「もっと音きれいになったりするんかな？」「音声の入れ替えとかやってみて」
+  //   「わーんとかのゆがみも入ってるんだよね。最初の部分が明けたらクリアになるとか？」
   const SONGS = {
+    t_mute: {
+      name: "仕上げ版：ミュートトランペット",
+      desc: "節 A2（「てっ、てれって…」）をミュートトランペットで。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。nitoka が「いいじゃん」と言った音。息の混じった細い金管",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-mute.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
+    t_vib: {
+      name: "仕上げ版：ビブラフォン",
+      desc: "節 A2（「てっ、てれって…」）をビブラフォンで。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。やわらかい鉄琴。ころんと丸い",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-vib.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
+    t_gtr: {
+      name: "仕上げ版：ジャズギター（1つ下）",
+      desc: "節 A2（「てっ、てれって…」）をジャズギター（1つ下）で。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。太いギターで、1オクターブ下を弾く。低くてあたたかい",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-gtr.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
+    t_sax: {
+      name: "仕上げ版：テナーサックス（1つ下）",
+      desc: "節 A2（「てっ、てれって…」）をテナーサックス（1つ下）で。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。低いサックス。夜っぽい",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-sax.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
+    t_flute: {
+      name: "仕上げ版：フルート",
+      desc: "節 A2（「てっ、てれって…」）をフルートで。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。息の多い、ふわっとした笛",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-flute.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
+    t_ep: {
+      name: "仕上げ版：エレピ",
+      desc: "節 A2（「てっ、てれって…」）をエレピで。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。ローズと同じ仲間の音で、節も弾く。いちばん溶けこむ",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-ep.mp3",
+      introSec: 9.69696,
+      loopSec: 38.78785,
+    },
     r: {
       name: "Sky Lady の流れ（本物のローズ）",
       desc: "「節なし・ビート」と同じ形を、1977年の本物の Rhodes の音で鳴らして書き出した版。ローズが左右にゆれて、上の音が少しずつ動く。太鼓とベースはまだ仮",
@@ -675,5 +732,5 @@ var BGM = (() => {
   // 書き出した曲に使った音のクレジット
   const CREDIT = "ローズの音：jRhodes3c（Jeffrey Learman）";
   const creditOf = k => (SONGS[k]?.file ? SONGS[k].credit ?? CREDIT : "");
-  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem("trial-bgm3") || "r" };
+  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem("trial-bgm3") || "t_mute" };
 })();

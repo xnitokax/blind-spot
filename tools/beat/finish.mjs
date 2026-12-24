@@ -166,10 +166,10 @@ function mixPart(P, sr, { circular, introT0 = null }) {
   const n = P.rhodes[0].length;
   const run = fn => (x => (circular ? circ(x, fn) : fn(x)));
   // 楽器ごとの音づくり
-  const rh = run(x => filt(filt(x, sr, "hs", 5200, 0.7, -3), sr, "ls", 220, 0.7, 1.5))(P.rhodes);
+  const rh = run(x => filt(filt(filt(x, sr, "pk", 520, 0.8, -4), sr, "pk", 2300, 0.8, 4.5), sr, "ls", 160, 0.7, -2))(P.rhodes);
   const bs = run(x => filt(x, sr, "lp", 2600, 0.7))(P.bass);
   const dr = run(x => filt(filt(x, sr, "hs", 7000, 0.7, -4.5), sr, "hp", 35, 0.7))(P.drums);
-  const ml = run(x => filt(filt(filt(x, sr, "hp", 170, 0.7), sr, "lp", 6500, 0.7), sr, "hs", 3800, 0.7, -2.5))(P.mel);
+  const ml = run(x => filt(filt(filt(filt(x, sr, "hp", 170, 0.7), sr, "lp", 6500, 0.7), sr, "hs", 3800, 0.7, -2.5), sr, "pk", 1800, 0.9, 2))(P.mel);
   // 響き
   const send = st(n);
   addTo(send, rh, 0.22); addTo(send, ml, 0.38); addTo(send, dr, 0.05);
@@ -177,16 +177,20 @@ function mixPart(P, sr, { circular, introT0 = null }) {
   filt(filt(wet, sr, "hp", 260, 0.7), sr, "lp", 5500, 0.7);
   width(wet, 1.35);
   const mix = st(n);
-  addTo(mix, rh, 1); addTo(mix, bs, 1); addTo(mix, dr, 1); addTo(mix, ml, 1); addTo(mix, wet, 0.9);
+  // 大きさのつり合い：原曲（Sky Lady）の帯域の割合に近づける（低い音を厚く、中の濁りを減らす）
+  addTo(mix, rh, 1); addTo(mix, bs, 1.45); addTo(mix, dr, 1.2); addTo(mix, ml, 1); addTo(mix, wet, 0.8);
   return mix;
 }
 
-function master(mix, sr, { circular, t0, depth }) {
+function master(mix, sr, { circular, t0, depth, gain = null }) {
   let m = wow(mix, sr, t0, depth, circular);
-  const g = 0.62 / Math.max(1e-6, peak(m)); scale(m, g);
+  const g = gain ?? 0.62 / Math.max(1e-6, peak(m)); scale(m, g);
   m = (circular ? circ(m, x => glue(x, sr, 0.18)) : glue(m, sr, 0.18));
   tape(m, 1.3);
-  m = circular ? circ(m, x => filt(filt(x, sr, "hs", 7500, 0.7, -2.5), sr, "hp", 28, 0.7)) : filt(filt(m, sr, "hs", 7500, 0.7, -2.5), sr, "hp", 28, 0.7);
+  // 仕上げの色：中の上（2.5kHz あたり）を少し前へ、高いところは丸く
+  const tone = x => filt(filt(filt(x, sr, "pk", 2500, 0.7, 2.5), sr, "hs", 7500, 0.7, -2.5), sr, "hp", 28, 0.7);
+  m = circular ? circ(m, tone) : tone(m);
+  m.gain = g; // 前奏も本編と同じ大きさで鳴らすため
   return m;
 }
 
@@ -194,6 +198,13 @@ function build(stems, melKey, sr) {
   const B = Math.round(BAR * sr), I = INTRO_BARS * B, Lp = LOOP_BARS * B;
   const get = k => stems[k];
   const P = { rhodes: get("rhodes"), bass: get("bass"), drums: get("drums"), mel: get(melKey) };
+  // 本物の Rhodes の録音（jRhodes3c）を重ねて、鈴のような明るさを足す（Studio One のローズはこもっている）
+  if (stems.rhodes2) {
+    const n = Math.max(P.rhodes[0].length, stems.rhodes2[0].length), r = st(n);
+    addTo(r, P.rhodes, 0.6);
+    addTo(r, stems.rhodes2, (rms(P.rhodes) / Math.max(1e-6, rms(stems.rhodes2))) * 0.9);
+    P.rhodes = r;
+  }
   // 本編の輪：5〜16小節 → 1〜4小節（16小節の終わりの残り音は、輪の頭へ重ねる）
   const body = {}, intro = {};
   for (const [k, s] of Object.entries(P)) {
@@ -208,7 +219,7 @@ function build(stems, melKey, sr) {
   const im = mixPart(intro, sr, { circular: false });
   const len = I / sr, open0 = len * 0.55;
   const depth = t => 1 + 1.4 * Math.max(0, 1 - t / len);
-  let introMix = master(im, sr, { circular: false, t0: 0, depth });
+  let introMix = master(im, sr, { circular: false, t0: 0, depth, gain: bodyMix.gain });
   const fAt = t => (t < open0 ? 380 : 380 * Math.pow(18000 / 380, Math.min(1, (t - open0) / (len - open0)) ** 1.6));
   sweepLP(introMix, sr, fAt, 0.9);
   for (let i = 0; i < I; i++) {
@@ -233,7 +244,7 @@ for (const f of files) {
   const nm = f.replace(/^.* - /, "").replace(/\.wav$/i, "");
   const w = readWav(path.join(dir, f)); sr = w.sr;
   let key = null;
-  if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
+  if (/^Rhodes2/i.test(nm)) key = "rhodes2"; else if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
   else if (/^Tone (\w+)/i.test(nm)) { key = "mel_" + nm.match(/^Tone (\w+)/i)[1].toLowerCase(); mels.push(key); }
   if (key) stems[key] = w.ch;
 }

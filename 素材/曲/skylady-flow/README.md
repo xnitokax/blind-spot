@@ -9,6 +9,7 @@
 | `skylady-flow_bass.mid` | ベース |
 | `skylady-flow_drums.mid` | 太鼓。GM の並び（36 キック・38 スネア・42 閉じたハイハット・46 開いたハイハット） |
 | `skylady-flow_full.mid` | 全部入り＋節の候補4つ（7トラック） |
+| `skylady-flow_tones.mid` | 全部入り＋節 A2 を音色6つで（ビブラフォン・ジャズギター・フルート・テナーサックス・エレピ・ミュートトランペット）。Studio One は楽器の番号で音色を選ぶ |
 | `skylady-flow_melody.mid` | 節（メロディ）の候補4つ（A2 nitoka の「てっ、てれって…」のリズム・A 16分で刻む・B ゆったり歌う・C 呼びかけと間）。5小節目から。1つずつ鳴らして選ぶ |
 
 形：1〜4小節はローズとハイハットだけ、5〜16小節は全部、16小節目の終わりにスネアのつなぎ。
@@ -39,3 +40,11 @@
 - 範囲は 1小節目の頭 〜 17小節目の頭（16小節ぶん。頭に戻るとつながる）
 - 形式は MP3（または WAV）→ OK
 - できたファイルをチャットに送ってもらえれば、ゲームの曲として入れる
+
+## 仕上げ（ステム → ゲームの mp3）
+
+1. Studio One で `skylady-flow_tones.mid` を開く（「General MIDI サウンドを読み込みますか？」は「はい」）。太鼓に TM Jazz Kit 1 をのせる
+2. ソング → ステムをエクスポート（Ctrl+Shift+E）：ソースは「トラック」、範囲は「ソングスタート/エンドマーカー間」、Wave
+3. 書き出した WAV を1つのフォルダに入れ、ファイル名を「なんでも - Rhodes.wav」「- Bass.wav」「- Drums.wav」「- Tone mute.wav」のようにする
+4. 本物の Rhodes を重ねるなら：`RHODES_STEM="そのフォルダ/x - Rhodes2.wav" python3 -I tools/beat/skylady_flow.py <jRhodes3c の sfz のフォルダ>`
+5. `npm i @breezystack/lamejs` したフォルダで `node tools/beat/finish.mjs <WAV のフォルダ> <出力フォルダ>` → `skylady-<音色>.mp3` ができる。`docs/bgm/` に置く

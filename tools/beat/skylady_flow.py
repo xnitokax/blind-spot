@@ -437,6 +437,10 @@ def render(ev, total, folder):
     b, a = butter(2, 4000 / (SR / 2))
     ir = lfilter(b, a, ir, axis=0) * 0.02
     rev = np.stack([fftconvolve(r[:, c], ir[:, c])[:L] for c in range(2)], 1)
+    # ローズだけのステム（Studio One のステムに重ねる用。tools/beat/finish.mjs が「Rhodes2」として読む）
+    if os.environ.get("RHODES_STEM"):
+        import soundfile as sf
+        sf.write(os.environ["RHODES_STEM"], (r * 0.85 + rev * 0.5).astype(np.float32), SR, subtype="PCM_16")
     # 太鼓：まとめて少し潰す
     dr = np.tanh(bus["drums"] * 1.4) / 1.4
     b, a = butter(2, 11000 / (SR / 2))
