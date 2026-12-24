@@ -13,6 +13,7 @@
 # =========================================================
 import json
 import os
+import time
 import subprocess
 import sys
 
@@ -27,6 +28,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "docs", "sfx")
 LIST = os.path.join(ROOT, "docs", "js", "sfx-list.js")
 SR = 44100
+# 作り直したとき、ブラウザやページのキャッシュで前の音が鳴らないように、読みこむ名前に日時をつける
+VER = time.strftime("%Y%m%d%H%M")
 rng = np.random.default_rng(7)
 
 # 効果音ごとの、そろえる大きさ（鳴っている間の RMS、dBFS）。崩す・予測の外は大きめ、外れ・増えたは控えめ
@@ -187,7 +190,7 @@ def main():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "128k", mp3], check=True)
         os.remove(wav)
         dur = len(x) / SR
-        meta.setdefault(key, []).append({"n": cand, "name": name, "file": f"sfx/{tag}.mp3", "sec": round(dur, 2)})
+        meta.setdefault(key, []).append({"n": cand, "name": name, "file": f"sfx/{tag}.mp3?v={VER}", "sec": round(dur, 2)})
         print(f"{tag:10s} {dur:5.2f}s  peak {20*np.log10(np.max(np.abs(x))):6.1f} dB  rms {20*np.log10(active_rms(x)):6.1f} dB  {name}")
     with open(LIST, "w", encoding="utf-8") as f:
         f.write("// 三部の効果音の候補（tools/beat/sfx_finish.py が書き出す。手で直さない）\n")
