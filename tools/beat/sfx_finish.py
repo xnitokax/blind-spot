@@ -1,4 +1,5 @@
 # =========================================================
+#  ※ 前の作り方（1 回目）。今の候補は tools/beat/sfx_design.py で作る。これを動かすと docs/sfx と sfx-list.js が前の候補に戻る
 #  三部の効果音：Studio One で書き出した1本（候補24個）を切り分けて、仕上げる
 #    使い方：python3 -I tools/beat/sfx_finish.py <三部の効果音.wav>
 #      → docs/sfx/<効果音>-<候補>.mp3 と docs/js/sfx-list.js（名前と長さの一覧）

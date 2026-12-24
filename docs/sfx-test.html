@@ -51,15 +51,15 @@
     <main>
       <h1>BLIND<i>//</i>SPOT</h1>
       <div class="sub">三部の効果音 ── 聞きくらべ</div>
-      <p class="lead">曲と同じ楽器（ローズ・ビブラフォン・ベース・ジャズの太鼓・かん）を Studio One で鳴らして作った効果音です。1つの場面に3つの候補と、前の合成の音（SYNTH）を並べました。「これにする」を押すと、三部の試作でもその音が鳴ります。上の「曲も鳴らす」で、曲の上に重ねて聞けます。</p>
+      <p class="lead">本物の楽器の録音（ローズ・ビブラフォン・マリンバ・カリンバ・ハープ・ワイングラス・ゴング・ティンパニ・大太鼓・スリットドラム・波の音など）を組み合わせて、場面の雰囲気で作った効果音です。シンバルは使わず、高いほうは丸めてあります。1つの場面に4つの候補と、前の合成の音（SYNTH）を並べました。「これにする」を押すと、三部の試作でもその音が鳴ります。上の「曲も鳴らす」で、曲の上に重ねて聞けます。</p>
       <div class="bar"><button class="bgm" id="bgm" type="button">曲も鳴らす</button><button class="all" id="all" type="button">選んだ音を続けて聞く</button></div>
       <div id="list"></div>
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
-      <p class="note">崩した・予測の外が鳴るとき、試作では曲を一瞬しぼります（ここでも「曲も鳴らす」中は同じにしぼります）。</p>
+      <p class="note">崩した・予測の外が鳴るとき、試作では曲を一瞬しぼります（ここでも「曲も鳴らす」中は同じにしぼります）。<br />音の素材：ローズ＝jRhodes3c（Jeffrey Learman, CC BY 4.0）、ほか＝VCSL（Versilian Studios, CC0）</p>
     </main>
-    <script src="js/bgm.js?v=202612241039"></script>
-    <script src="js/sfx-list.js?v=202612241039"></script>
-    <script src="js/sfx.js?v=202612241039"></script>
+    <script src="js/bgm.js?v=202612241052"></script>
+    <script src="js/sfx-list.js?v=202612241052"></script>
+    <script src="js/sfx.js?v=202612241052"></script>
     <script>
       let ac, out, files, synth, song = null, ringing = null, ringT = 0;
       // 試作と同じ、曲をしぼる長さ（trial.js の SND.duck）

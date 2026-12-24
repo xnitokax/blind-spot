@@ -1,7 +1,7 @@
 // =========================================================
 //  三部の効果音：どの候補を鳴らすか
-//    候補は Studio One で曲と同じ楽器を鳴らして作った音（docs/sfx/*.mp3。一覧は js/sfx-list.js）
-//      作り方：tools/beat/sfx.py（MIDI）→ Studio One で書き出す → tools/beat/sfx_finish.py
+//    候補は本物の楽器の録音を組み合わせて作った音（docs/sfx/*.mp3。一覧は js/sfx-list.js）
+//      作り方：tools/beat/sfx_design.py（ローズ＝jRhodes3c、ほか＝VCSL の録音。CC0）
 //    聞きくらべは docs/sfx-test.html。「これにする」で選んだ候補が、trial-test.html でも鳴る
 //    "synth" を選ぶと、前の合成の音（trial.js の SND.fx）を鳴らす
 //    まだ選んでいない効果音は、候補 1
