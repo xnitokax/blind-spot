@@ -250,7 +250,7 @@ def drums(ev, base, dv, last):
         # かん、かん、かん（Studio One では GM の 115 が竹のマリンバ。A♯3 でやわらかく）→ すぐ戻る
         # 2026/12/24 nitoka「かんかんかんの音がくぐもった音で、もっときれいな高いカンカンカンを想定してる。後、音が小さいね」
         # 2026/12/24 nitoka（候補6つを聞いて）「Kan5かなKan４もありだった。」「ここリズム変えるの違う」「カンカンカンはもうちょい大きくてもいいかも」
-        #   → アゴゴ（Kan5）。2つのブレイクとも同じ「かん、かん、かん」。いちばん強く
+        #   → Kan5（GM の 113。Studio One では Steel Pans の音）。2つのブレイクとも同じ「かん、かん、かん」。いちばん強く
         for k, v in [(0, 127), (4, 120), (8, 127)]:
             ev.append((at(base + k), SPB * 2, "kan", 70, v))
         for k, v in [(12, 46), (13, 58), (14, 72), (15, 88)]:  # スネアで次へ
@@ -288,7 +288,9 @@ def drums(ev, base, dv, last):
 
 # 音量のつり合い（MIDI の CC7。Studio One の音源で、そのまま鳴らしたときの大きさをそろえる）
 # 2026/12/24 nitoka「全体的なボリューム感を整えてね」 → 書き出した音を測って決める（下の数字）
-VOL = {"rhodes": 100, "bass": 100, "drums": 100, "lead": 100, "vib": 100, "kan": 127}
+#   CC7=100 で測ったとき（鳴っているところの RMS）：ローズ -16.9・ビブラフォン -17.8・ベース -23.1・トランペット -25.4・太鼓 -28.2・かん -26.8、
+#   合わせると +2.1 で割れる → 節（トランペット）を前に、ローズとビブラフォンを下げ、「かん」をいちばん前に。全体は 6dB 下げて割れないように
+VOL = {"rhodes": 53, "bass": 71, "drums": 84, "lead": 97, "vib": 58, "kan": 119}
 
 
 def write_midi(ev, total):
@@ -296,7 +298,7 @@ def write_midi(ev, total):
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Agogo)", 4, 113)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Steel Pans)", 4, 113)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
