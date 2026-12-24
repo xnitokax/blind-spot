@@ -52,6 +52,84 @@ GHOST = [(7, 34), (15, 40), (23, 34), (31, 44)]
 OPEN = [14, 30]
 SWING = 0.2  # 裏の16分を、16分の 20% だけ後ろへ（はねる）
 
+# ---------------------------------------------------------
+#  節（メロディ）の候補。2026/12/23 nitoka「いいね！後はメロディとか？」
+#    3つを別々のトラックにして、Studio One で1つずつ鳴らして選んでもらう。
+#    どれも Sky Lady の節は写さない。和音の音（と、ぶつからない音）だけで作る。
+#    [こま, 音, 長さ]。2小節（32こま）ひと組。5小節目から入る
+# ---------------------------------------------------------
+# 和音ごとに、節で使ってよい音（C=0 … B=11）
+OK_PC = [
+    {11, 3, 6, 10, 1, 8},      # Bmaj9：B D♯ F♯ A♯ C♯ G♯
+    {10, 0, 1, 3, 5, 8},       # A♯m7/F：A♯ C C♯ D♯ F G♯
+    {3, 5, 6, 8, 10, 1},       # D♯m9：D♯ F F♯ G♯ A♯ C♯
+    {5, 6, 10, 0, 3, 8},       # F7sus(♭9)：F F♯ A♯ C D♯ G♯
+]
+MELODIES = {
+    # 16分で刻む（原曲の「速い感じ」。同じ音の連打と、和音の音をなぞる動き）
+    "riff": {
+        "name": "Melody A riff (Muted Trumpet)", "program": 59,
+        "phrases": [
+            [(0, 73, 1), (1, 73, 1), (2, 71, 1), (3, 70, 2), (6, 66, 1), (7, 68, 1),
+             (8, 70, 2), (10, 68, 1), (11, 65, 2), (14, 68, 1), (15, 70, 1),
+             (16, 73, 1), (17, 73, 1), (18, 70, 1), (19, 66, 2), (22, 65, 1), (23, 66, 1),
+             (24, 72, 2), (26, 70, 1), (27, 72, 1), (28, 75, 4)],
+            [(2, 71, 1), (3, 73, 1), (4, 75, 2), (6, 73, 1), (7, 71, 1),
+             (8, 70, 3), (12, 68, 1), (13, 70, 1), (14, 72, 2),
+             (16, 73, 2), (18, 70, 1), (19, 68, 1), (20, 66, 3),
+             (24, 65, 2), (26, 63, 1), (27, 65, 1), (28, 65, 4)],
+        ],
+        "order": [0, 1, 0, 1, 0, 1],
+        "vel": 84,
+    },
+    # ゆったり歌う（長い音。ローズかビブラフォンで）
+    "song": {
+        "name": "Melody B slow (Vibraphone)", "program": 11,
+        "phrases": [
+            [(0, 73, 6), (8, 72, 4), (12, 70, 3), (16, 70, 6), (24, 72, 4), (28, 70, 2), (30, 68, 2)],
+            [(0, 66, 6), (8, 65, 6), (16, 66, 3), (19, 68, 3), (24, 65, 8)],
+        ],
+        "order": [0, 1, 0, 1, 0, 1],
+        "vel": 78,
+    },
+    # 呼びかけと間（吹いて、2小節休む。やわらかい金管で）
+    "call": {
+        "name": "Melody C call (Flugelhorn)", "program": 56,
+        "phrases": [
+            [(4, 66, 2), (6, 68, 2), (8, 70, 4), (12, 73, 4), (16, 75, 6), (22, 73, 2), (24, 72, 6)],
+            [(26, 70, 2), (28, 68, 2), (30, 66, 2)],
+        ],
+        "order": [0, 1, 0, 1, 0, 1],
+        "vel": 80,
+    },
+}
+
+
+def check_melodies():
+    """節の音が、その時の和音とぶつからないか確かめる"""
+    bad = []
+    for key, M in MELODIES.items():
+        for pi, ph in enumerate(M["phrases"]):
+            for k, m, ln in ph:
+                if m % 12 not in OK_PC[(k // 8) % 4]:
+                    bad.append((key, pi, k, m))
+    return bad
+
+
+def melody_events():
+    rnd = random.Random(11)
+    spb = 60 / BPM / 4
+    at = lambda k: k * spb + (spb * SWING if k % 2 == 1 else 0)
+    out = {}
+    for key, M in MELODIES.items():
+        ev = []
+        for i, w in enumerate(M["order"]):
+            base = (i + 2) * 32  # 5小節目から
+            for k, m, ln in M["phrases"][w]:
+                ev.append((at(base + k) + rnd.uniform(-0.006, 0.006), ln * spb * 0.92, key, m, M["vel"] + rnd.randint(-8, 6)))
+        out[key] = ev
+    return out
+
 
 def bass_note(i, spec, base):
     nxt = CHORDS[(i + 1) % 4][1]
@@ -114,6 +192,35 @@ def events():
 # ---------------------------------------------------------
 #  MIDI
 # ---------------------------------------------------------
+def write_melody_midi():
+    import mido
+    tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
+    f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
+    h = mido.MidiTrack()
+    h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare - melody", time=0))
+    h.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(BPM), time=0))
+    h.append(mido.MetaMessage("time_signature", numerator=4, denominator=4, time=0))
+    f.tracks.append(h)
+    for ch, (key, ev) in enumerate(melody_events().items(), start=3):
+        M = MELODIES[key]
+        tr = mido.MidiTrack()
+        tr.append(mido.MetaMessage("track_name", name=M["name"], time=0))
+        tr.append(mido.Message("program_change", channel=ch, program=M["program"], time=0))
+        msgs = []
+        for t, d, _, m, v in ev:
+            a = max(0, tick(t))
+            msgs.append((a, 1, mido.Message("note_on", channel=ch, note=m, velocity=int(v))))
+            msgs.append((a + max(1, tick(d)), 0, mido.Message("note_off", channel=ch, note=m, velocity=0)))
+        msgs.sort(key=lambda x: (x[0], x[1]))
+        last = 0
+        for a, _, msg in msgs:
+            msg.time = a - last
+            last = a
+            tr.append(msg)
+        f.tracks.append(tr)
+    f.save(os.path.join(OUT_MID, "skylady-flow_melody.mid"))
+
+
 def write_midi(ev):
     import mido
     os.makedirs(OUT_MID, exist_ok=True)
@@ -303,6 +410,10 @@ def render(ev, total, folder):
 def main():
     ev, total = events()
     write_midi(ev)
+    bad = check_melodies()
+    if bad:
+        raise SystemExit(f"節の音が和音とぶつかる: {bad}")
+    write_melody_midi()
     print("MIDI:", OUT_MID)
     folder = sys.argv[1] if len(sys.argv) > 1 else None
     if folder:
