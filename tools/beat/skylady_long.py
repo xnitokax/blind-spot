@@ -234,13 +234,21 @@ def build():
     return sorted(ev), base * SPB
 
 
+# 「かん」の候補（音の高さは A♯。GM の楽器番号で Studio One が音色を選ぶ）
+KAN = [("kan1", 82), ("kan2", 82), ("kan3", 82), ("kan4", 70)]
+KAN_TRACKS = [("Kan1 (Marimba)", 4, 12), ("Kan2 (Glockenspiel)", 5, 9), ("Kan3 (Bamboo Marimba)", 6, 115), ("Kan4 (Steel Drums)", 7, 114)]
+
+
 def drums(ev, base, dv, last):
     def hit(k, m, v, ln=1, dt=0.0):
         ev.append((at(base + k) + hum(4) + dt, ln * SPB, "drums", m, max(1, min(127, v + random.randint(-7, 5)))))
     if dv.startswith("break"):
         # かん、かん、かん（Studio One では GM の 115 が竹のマリンバ。A♯3 でやわらかく）→ すぐ戻る
-        for k, v in ([(0, 92), (4, 86), (8, 98)] if dv == "break" else [(0, 92), (3, 80), (8, 98)]):
-            ev.append((at(base + k) + hum(2), SPB * 2, "kan", 58, v))
+        # 2026/12/24 nitoka「かんかんかんの音がくぐもった音で、もっときれいな高いカンカンカンを想定してる。後、音が小さいね」
+        #   → 高い音の候補を4つ（別々のトラック。Studio One でミュートを切りかえて選ぶ）。強く鳴らす
+        for k, v in ([(0, 116), (4, 108), (8, 122)] if dv == "break" else [(0, 116), (3, 104), (8, 122)]):
+            for key, note in KAN:
+                ev.append((at(base + k) + hum(2), SPB * 2, key, note, v))
         for k, v in [(12, 46), (13, 58), (14, 72), (15, 88)]:  # スネアで次へ
             hit(k, 38, v)
         return
@@ -279,7 +287,7 @@ def write_midi(ev, total):
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Bamboo Marimba)", 4, 115)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ] + [(key, name, ch, prog) for (key, note), (name, ch, prog) in zip(KAN, KAN_TRACKS)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
