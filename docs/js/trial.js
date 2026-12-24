@@ -53,7 +53,15 @@ var TRIAL = (() => {
     let files, fx = {};
     // BGM は js/bgm.js（テンポ違いの3曲。docs/bgm-test.html で選ぶと、ここでも鳴る）
     let player;
-    function bgm() { if (window.BGM) player = BGM.create(ac, master, BGM.pick()); }
+    // 試作では、曲を少し下げる（2026/12/24 nitoka「BGMちょっと大きいかな。試作のやつ。」。効果音と声を前に）
+    const BGM_GAIN = 0.7;
+    function bgm() {
+      if (!window.BGM) return;
+      const g = ac.createGain();
+      g.gain.value = BGM_GAIN;
+      g.connect(master);
+      player = BGM.create(ac, g, BGM.pick());
+    }
     // 予測の外・BREAK・写しの声：BGM を一瞬しぼって、戻す
     function duck(ms, to = 0.03) { player?.duck(ms, to); }
 
