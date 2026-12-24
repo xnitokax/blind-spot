@@ -55,15 +55,15 @@ var BGM = (() => {
     //   証言の「BREAK 0/3」の数と、鳴る層の数がそろう。全部崩すと、完成版がそろって鳴る（勝ってるとき）。次の証言でまた 0 から
     layers: {
       name: "崩すたびに豪華になる版（完成版を層に分けた）",
-      desc: "BREAK 0/3：ローズ・ベース（大きめ）と、かんかんかんだけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
+      desc: "BREAK 0/3：ローズ・ベース（少し大きめ）と、かんかんかんだけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
       bpm: 99,
       level: 0.62,
-      layers: ["bgm/skylady-long-base.mp3?v=3", "bgm/skylady-long-drums.mp3?v=3", "bgm/skylady-long-color.mp3?v=3", "bgm/skylady-long-lead.mp3?v=3"],
+      layers: ["bgm/skylady-long-base.mp3?v=4", "bgm/skylady-long-drums.mp3?v=4", "bgm/skylady-long-color.mp3?v=4", "bgm/skylady-long-lead.mp3?v=4"],
       // いつも同じ大きさで鳴る層（かん）
-      always: ["bgm/skylady-long-kan.mp3?v=3"],
+      always: ["bgm/skylady-long-kan.mp3?v=4"],
       // 段ごとの、いちばん下の層（ローズ・ベース）の大きさ。段が低いうちは大きめに（全部そろうと完成版と同じ）
       //   2026/12/24 nitoka「なんか、小さいんじゃないかな。ベース。」「大きくしてほしいな」
-      baseGain: [1.5, 1.3, 1.1, 1],
+      baseGain: [1.25, 1.15, 1.05, 1],
       stageNames: ["ローズ・ベース", "＋太鼓", "＋ビブラフォン・合いの手", "＋トランペット（そろう）"],
       introSec: 9.69696,
       loopSec: 159.99986,

@@ -331,7 +331,7 @@ if (LAYERS) {
     for (let i = 0; i < n; i++) m[i] = Math.tanh(((b[0][i] + b[1][i]) / 2 / pk) * 3);
     let y = [m, Float32Array.from(m)];
     y = filt(filt(filt(filt(y, sr, "hp", 170, 0.7), sr, "hp", 170, 0.7), sr, "lp", 1100, 0.7), sr, "lp", 1100, 0.7);
-    scale(y, (rms(b) * 0.85) / Math.max(1e-6, rms(y)));
+    scale(y, (rms(b) * 0.5) / Math.max(1e-6, rms(y)));
     return sum(b, y);
   })();
   const parts = {
