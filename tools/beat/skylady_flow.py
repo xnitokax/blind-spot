@@ -219,6 +219,10 @@ def write_melody_midi():
             tr.append(msg)
         f.tracks.append(tr)
     f.save(os.path.join(OUT_MID, "skylady-flow_melody.mid"))
+    # 全部入り＋節の候補（Studio One で1つのソングとして開く用）
+    g = mido.MidiFile(os.path.join(OUT_MID, "skylady-flow_all.mid"))
+    g.tracks += f.tracks[1:]
+    g.save(os.path.join(OUT_MID, "skylady-flow_full.mid"))
 
 
 def write_midi(ev):
