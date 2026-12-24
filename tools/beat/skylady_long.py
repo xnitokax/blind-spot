@@ -371,8 +371,10 @@ def write_midi(ev, total):
     return p
 
 
-def render_rhodes(ev, total, folder, path):
-    """本物のローズ（jRhodes3c）だけのステム。仕上げで Studio One のローズに重ねる"""
+def render_rhodes(ev, total, folder, path, only=("rhodes", "rlick")):
+    """本物のローズ（jRhodes3c）だけのステム。仕上げで Studio One のローズに重ねる
+    only：入れるパート。崩すたびに豪華になる版では、和音（rhodes）と合いの手（rlick）を分けて書き出す
+    （2026/12/24 nitoka「え、最初にリードがあるんだけど？」。合いの手が一番下の層に混ざっていた）"""
     import soundfile as sf
     from scipy.signal import butter, lfilter, fftconvolve
     SR = F.SR
@@ -380,7 +382,7 @@ def render_rhodes(ev, total, folder, path):
     L = int((total + 5) * SR)
     r = np.zeros((L, 2), np.float32)
     for t, d, inst, m, v in ev:
-        if inst not in ("rhodes", "rlick"):
+        if inst not in only:
             continue
         y = F.rhodes_note(regs, m, v, d)
         i0 = int(max(0, t) * SR)
@@ -405,6 +407,11 @@ def main():
         out = os.path.join(sys.argv[2] if len(sys.argv) > 2 else OUT, "skylady-long - Rhodes2.wav")
         render_rhodes(ev, total, sys.argv[1], out)
         print("本物のローズ:", out)
+        # 崩すたびに豪華になる版のために、和音と合いの手を分けたものも書き出す
+        d = sys.argv[2] if len(sys.argv) > 2 else OUT
+        render_rhodes(ev, total, sys.argv[1], os.path.join(d, "split", "skylady-long - Rhodes2 Chords.wav"), only=("rhodes",))
+        render_rhodes(ev, total, sys.argv[1], os.path.join(d, "split", "skylady-long - Rhodes2 Lick.wav"), only=("rlick",))
+        print("和音と合いの手に分けた本物のローズ:", os.path.join(d, "split"))
 
 
 if __name__ == "__main__":

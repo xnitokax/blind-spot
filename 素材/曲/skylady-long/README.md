@@ -23,6 +23,7 @@
 
 2026/12/24 nitoka「これさ、一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？」
 
+- `skylady_long.py` が `split/` に書き出す `skylady-long - Rhodes2 Chords.wav`（和音だけ）と `skylady-long - Rhodes2 Lick.wav`（合いの手だけ）も、ステムのフォルダへ入れる（2026/12/24 nitoka「え、最初にリードがあるんだけど？」。合いの手を一番下の層に入れないため）
 - 上の 5 と同じステムのフォルダで `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long --layers`
 - `skylady-long-base.mp3`（ローズ・ベース・かん）・`-drums`・`-color`（ビブラフォン・合いの手）・`-lead`（トランペット）ができる。`docs/bgm/` へ
 - `-base.mp3` を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の layers の `leadSec` に入れる（今は 0.01812）

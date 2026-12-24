@@ -217,12 +217,15 @@ function build(stems, melKey, sr, fixed = null) {
   const get = k => stems[k];
   const P = { rhodes: get("rhodes"), bass: get("bass"), drums: get("drums"), mel: get(melKey) };
   if (stems.kan) P.kan = stems.kan;
+  let r2used = null;
   // 本物の Rhodes の録音（jRhodes3c）を重ねて、鈴のような明るさを足す（Studio One のローズはこもっている）
   if (stems.rhodes2) {
     const n = Math.max(P.rhodes[0].length, stems.rhodes2[0].length), r = st(n);
     addTo(r, P.rhodes, 0.6);
-    addTo(r, stems.rhodes2, (rms(P.rhodes) / Math.max(1e-6, rms(stems.rhodes2))) * 0.9);
+    const r2gain = fixed?.r2gain ?? (rms(P.rhodes) / Math.max(1e-6, rms(stems.rhodes2))) * 0.9;
+    addTo(r, stems.rhodes2, r2gain);
     P.rhodes = r;
+    r2used = r2gain;
   }
   // 本編の輪：5〜16小節 → 1〜4小節（16小節の終わりの残り音は、輪の頭へ重ねる）
   const body = {}, intro = {};
@@ -257,7 +260,7 @@ function build(stems, melKey, sr, fixed = null) {
   addTo(all, introMix, 1, 0); addTo(all, bodyMix, 1, I);
   const finalScale = fixed?.finalScale ?? 0.89 / peak(all);
   scale(all, finalScale);
-  return { all, introSec: I / sr, loopSec: Lp / sr, bodyGain: bodyMix.gain, finalScale };
+  return { all, introSec: I / sr, loopSec: Lp / sr, bodyGain: bodyMix.gain, finalScale, r2gain: r2used };
 }
 
 // ---------- 実行 ----------
@@ -270,7 +273,7 @@ for (const f of files) {
   const nm = f.replace(/^.* - /, "").replace(/\.wav$/i, "");
   const w = readWav(path.join(dir, f)); sr = w.sr;
   let key = null;
-  if (/^Rhodes2/i.test(nm)) key = "rhodes2"; else if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
+  if (/^Rhodes2 Chords/i.test(nm)) key = "rhodes2chords"; else if (/^Rhodes2 Lick/i.test(nm)) key = "rhodes2lick"; else if (/^Rhodes2/i.test(nm)) key = "rhodes2"; else if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
   else if (/^Tone (\w+)/i.test(nm)) { key = "mel_" + nm.match(/^Tone (\w+)/i)[1].toLowerCase(); mels.push(key); }
   else if (/^Kan/i.test(nm)) key = "kan";
   else if (/^(Lead|Vib|Lick)/i.test(nm)) {
@@ -310,11 +313,14 @@ if (LAYERS) {
   const zero = () => st(stems.rhodes[0].length);
   const sum = (...xs) => { const r = zero(); for (const x of xs) if (x) addTo(r, x, 1); return r; };
   const full = build(stems, "mel_long", sr);
-  const fixed = { bodyGain: full.bodyGain, finalScale: full.finalScale };
+  const fixed = { bodyGain: full.bodyGain, finalScale: full.finalScale, r2gain: full.r2gain };
+  if (!stems.rhodes2chords || !stems.rhodes2lick) throw new Error("Rhodes2 Chords / Rhodes2 Lick のステムがない（skylady_long.py の split）");
   const parts = {
-    base: { rhodes: stems.rhodes, rhodes2: stems.rhodes2, bass: stems.bass, kan: stems.kan, drums: zero(), mel: zero() },
+    // 本物のローズは、和音（Rhodes2 Chords）と合いの手（Rhodes2 Lick）に分けたものを使う（skylady_long.py が書き出す）
+    //   2026/12/24 nitoka「え、最初にリードがあるんだけど？」：合いの手が一番下の層に混ざっていた
+    base: { rhodes: stems.rhodes, rhodes2: stems.rhodes2chords, bass: stems.bass, kan: stems.kan, drums: zero(), mel: zero() },
     drums: { rhodes: zero(), bass: zero(), drums: stems.drums, mel: zero() },
-    color: { rhodes: zero(), bass: zero(), drums: zero(), mel: sum(stems.part_vib, stems.part_lick) },
+    color: { rhodes: zero(), rhodes2: stems.rhodes2lick, bass: zero(), drums: zero(), mel: sum(stems.part_vib, stems.part_lick) },
     lead: { rhodes: zero(), bass: zero(), drums: zero(), mel: sum(stems.part_lead) },
   };
   const base = OUT_NAME || "skylady-long";
