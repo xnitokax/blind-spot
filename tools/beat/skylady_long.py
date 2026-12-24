@@ -227,8 +227,8 @@ def build():
                     if pcs is not None and m % 12 not in pcs:
                         bad.append((name, u, trk, k, m))
                     pos = k / 32
-                    if trk == "rlick":
-                        ev.append((at(base + k) + hum(8) + 0.008, ln * SPB * 0.85, "rhodes", m, vel_of(78, k, pos)))
+                    if trk == "rlick":  # ローズの合いの手は別のトラック（和音と別に音量を決める）
+                        ev.append((at(base + k) + hum(8) + 0.008, ln * SPB * 0.85, "rlick", m, vel_of(96, k, pos)))
                         continue
                     acc = (6 if k % 2 == 0 else -8) if ph in (HOOK0, HOOK1) else 0
                     v = vel_of({"lead": 82, "vib": 78}[trk], k, pos) + acc
@@ -293,7 +293,9 @@ def drums(ev, base, dv, last):
 #   1回目の直し（ローズ 53・ベース 71・トランペット 97・ビブラフォン 58）で測ると、CC7 は 20log で効く（100→53 で -5.5dB）。
 #   太鼓（Impact）は CC7 を聞かない（-28.2 のまま）。かんも 127 より上げられない → まわりを下げて、節とかんを前に出す
 #   目標：トランペット -23・ローズ -26.5・ビブラフォン -25・ベース -27・太鼓 -28（そのまま）
-VOL = {"rhodes": 33, "bass": 63, "drums": 100, "lead": 127, "vib": 43, "kan": 127}
+#   2026/12/24 nitoka（A2 のかけ合いを聞いて）「この掛け合いのパート、掛け合う方が小さすぎる。気持ちよくない。後、ちょいリード大きいかな。今回はゲームミュージックだから」
+#   → ローズの合いの手を別のトラックにして、トランペットと同じくらいに。トランペットは 2dB 下げる（127 → 100）
+VOL = {"rhodes": 33, "bass": 63, "drums": 100, "lead": 100, "vib": 43, "kan": 127, "rlick": 110}
 
 
 def write_midi(ev, total):
@@ -301,7 +303,8 @@ def write_midi(ev, total):
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Steel Pans)", 4, 113)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Steel Pans)", 4, 113),
+              ("rlick", "Rhodes Lick (E.Piano)", 5, 4)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
@@ -343,7 +346,7 @@ def render_rhodes(ev, total, folder, path):
     L = int((total + 5) * SR)
     r = np.zeros((L, 2), np.float32)
     for t, d, inst, m, v in ev:
-        if inst != "rhodes":
+        if inst not in ("rhodes", "rlick"):
             continue
         y = F.rhodes_note(regs, m, v, d)
         i0 = int(max(0, t) * SR)
