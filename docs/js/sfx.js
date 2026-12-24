@@ -1,13 +1,13 @@
 // =========================================================
 //  三部の効果音：どの候補を鳴らすか
 //    候補は本物の楽器の録音を組み合わせて作った音（docs/sfx/*.mp3。一覧は js/sfx-list.js）
-//      作り方：tools/beat/sfx_design.py（ローズ＝jRhodes3c、ほか＝VCSL の録音。CC0）
+//      作り方：tools/beat/sfx_studio.py（Studio One の効果音の素材を芯に、ローズ＝jRhodes3c・ほか＝VCSL の楽器の録音を重ねる）
 //    聞きくらべは docs/sfx-test.html。「これにする」で選んだ候補が、trial-test.html でも鳴る
 //    "synth" を選ぶと、前の合成の音（trial.js の SND.fx）を鳴らす
 //    まだ選んでいない効果音は、候補 1
 // =========================================================
 window.SFX = (() => {
-  const KEY = "trial-sfx1";
+  const KEY = "trial-sfx2"; // 3 回目（Studio One の素材）で音が全部入れかわったので、前の選択は使わない
   const LIST = window.SFX_LIST || {};
   // 効果音の名前と、鳴る場面（聞きくらべのページに出す）
   const NAMES = {
@@ -20,7 +20,7 @@ window.SFX = (() => {
     human: ["人に近づいた", "写しの姿が一段、人に近づいたとき"],
     extract: ["写しを取り出す", "写しを呼び出すとき・出力開始（OUTPUT）"],
   };
-  // 全体の大きさ（曲とのつり合い）。候補ごとの大きさは sfx_finish.py でそろえてある
+  // 全体の大きさ（曲とのつり合い）。候補ごとの大きさは sfx_studio.py でそろえてある
   const GAIN = 1;
   const read = () => {
     try {
