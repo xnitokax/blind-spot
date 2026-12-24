@@ -30,7 +30,8 @@ SR = 44100
 rng = np.random.default_rng(7)
 
 # 効果音ごとの、そろえる大きさ（鳴っている間の RMS、dBFS）。崩す・予測の外は大きめ、外れ・増えたは控えめ
-TARGET = {"press": -21, "show": -24, "add": -24, "break": -19, "blind": -20, "miss": -25, "human": -23, "extract": -24}
+#   2026/12/24 nitoka「なんか全体的にちっちゃくない？」で、全部 6 dB 上げた
+TARGET = {"press": -15, "show": -18, "add": -18, "break": -13, "blind": -14, "miss": -19, "human": -17, "extract": -18}
 # 効果音ごとの、部屋の響きの量
 WET = {"press": 0.10, "show": 0.18, "add": 0.18, "break": 0.14, "blind": 0.22, "miss": 0.10, "human": 0.22, "extract": 0.2}
 
@@ -137,7 +138,7 @@ def active_rms(x):
     return float(np.sqrt(np.mean(act ** 2)))
 
 
-def soft_peak(x, limit=0.6):
+def soft_peak(x, limit=0.85):
     """頭の山だけ抑える（tanh でやわらかく）"""
     return limit * np.tanh(x / limit)
 
@@ -178,7 +179,7 @@ def main():
         x = trim_tail(x, -58)
         x = fade(x, 2, 120)
         g = 10 ** (TARGET[key] / 20) / max(active_rms(x), 1e-9)
-        x = soft_peak(x * g, 0.6)
+        x = soft_peak(x * g, 0.85)
         x = fade(x, 0, 40)
         wav = os.path.join(OUT, f"_{tag}.wav")
         wavfile.write(wav, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))

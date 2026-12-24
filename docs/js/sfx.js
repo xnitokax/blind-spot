@@ -21,7 +21,7 @@ window.SFX = (() => {
     extract: ["写しを取り出す", "写しを呼び出すとき・出力開始（OUTPUT）"],
   };
   // 全体の大きさ（曲とのつり合い）。候補ごとの大きさは sfx_finish.py でそろえてある
-  const GAIN = 0.85;
+  const GAIN = 1;
   const read = () => {
     try {
       return JSON.parse(localStorage.getItem(KEY) || "{}");
