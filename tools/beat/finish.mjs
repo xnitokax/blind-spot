@@ -20,7 +20,12 @@ import { pathToFileURL } from "node:url";
 const BPM = 99;
 const BAR = (4 * 60) / BPM;
 const INTRO_BARS = 4;
-const LOOP_BARS = 16;
+// 長さ：--loop 68 --straight で長い版（skylady_long.py）。指定がなければ短い版（16小節を 5〜16 → 1〜4 に並べ替えて回す）
+const ARGS = process.argv.slice(2);
+const opt = (k, d) => { const i = ARGS.indexOf(k); return i < 0 ? d : ARGS[i + 1]; };
+const LOOP_BARS = +opt("--loop", 16);
+const STRAIGHT = ARGS.includes("--straight");
+const OUT_NAME = opt("--name", null);
 
 // ---------- WAV ----------
 function readWav(file) {
@@ -128,12 +133,13 @@ function reverb(s, sr, { room = 0.84, damp = 0.5, pre = 0.022 } = {}) {
 
 // テープの揺れ（わーん）：読み出す位置を、ゆっくり・細かく揺らす
 //   速さは「輪（16小節）の中に何回」で決める → つなぎ目でも揺れがそろう
+const W1 = Math.round((20 * LOOP_BARS) / 16), W2 = Math.round((7 * LOOP_BARS) / 16), W3 = Math.round((233 * LOOP_BARS) / 16);
 function wow(s, sr, t0, depth = 1, circular = false) {
   const n = s[0].length, LOOP = LOOP_BARS * BAR, base = 220, out = st(n);
   for (let i = 0; i < n; i++) {
     const t = t0 + i / sr, ph = (2 * Math.PI * (((t % LOOP) + LOOP) % LOOP)) / LOOP;
     const g = typeof depth === "function" ? depth(i / sr) : depth;
-    const d = base + g * (46 * Math.sin(20 * ph) + 20 * Math.sin(7 * ph + 1.3)) + 1.1 * Math.sin(233 * ph + 0.4);
+    const d = base + g * (46 * Math.sin(W1 * ph) + 20 * Math.sin(W2 * ph + 1.3)) + 1.1 * Math.sin(W3 * ph + 0.4);
     let r = i - d;
     if (circular) r = ((r % n) + n) % n; else if (r < 0) r = 0;
     const a = Math.floor(r), f = r - a, b = circular ? (a + 1) % n : Math.min(a + 1, n - 1);
@@ -173,12 +179,16 @@ function mixPart(P, sr, { circular, introT0 = null }) {
   // 響き
   const send = st(n);
   addTo(send, rh, 0.22); addTo(send, ml, 0.38); addTo(send, dr, 0.05);
+  // 「かん、かん、かん」：丸くして、響きに深く送る（2026/12/24 nitoka「音なくなって、かんかんかんの音だけ響いて、次に進むとかいいよね」）
+  const kn = P.kan ? run(x => filt(filt(x, sr, "lp", 2800, 0.7), sr, "hp", 180, 0.7))(P.kan) : null;
+  if (kn) addTo(send, kn, 1.1);
   const wet = (circular ? circ(send, x => reverb(x, sr)) : reverb(send, sr));
   filt(filt(wet, sr, "hp", 260, 0.7), sr, "lp", 5500, 0.7);
   width(wet, 1.35);
   const mix = st(n);
   // 大きさのつり合い：原曲（Sky Lady）の帯域の割合に近づける（低い音を厚く、中の濁りを減らす）
   addTo(mix, rh, 1); addTo(mix, bs, 1.45); addTo(mix, dr, 1.2); addTo(mix, ml, 1); addTo(mix, wet, 0.8);
+  if (kn) addTo(mix, kn, 0.55);
   return mix;
 }
 
@@ -198,6 +208,7 @@ function build(stems, melKey, sr) {
   const B = Math.round(BAR * sr), I = INTRO_BARS * B, Lp = LOOP_BARS * B;
   const get = k => stems[k];
   const P = { rhodes: get("rhodes"), bass: get("bass"), drums: get("drums"), mel: get(melKey) };
+  if (stems.kan) P.kan = stems.kan;
   // 本物の Rhodes の録音（jRhodes3c）を重ねて、鈴のような明るさを足す（Studio One のローズはこもっている）
   if (stems.rhodes2) {
     const n = Math.max(P.rhodes[0].length, stems.rhodes2[0].length), r = st(n);
@@ -208,10 +219,16 @@ function build(stems, melKey, sr) {
   // 本編の輪：5〜16小節 → 1〜4小節（16小節の終わりの残り音は、輪の頭へ重ねる）
   const body = {}, intro = {};
   for (const [k, s] of Object.entries(P)) {
-    const a = slice(s, I, Lp), b = slice(s, 0, I), tail = slice(s, Lp, s[0].length);
-    addTo(b, tail, 1);
-    body[k] = [new Float32Array(Lp), new Float32Array(Lp)];
-    for (let c = 0; c < 2; c++) { body[k][c].set(a[c]); body[k][c].set(b[c], a[c].length); }
+    if (STRAIGHT) {
+      // 長い版：前奏のあと、そのまま Lp 小節を回す。最後の残り音は輪の頭へ重ねる
+      body[k] = [0, 1].map(c => { const d = new Float32Array(Lp); d.set(s[c].subarray(I, Math.min(I + Lp, s[c].length))); return d; });
+      addTo(body[k], slice(s, I + Lp, s[0].length), 1);
+    } else {
+      const a = slice(s, I, Lp), b = slice(s, 0, I), tail = slice(s, Lp, s[0].length);
+      addTo(b, tail, 1);
+      body[k] = [new Float32Array(Lp), new Float32Array(Lp)];
+      for (let c = 0; c < 2; c++) { body[k][c].set(a[c]); body[k][c].set(b[c], a[c].length); }
+    }
     intro[k] = slice(s, 0, I);
   }
   const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: INTRO_BARS * BAR, depth: 1 });
@@ -235,7 +252,7 @@ function build(stems, melKey, sr) {
 }
 
 // ---------- 実行 ----------
-const [dir = ".", outDir = "out"] = process.argv.slice(2);
+const [dir = ".", outDir = "out"] = ARGS.filter((a, i) => !a.startsWith("--") && !(i > 0 && ARGS[i - 1].startsWith("--") && ARGS[i - 1] !== "--straight"));
 fs.mkdirSync(outDir, { recursive: true });
 const files = fs.readdirSync(dir).filter(f => /\.wav$/i.test(f) && !/\(\d+\)\.wav$/i.test(f));
 const stems = {}, mels = [];
@@ -246,11 +263,18 @@ for (const f of files) {
   let key = null;
   if (/^Rhodes2/i.test(nm)) key = "rhodes2"; else if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
   else if (/^Tone (\w+)/i.test(nm)) { key = "mel_" + nm.match(/^Tone (\w+)/i)[1].toLowerCase(); mels.push(key); }
+  else if (/^Kan/i.test(nm)) key = "kan";
+  else if (/^(Lead|Vib)/i.test(nm)) {
+    // 長い版の節：トランペットとビブラフォンを1つの「節」にまとめる（大きさは Studio One のまま）
+    if (!stems.mel_long) { stems.mel_long = st(w.ch[0].length); mels.push("mel_long"); }
+    addTo(stems.mel_long, w.ch, 1);
+  }
   if (key) stems[key] = w.ch;
 }
 // 節の大きさ：nitoka が「いいじゃん」と言ったミュートトランペットの大きさにそろえ、少しだけ控えめに
 const ref = stems.mel_mute ? rms(stems.mel_mute) : null;
-for (const k of mels) if (ref) scale(stems[k], (ref * 0.85) / Math.max(1e-6, rms(stems[k])));
+// （長い版の mel_long は、そのままの大きさ）
+for (const k of mels) if (ref && k !== "mel_long") scale(stems[k], (ref * 0.85) / Math.max(1e-6, rms(stems[k])));
 
 // mp3 にする道具（@breezystack/lamejs。lamejs の直した版）。今いるフォルダの node_modules から読む
 let lame = null;
@@ -258,7 +282,7 @@ try { lame = await import(pathToFileURL(path.join(process.cwd(), "node_modules/@
 const info = {};
 for (const k of mels) {
   const { all, introSec, loopSec } = build(stems, k, sr);
-  const name = "skylady-" + k.replace("mel_", "");
+  const name = OUT_NAME || "skylady-" + k.replace("mel_", "");
   if (lame) {
     const enc = new lame.Mp3Encoder(2, sr, 160), toI = c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
     const L = toI(all[0]), R = toI(all[1]), parts = [];
