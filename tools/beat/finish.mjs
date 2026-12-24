@@ -264,7 +264,7 @@ for (const f of files) {
   if (/^Rhodes2/i.test(nm)) key = "rhodes2"; else if (/^Rhodes/i.test(nm)) key = "rhodes"; else if (/^Bass/i.test(nm)) key = "bass"; else if (/^Drums/i.test(nm)) key = "drums";
   else if (/^Tone (\w+)/i.test(nm)) { key = "mel_" + nm.match(/^Tone (\w+)/i)[1].toLowerCase(); mels.push(key); }
   else if (/^Kan/i.test(nm)) key = "kan";
-  else if (/^(Lead|Vib)/i.test(nm)) {
+  else if (/^(Lead|Vib|Lick)/i.test(nm)) {
     // 長い版の節：トランペットとビブラフォンを1つの「節」にまとめる（大きさは Studio One のまま）
     if (!stems.mel_long) { stems.mel_long = st(w.ch[0].length); mels.push("mel_long"); }
     addTo(stems.mel_long, w.ch, 1);
