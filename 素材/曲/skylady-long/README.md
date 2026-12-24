@@ -1,0 +1,20 @@
+# 三部の曲「Sky Lady の流れ」長い版（完成版）
+
+2026/12/24 nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
+
+- ゲームで鳴る音：`docs/bgm/skylady-long.mp3`（約2分50秒・3.4MB。前奏4小節は最初の1回だけ、そのあと66小節を回す）
+- 形・節・音量の決まりは `tools/beat/skylady_long.py` の頭のコメントと、CLAUDE.md の BGM の記録
+
+## 作り直すときの手順
+
+1. `python3 -I tools/beat/skylady_long.py` → この `skylady-long.mid` ができる
+2. nitoka の PC の Studio One 5 で開く（General MIDI のサウンドを読み込む → はい）
+   - Drums のトラックに「TM Jazz Kit 1」をのせる（置換）
+   - 音量は MIDI の CC7 で入っている（太鼓の Impact だけは CC7 を聞かない）
+3. nitoka が聞いて OK を出してから、ステムをエクスポート（ソース：チャンネル・すべて・ソングスタート/エンドマーカー間）
+4. トラックごとに mp3 にして、こちらへ送ってもらう（Rhodes・Lick・Bass・Lead・Vib・Kan・Drums。Drums は Impact St 1〜5 を足したもの）
+5. こちらで
+   - 本物のローズのステムを作る：`python3 -I tools/beat/skylady_long.py <jRhodes3c の flac のフォルダ> <ステムのフォルダ>`
+   - 送ってもらった mp3 を wav にして、頭の 1105 サンプル（mp3 にしたときの遅れ）を切り、`skylady-long - Rhodes.wav` などの名前でステムのフォルダへ
+   - `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long`（@breezystack/lamejs のあるフォルダで）
+   - 出力の mp3 を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の `leadSec` に入れる（ゲームはこれでループの位置を合わせる。今は 0.01039）

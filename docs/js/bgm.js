@@ -50,6 +50,18 @@ var BGM = (() => {
   //   nitoka「もっと音きれいになったりするんかな？」「音声の入れ替えとかやってみて」
   //   「わーんとかのゆがみも入ってるんだよね。最初の部分が明けたらクリアになるとか？」
   const SONGS = {
+    // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
+    //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
+    long: {
+      name: "完成版：Sky Lady の流れ（長い版）",
+      desc: "約2分50秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ 和音の変わる B … と進む66小節を回す。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
+      bpm: 99,
+      level: 0.62,
+      file: "bgm/skylady-long.mp3",
+      introSec: 9.69696,
+      loopSec: 159.99986,
+      leadSec: 0.01039,
+    },
     t_mute: {
       name: "仕上げ版：ミュートトランペット",
       desc: "節 A2（「てっ、てれって…」）をミュートトランペットで。前奏はこもった音から晴れていき、本編はテープの揺れ（わーん）・部屋の響き・やわらかい頭で仕上げた。nitoka が「いいじゃん」と言った音。息の混じった細い金管",
@@ -58,6 +70,7 @@ var BGM = (() => {
       file: "bgm/skylady-mute.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     t_vib: {
       name: "仕上げ版：ビブラフォン",
@@ -67,6 +80,7 @@ var BGM = (() => {
       file: "bgm/skylady-vib.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     t_gtr: {
       name: "仕上げ版：ジャズギター（1つ下）",
@@ -76,6 +90,7 @@ var BGM = (() => {
       file: "bgm/skylady-gtr.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     t_sax: {
       name: "仕上げ版：テナーサックス（1つ下）",
@@ -85,6 +100,7 @@ var BGM = (() => {
       file: "bgm/skylady-sax.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     t_flute: {
       name: "仕上げ版：フルート",
@@ -94,6 +110,7 @@ var BGM = (() => {
       file: "bgm/skylady-flute.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     t_ep: {
       name: "仕上げ版：エレピ",
@@ -103,6 +120,7 @@ var BGM = (() => {
       file: "bgm/skylady-ep.mp3",
       introSec: 9.69696,
       loopSec: 38.78785,
+      leadSec: 0.008,
     },
     r: {
       name: "Sky Lady の流れ（本物のローズ）",
@@ -694,13 +712,14 @@ var BGM = (() => {
         src.buffer = buf;
         src.loop = true;
         // 前奏つきの曲：前奏は1回だけ、そのあと本編だけを回す。
-        //   mp3 は頭に数十ミリ秒の無音が入る（ブラウザで長さがちがう）ので、最初に音が出たところを 0 とみなす
+        //   mp3 は頭に数十ミリ秒の無音が入る（ブラウザで長さがちがう）ので、最初に音が出たところを手がかりにする。
+        //   前奏がこもった小さい音で始まるので、最初に音が出たところは曲の頭より少しあと（leadSec。仕上げのときに測った）
         if (S.loopSec) {
           const d = buf.getChannelData(0), lim = Math.min(d.length, Math.round(buf.sampleRate * 0.12));
           let off = 0;
           while (off < lim && Math.abs(d[off]) < 0.002) off++;
           if (off >= lim) off = 0;
-          src.loopStart = off / buf.sampleRate + (S.introSec || 0);
+          src.loopStart = Math.max(0, off / buf.sampleRate - (S.leadSec || 0)) + (S.introSec || 0);
           src.loopEnd = src.loopStart + S.loopSec;
         }
         src.connect(bus);
@@ -731,6 +750,8 @@ var BGM = (() => {
   // 選んだ曲（2026/12/23 作り直しで、保存の名前を変えた。前に選んだ曲は引きつがない）
   // 書き出した曲に使った音のクレジット
   const CREDIT = "ローズの音：jRhodes3c（Jeffrey Learman）";
+  // 選んだ曲を覚えておく場所。完成版を入れたので新しくした（前に選んだ曲より完成版を先に鳴らす）
+  const PICK_KEY = "trial-bgm4";
   const creditOf = k => (SONGS[k]?.file ? SONGS[k].credit ?? CREDIT : "");
-  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem("trial-bgm3") || "t_mute" };
+  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "long", PICK_KEY };
 })();

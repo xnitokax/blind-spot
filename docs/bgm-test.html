@@ -43,11 +43,11 @@
     <main>
       <h1>BLIND<i>//</i>SPOT</h1>
       <div class="sub">三部の曲 ── 聞きくらべ</div>
-      <p class="lead">Sky Lady に寄せた曲（どれもオリジナル）。いちばん上は本物の Rhodes の音で書き出した版、ほかはその場で合成している版です。聞いている曲は、パートのボタンで音を消せます。どこが気持ち悪いか（太鼓・ベース・和音・節）切り分けてください。「これにする」を押すと、三部の試作でもその曲が鳴ります。</p>
+      <p class="lead">Sky Lady に寄せた曲（どれもオリジナル）。いちばん上が完成版（長い版）。その下は、短い版の音色ちがいと、前の試作です。聞いている曲は、パートのボタンで音を消せます。どこが気持ち悪いか（太鼓・ベース・和音・節）切り分けてください。「これにする」を押すと、三部の試作でもその曲が鳴ります。</p>
       <div id="list"></div>
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
     </main>
-    <script src="js/bgm.js?v=202612240732"></script>
+    <script src="js/bgm.js?v=202612240910"></script>
     <script>
       let ac, out, player = null, playing = null;
       const PARTS = [["drums", "太鼓"], ["bass", "ベース"], ["chords", "和音"], ["mel", "節"]];
@@ -64,7 +64,7 @@
         list.querySelectorAll(".song").forEach(el => {
           const k = el.dataset.k;
           el.querySelector(".play").onclick = () => toggle(k);
-          el.querySelector(".pick").onclick = () => { localStorage.setItem("trial-bgm3", k); draw(); };
+          el.querySelector(".pick").onclick = () => { localStorage.setItem(BGM.PICK_KEY, k); draw(); };
           el.querySelectorAll(".parts button").forEach(b => (b.onclick = () => { const p = b.dataset.p; mute[p] = !mute[p]; player?.setMute(p, mute[p]); draw(); }));
         });
       }

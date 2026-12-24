@@ -179,16 +179,23 @@ function mixPart(P, sr, { circular, introT0 = null }) {
   // 響き
   const send = st(n);
   addTo(send, rh, 0.22); addTo(send, ml, 0.38); addTo(send, dr, 0.05);
-  // 「かん、かん、かん」：丸くして、響きに深く送る（2026/12/24 nitoka「音なくなって、かんかんかんの音だけ響いて、次に進むとかいいよね」）
-  const kn = P.kan ? run(x => filt(filt(x, sr, "lp", 2800, 0.7), sr, "hp", 180, 0.7))(P.kan) : null;
-  if (kn) addTo(send, kn, 1.1);
+  // 「かん、かん、かん」：響きに送る（2026/12/24 nitoka「音なくなって、かんかんかんの音だけ響いて、次に進むとかいいよね」）
+  //   2026/12/24 nitoka「かんかんかんの音がくぐもった音で、もっときれいな高いカンカンカンを想定してる」「カンカンカンはもうちょい大きくてもいいかも」
+  //   → 高いほうは切らない（耳に痛いところだけ少し丸める）。そのままの音を大きめに
+  const kn = P.kan ? run(x => filt(filt(x, sr, "lp", 11000, 0.7), sr, "hp", 220, 0.7))(P.kan) : null;
+  if (kn) {
+    // 打った瞬間の山だけをやわらかく抑える（山が曲全体の大きさを決めてしまうので）。響きはそのまま
+    const T = 0.4 * peak(kn);
+    for (const c of kn) for (let i = 0; i < c.length; i++) c[i] = T * Math.tanh(c[i] / T);
+    addTo(send, kn, 0.7);
+  }
   const wet = (circular ? circ(send, x => reverb(x, sr)) : reverb(send, sr));
   filt(filt(wet, sr, "hp", 260, 0.7), sr, "lp", 5500, 0.7);
   width(wet, 1.35);
   const mix = st(n);
   // 大きさのつり合い：原曲（Sky Lady）の帯域の割合に近づける（低い音を厚く、中の濁りを減らす）
   addTo(mix, rh, 1); addTo(mix, bs, 1.45); addTo(mix, dr, 1.2); addTo(mix, ml, 1); addTo(mix, wet, 0.8);
-  if (kn) addTo(mix, kn, 0.55);
+  if (kn) addTo(mix, kn, 2.2);
   return mix;
 }
 
