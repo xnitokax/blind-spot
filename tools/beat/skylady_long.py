@@ -149,6 +149,15 @@ B2_V = [fit(B_PCS(u), (CELL, 0, t), (CELL, 16, t2)) for u, (t, t2) in enumerate(
 B2_T = [fit(B_PCS(u), (CELL, 8, t), (TAIL, 24, t2)) for u, (t, t2) in enumerate(
     [([66, 63, 66, 68], [68, 70, 71]), ([66, 65, 68, 70], [70, 66, 65]), ([65, 63, 65, 66], [66, 68, 70]), ([66, 63, 66, 68], [66, 69, 72])])]
 
+# キラーフレーズのあとのこたえを、ローズが3度の重ねで返す（トランペットは休む）
+#   2026/12/24 nitoka「掛け合いの音が気持ち悪いね。音楽性を感じないんだよな。今さっきの２小節と４小節目。」
+#                    「さっきの２小節と４小節目。これはキラーワードの部分だよ？」
+#   → 前は、トランペットのこたえの上に、ローズの合いの手（別の節）が重なっていた。D と A4 では、トランペットが
+#     キラーフレーズを言い、ローズが同じこたえを2音で返す（問いと答え）。重ねは鳴らさない
+def duet(ph):
+    return sorted(ph + harm(ph, A_PCS, low=58))
+
+
 # ---------- 形 ----------
 # (名前, 和音の種類, 2小節の数, ローズ, ベース, 太鼓, 節の並び)
 #   節の並び：2小節ごとに [(トラック, 節), ...]。ブレイクは1小節
@@ -161,10 +170,10 @@ SECTIONS = [
     ("B2", "B", 4, "B", "on", "ride", [[("vib", v), ("lead", t)] for v, t in zip(B2_V, B2_T)]),
     ("A3", "A", 4, "A", "on", "full", [[("lead", HOOK0)], [("lead", ANS1)], [("lead", HOOK1)], [("lead", ANS2)]]),
     ("D", "A", 4, "B", "on", "full2", [[("lead", D_T[0]), ("vib", D_V[0])], [("lead", D_T[1]), ("vib", D_V[1])],
-                                     [("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("lead", ANS1)]]),
+                                     [("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("rlick", duet(ANS1))]]),
     ("ブレイク2", "-", 1, None, None, "break2", [[]]),
     ("B3", "B", 4, "B", "on", "ride", [[("vib", m), ("lead", harm(m, B_PCS(u)))] for u, m in enumerate(B_MEL)]),
-    ("A4", "A", 4, "A", "on", "full", [[("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("lead", ANS2)],
+    ("A4", "A", 4, "A", "on", "full", [[("lead", HOOK0), ("vib", harm(HOOK0, A_PCS))], [("rlick", duet(ANS2))],
                                      [("lead", HOOK1), ("vib", harm(HOOK1, A_PCS))], [("lead", ANS3)]]),
 ]
 INTRO_BARS = 4
