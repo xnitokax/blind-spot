@@ -235,8 +235,9 @@ def build():
 
 
 # 「かん」の候補（音の高さは A♯。GM の楽器番号で Studio One が音色を選ぶ）
-KAN = [("kan1", 82), ("kan2", 82), ("kan3", 82), ("kan4", 70)]
-KAN_TRACKS = [("Kan1 (Marimba)", 4, 12), ("Kan2 (Glockenspiel)", 5, 9), ("Kan3 (Bamboo Marimba)", 6, 115), ("Kan4 (Steel Drums)", 7, 114)]
+KAN = [("kan1", 82), ("kan2", 82), ("kan3", 82), ("kan4", 70), ("kan5", 70)]
+KAN_TRACKS = [("Kan1 (Marimba)", 4, 12), ("Kan2 (Glockenspiel)", 5, 9), ("Kan3 (Bamboo Marimba)", 6, 115), ("Kan4 (Steel Drums)", 7, 114),
+              ("Kan5 (Agogo)", 8, 113)]
 
 
 def drums(ev, base, dv, last):
@@ -249,6 +250,10 @@ def drums(ev, base, dv, last):
         for k, v in ([(0, 116), (4, 108), (8, 122)] if dv == "break" else [(0, 116), (3, 104), (8, 122)]):
             for key, note in KAN:
                 ev.append((at(base + k) + hum(2), SPB * 2, key, note, v))
+        # スティックで刻む候補（ライドのカップ＝「カン」。8分で「カン、カン、カン…」）
+        # 2026/12/24 nitoka「スティックでリズム刻むとか、単音か」
+        for k in range(0, 12, 2):
+            ev.append((at(base + k) + hum(2), SPB, "kan6", 53, 112 if k % 4 == 0 else 96))
         for k, v in [(12, 46), (13, 58), (14, 72), (15, 88)]:  # スネアで次へ
             hit(k, 38, v)
         return
@@ -287,7 +292,7 @@ def write_midi(ev, total):
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ] + [(key, name, ch, prog) for (key, note), (name, ch, prog) in zip(KAN, KAN_TRACKS)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ] + [(key, name, ch, prog) for (key, note), (name, ch, prog) in zip(KAN, KAN_TRACKS)] + [("kan6", "Kan6 (Stick Ride Bell)", 9, None)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
