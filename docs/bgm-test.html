@@ -35,6 +35,7 @@
       .parts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
       .parts span { font-size: 11px; color: var(--dim); align-self: center; margin-right: 2px; }
       .parts button { height: 32px; flex: 1; font-size: 12px; background: var(--accent); color: #000; }
+      .parts button.off2 { background: #000; color: var(--dim); outline: 1px solid var(--dim); outline-offset: -1px; }
       .parts button.off { background: #000; color: var(--dim); outline: 1px solid var(--dim); outline-offset: -1px; text-decoration: line-through; }
       a.go { display: block; margin-top: 26px; text-align: center; color: var(--accent); font-size: 13px; letter-spacing: 0.1em; }
     </style>
@@ -47,7 +48,7 @@
       <div id="list"></div>
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
     </main>
-    <script src="js/bgm.js?v=202612241506"></script>
+    <script src="js/bgm.js?v=202612241520"></script>
     <script>
       let ac, out, player = null, playing = null;
       const PARTS = [["drums", "太鼓"], ["bass", "ベース"], ["chords", "和音"], ["mel", "節"]];
@@ -59,13 +60,15 @@
           .map(([k, s]) => `<div class="song${k === chosen ? " on" : ""}${k === playing ? " playing" : ""}" data-k="${k}">
             <span class="chosen">使う曲</span><div class="k">TRACK ${k.toUpperCase()} ── ${s.bpm} BPM</div><h2>${s.name}</h2><div class="d">${s.desc}</div>
             <div class="row"><button class="play" type="button">${k === playing ? "■ とめる" : "▶ 聞く"}</button><button class="pick" type="button">これにする</button></div>
+            ${k === playing && s.layers ? `<div class="parts"><span>崩した数</span>${s.stageNames.map((l, i) => `<button type="button" data-st="${i}" class="${(player?.stage ?? 0) === i ? "" : "off2"}">${i}/3</button>`).join("")}</div><div class="d">今：${s.stageNames[player?.stage ?? 0]}（次の小節の頭から入る）</div>` : ""}
             ${k === playing && s.groove ? `<div class="parts"><span>パート</span>${PARTS.map(([p, l]) => `<button type="button" data-p="${p}" class="${mute[p] ? "off" : ""}">${l}</button>`).join("")}</div>` : ""}</div>`)
           .join("");
         list.querySelectorAll(".song").forEach(el => {
           const k = el.dataset.k;
           el.querySelector(".play").onclick = () => toggle(k);
           el.querySelector(".pick").onclick = () => { localStorage.setItem(BGM.PICK_KEY, k); draw(); };
-          el.querySelectorAll(".parts button").forEach(b => (b.onclick = () => { const p = b.dataset.p; mute[p] = !mute[p]; player?.setMute(p, mute[p]); draw(); }));
+          el.querySelectorAll(".parts button[data-p]").forEach(b => (b.onclick = () => { const p = b.dataset.p; mute[p] = !mute[p]; player?.setMute(p, mute[p]); draw(); }));
+          el.querySelectorAll(".parts button[data-st]").forEach(b => (b.onclick = () => { player?.setStage(+b.dataset.st); draw(); }));
         });
       }
       function toggle(k) {

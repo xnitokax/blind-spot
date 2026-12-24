@@ -18,3 +18,11 @@
    - 送ってもらった mp3 を wav にして、頭の 1105 サンプル（mp3 にしたときの遅れ）を切り、`skylady-long - Rhodes.wav` などの名前でステムのフォルダへ
    - `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long`（@breezystack/lamejs のあるフォルダで）
    - 出力の mp3 を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の `leadSec` に入れる（ゲームはこれでループの位置を合わせる。今は 0.01039）
+
+## 崩すたびに豪華になる版（層に分けた版）
+
+2026/12/24 nitoka「これさ、一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？」
+
+- 上の 5 と同じステムのフォルダで `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long --layers`
+- `skylady-long-base.mp3`（ローズ・ベース・かん）・`-drums`・`-color`（ビブラフォン・合いの手）・`-lead`（トランペット）ができる。`docs/bgm/` へ
+- `-base.mp3` を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の layers の `leadSec` に入れる（今は 0.01812）

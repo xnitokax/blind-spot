@@ -211,7 +211,8 @@ function master(mix, sr, { circular, t0, depth, gain = null }) {
   return m;
 }
 
-function build(stems, melKey, sr) {
+// fixed：{ bodyGain, finalScale }。層ごとに書き出すとき、全部そろった曲と同じ大きさの基準で仕上げる（足すと元の曲になるように）
+function build(stems, melKey, sr, fixed = null) {
   const B = Math.round(BAR * sr), I = INTRO_BARS * B, Lp = LOOP_BARS * B;
   const get = k => stems[k];
   const P = { rhodes: get("rhodes"), bass: get("bass"), drums: get("drums"), mel: get(melKey) };
@@ -238,7 +239,7 @@ function build(stems, melKey, sr) {
     }
     intro[k] = slice(s, 0, I);
   }
-  const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: INTRO_BARS * BAR, depth: 1 });
+  const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: INTRO_BARS * BAR, depth: 1, gain: fixed?.bodyGain ?? null });
   // 前奏：同じ音づくり＋こもり → 晴れ。揺れも大きめから落ち着く
   const im = mixPart(intro, sr, { circular: false });
   const len = I / sr, open0 = len * 0.55;
@@ -254,8 +255,9 @@ function build(stems, melKey, sr) {
   // 前奏と本編の大きさをそろえる（本編の山に合わせる）
   const all = st(I + Lp);
   addTo(all, introMix, 1, 0); addTo(all, bodyMix, 1, I);
-  scale(all, 0.89 / peak(all));
-  return { all, introSec: I / sr, loopSec: Lp / sr };
+  const finalScale = fixed?.finalScale ?? 0.89 / peak(all);
+  scale(all, finalScale);
+  return { all, introSec: I / sr, loopSec: Lp / sr, bodyGain: bodyMix.gain, finalScale };
 }
 
 // ---------- 実行 ----------
@@ -275,6 +277,7 @@ for (const f of files) {
     // 長い版の節：トランペットとビブラフォンを1つの「節」にまとめる（大きさは Studio One のまま）
     if (!stems.mel_long) { stems.mel_long = st(w.ch[0].length); mels.push("mel_long"); }
     addTo(stems.mel_long, w.ch, 1);
+    stems["part_" + nm.match(/^(Lead|Vib|Lick)/i)[1].toLowerCase()] = w.ch;
   }
   if (key) stems[key] = w.ch;
 }
@@ -285,8 +288,46 @@ for (const k of mels) if (ref && k !== "mel_long") scale(stems[k], (ref * 0.85) 
 
 // mp3 にする道具（@breezystack/lamejs。lamejs の直した版）。今いるフォルダの node_modules から読む
 let lame = null;
+function save(name, all, kbps = 160) {
+  if (lame) {
+    const enc = new lame.Mp3Encoder(2, sr, kbps), toI = c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+    const L = toI(all[0]), R = toI(all[1]), parts = [];
+    for (let i = 0; i < L.length; i += 1152) parts.push(Buffer.from(enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152))));
+    parts.push(Buffer.from(enc.flush()));
+    fs.writeFileSync(path.join(outDir, name + ".mp3"), Buffer.concat(parts));
+  } else writeWav(path.join(outDir, name + ".wav"), sr, all);
+}
 try { lame = await import(pathToFileURL(path.join(process.cwd(), "node_modules/@breezystack/lamejs/dist/lamejs.js")).href); } catch {}
 const info = {};
+// --layers：崩すたびに曲が豪華になる版（2026/12/24 nitoka「一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？正直、この音楽、勝ってるときな感じなんだよね」）
+//   全部そろった曲と同じ大きさの基準で、層ごとに書き出す。ゲームは全部を同時に鳴らし、崩すたびに次の層を上げる。4つを足すと元の曲
+//     0 base ：ローズ・ベース・かん（はじめから鳴る）
+//     1 drums：太鼓
+//     2 color：ビブラフォン・ローズの合いの手
+//     3 lead ：トランペット（キラーフレーズ）
+const LAYERS = ARGS.includes("--layers");
+if (LAYERS) {
+  const zero = () => st(stems.rhodes[0].length);
+  const sum = (...xs) => { const r = zero(); for (const x of xs) if (x) addTo(r, x, 1); return r; };
+  const full = build(stems, "mel_long", sr);
+  const fixed = { bodyGain: full.bodyGain, finalScale: full.finalScale };
+  const parts = {
+    base: { rhodes: stems.rhodes, rhodes2: stems.rhodes2, bass: stems.bass, kan: stems.kan, drums: zero(), mel: zero() },
+    drums: { rhodes: zero(), bass: zero(), drums: stems.drums, mel: zero() },
+    color: { rhodes: zero(), bass: zero(), drums: zero(), mel: sum(stems.part_vib, stems.part_lick) },
+    lead: { rhodes: zero(), bass: zero(), drums: zero(), mel: sum(stems.part_lead) },
+  };
+  const base = OUT_NAME || "skylady-long";
+  for (const [k, P] of Object.entries(parts)) {
+    const { all, introSec, loopSec } = build(P, "mel", sr, fixed);
+    const name = `${base}-${k}`;
+    save(name, all, 128);
+    info[name] = { introSec: +introSec.toFixed(5), loopSec: +loopSec.toFixed(5), peak: +peak(all).toFixed(3), rms: +rms(all).toFixed(4) };
+    console.log(name, info[name]);
+  }
+  fs.writeFileSync(path.join(outDir, "info.json"), JSON.stringify(info, null, 1));
+  process.exit(0);
+}
 for (const k of mels) {
   const { all, introSec, loopSec } = build(stems, k, sr);
   const name = OUT_NAME || "skylady-" + k.replace("mel_", "");

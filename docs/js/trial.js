@@ -64,6 +64,12 @@ var TRIAL = (() => {
     }
     // 予測の外・BREAK・写しの声：BGM を一瞬しぼって、戻す
     function duck(ms, to = 0.03) { player?.duck(ms, to); }
+    // 崩すたびに曲が豪華になる（2026/12/24 nitoka「一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？」）
+    //   got / all：今の証言の BREAK の数。層の数（4）に合わせて段にする。全部崩すと、いちばん上の段（完成版がそろう）
+    function bgmStage(got, all) {
+      if (!player?.setStage || !all) return;
+      player.setStage(Math.round((got / all) * 3));
+    }
 
     return {
       start,
@@ -71,6 +77,7 @@ var TRIAL = (() => {
       // 選んだ候補の音を鳴らす。合成を選んでいる・まだ読みこめていないときは、合成の音
       play: k => ac && on && (files?.play(window.SFX.fileOf(k)) || (fx[k] && fx[k]())),
       duck: (ms, to) => ac && duck(ms, to),
+      stage: (got, all) => ac && bgmStage(got, all),
       toggle() {
         on = !on;
         localStorage.setItem("uzu-muted", on ? "0" : "1");
@@ -754,6 +761,7 @@ var TRIAL = (() => {
     $("tsCount").textContent = `${vis.indexOf(i) + 1} / ${vis.length}`;
     const items = needItems(t), got = items.filter(x => needOk(tid, x)).length;
     $("tsNeed").textContent = items.length ? `BREAK ${got}/${items.length}` : "";
+    SND.stage(got, items.length);
     $("tsNeed").classList.toggle("ok", items.length > 0 && got === items.length);
     const tl = $("tsLine");
     const txt = `「${t.lines[i].t}」`;

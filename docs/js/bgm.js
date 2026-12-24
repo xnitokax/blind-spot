@@ -50,6 +50,20 @@ var BGM = (() => {
   //   nitoka「もっと音きれいになったりするんかな？」「音声の入れ替えとかやってみて」
   //   「わーんとかのゆがみも入ってるんだよね。最初の部分が明けたらクリアになるとか？」
   const SONGS = {
+    // 2026/12/24 崩すたびに豪華になる版（完成版を4つの層に分けた。tools/beat/finish.mjs --layers）
+    //   nitoka「これさ、一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？正直、この音楽、勝ってるときな感じなんだよね。」
+    //   証言の「BREAK 0/3」の数と、鳴る層の数がそろう。全部崩すと、完成版がそろって鳴る（勝ってるとき）。次の証言でまた 0 から
+    layers: {
+      name: "崩すたびに豪華になる版（完成版を層に分けた）",
+      desc: "BREAK 0/3：ローズ・ベース（と、かんかんかん）だけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
+      bpm: 99,
+      level: 0.62,
+      layers: ["bgm/skylady-long-base.mp3", "bgm/skylady-long-drums.mp3", "bgm/skylady-long-color.mp3", "bgm/skylady-long-lead.mp3"],
+      stageNames: ["ローズ・ベース", "＋太鼓", "＋ビブラフォン・合いの手", "＋トランペット（そろう）"],
+      introSec: 9.69696,
+      loopSec: 159.99986,
+      leadSec: 0.01812,
+    },
     // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
     //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
     long: {
@@ -290,6 +304,7 @@ var BGM = (() => {
   function create(ac, out, name, opts = {}) {
     const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
+    if (S.layers) return createLayers(ac, out, S, opts.stage || 0);
     if (S.file) return createFile(ac, out, S);
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
@@ -747,11 +762,99 @@ var BGM = (() => {
     };
   }
 
+  // 層に分けた曲を、全部同時に鳴らす。setStage(n) で、0〜n 番目の層を鳴らす（次の小節の頭から、ふわっと上げ下げ）
+  const load = (ac, file) => {
+    const url = new URL(file, BASE || location.href).href;
+    return (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))));
+  };
+  function createLayers(ac, out, S, stage0 = 0) {
+    const bus = ac.createGain();
+    bus.gain.value = 0.0001;
+    bus.connect(out);
+    const BAR = (4 * 60) / S.bpm;
+    const gains = S.layers.map((_, i) => {
+      const g = ac.createGain();
+      g.gain.value = i <= stage0 ? 1 : 0;
+      g.connect(bus);
+      return g;
+    });
+    let srcs = [], stopped = false, stage = stage0, t0 = 0, songStart = 0, loopStart = 0, loopEnd = 0;
+    Promise.all(S.layers.map(f => load(ac, f)))
+      .then(bufs => {
+        if (stopped) return;
+        // 頭の無音（mp3 の遅れ）は、いちばん下の層で測る。どの層も同じ道具で書き出したので、遅れは同じ
+        const d = bufs[0].getChannelData(0), sr = bufs[0].sampleRate, lim = Math.min(d.length, Math.round(sr * 0.12));
+        let off = 0;
+        while (off < lim && Math.abs(d[off]) < 0.002) off++;
+        if (off >= lim) off = 0;
+        songStart = Math.max(0, off / sr - (S.leadSec || 0));
+        loopStart = songStart + S.introSec;
+        loopEnd = loopStart + S.loopSec;
+        t0 = ac.currentTime + 0.08;
+        srcs = bufs.map((buf, i) => {
+          const src = ac.createBufferSource();
+          src.buffer = buf;
+          src.loop = true;
+          src.loopStart = loopStart;
+          src.loopEnd = loopEnd;
+          src.connect(gains[i]);
+          src.start(t0);
+          return src;
+        });
+        bus.gain.setTargetAtTime(S.level, t0, 0.4);
+      })
+      .catch(() => {});
+    // 今、曲のどこを鳴らしているか（曲の頭からの秒）→ 次の小節の頭の時刻
+    const nextBar = () => {
+      const now = ac.currentTime;
+      if (!srcs.length) return now;
+      let p = songStart + (now - t0);
+      if (p >= loopEnd) p = loopStart + ((p - loopStart) % S.loopSec);
+      const pos = p - songStart;
+      const wait = Math.ceil(pos / BAR - 1e-6) * BAR - pos;
+      return now + (wait < 0.12 ? wait + BAR : wait);
+    };
+    return {
+      name: S.name,
+      groove: false,
+      layered: true,
+      get stage() { return stage; },
+      get levels() { return gains.map(g => +g.gain.value.toFixed(2)); }, // 確かめ用：層ごとの今の大きさ
+      setStage(n) {
+        n = Math.max(0, Math.min(S.layers.length - 1, n));
+        if (n === stage) return;
+        stage = n;
+        const at = nextBar();
+        gains.forEach((g, i) => {
+          const want = i <= n ? 1 : 0;
+          g.gain.cancelScheduledValues(at);
+          // 上げるときは 1 小節の半分くらいで、下げるときは少しゆっくり
+          g.gain.setTargetAtTime(want, at, want ? 0.35 : 0.8);
+        });
+      },
+      setMute() {},
+      duck(ms, to = 0.03) {
+        const t = ac.currentTime;
+        bus.gain.cancelScheduledValues(t);
+        bus.gain.setTargetAtTime(to, t, 0.04);
+        bus.gain.setTargetAtTime(S.level, t + ms / 1000, 0.6);
+      },
+      stop() {
+        stopped = true;
+        const t = ac.currentTime;
+        bus.gain.cancelScheduledValues(t);
+        bus.gain.setTargetAtTime(0.0001, t, 0.15);
+        setTimeout(() => { srcs.forEach(s => { try { s.stop(); } catch {} }); bus.disconnect(); }, 900);
+      },
+    };
+  }
+
   // 選んだ曲（2026/12/23 作り直しで、保存の名前を変えた。前に選んだ曲は引きつがない）
   // 書き出した曲に使った音のクレジット
   const CREDIT = "ローズの音：jRhodes3c（Jeffrey Learman）";
   // 選んだ曲を覚えておく場所。完成版を入れたので新しくした（前に選んだ曲より完成版を先に鳴らす）
-  const PICK_KEY = "trial-bgm4";
-  const creditOf = k => (SONGS[k]?.file ? SONGS[k].credit ?? CREDIT : "");
-  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "long", PICK_KEY };
+  //   2026/12/24 崩すたびに豪華になる版を入れて、trial-bgm5 にした（前に選んだ曲より、この版を先に鳴らす）
+  const PICK_KEY = "trial-bgm5";
+  const creditOf = k => (SONGS[k]?.file || SONGS[k]?.layers ? SONGS[k].credit ?? CREDIT : "");
+  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "layers", PICK_KEY };
 })();
