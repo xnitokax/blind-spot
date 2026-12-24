@@ -44,143 +44,24 @@ var TRIAL = (() => {
       master.gain.value = on ? 1 : 0;
       master.connect(ac.destination);
       bgm();
+      // 効果音：曲と同じ楽器で作った音（js/sfx.js。docs/sfx-test.html で選ぶ）。先に読みこんでおく
+      if (window.SFX) {
+        (files = SFX.player(ac, master)).preload();
+        fx = SFX.synth(ac, master);
+      }
     }
-    const now = () => ac.currentTime;
-    function env(node, peak, a, d, t0 = now()) {
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(peak, t0 + a);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d);
-      node.connect(g);
-      g.connect(master);
-      return g;
-    }
-    function noise(sec) {
-      const b = ac.createBuffer(1, ac.sampleRate * sec, ac.sampleRate), d = b.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      const s = ac.createBufferSource();
-      s.buffer = b;
-      return s;
-    }
-    function lp(freq, q = 0.7) {
-      const f = ac.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = freq;
-      f.Q.value = q;
-      return f;
-    }
+    let files, fx = {};
     // BGM は js/bgm.js（テンポ違いの3曲。docs/bgm-test.html で選ぶと、ここでも鳴る）
     let player;
     function bgm() { if (window.BGM) player = BGM.create(ac, master, BGM.pick()); }
     // 予測の外・BREAK・写しの声：BGM を一瞬しぼって、戻す
     function duck(ms, to = 0.03) { player?.duck(ms, to); }
 
-    const fx = {
-      // 差しこむ：柔らかい風
-      show() {
-        const n = noise(0.9), f = ac.createBiquadFilter();
-        f.type = "bandpass";
-        f.Q.value = 0.8;
-        f.frequency.setValueAtTime(260, now());
-        f.frequency.exponentialRampToValueAtTime(900, now() + 0.5);
-        n.connect(f);
-        env(f, 0.12, 0.18, 0.6);
-        n.start();
-      },
-      // 探る：低く、短く、とん
-      press() {
-        const o = ac.createOscillator();
-        o.type = "sine";
-        o.frequency.setValueAtTime(160, now());
-        o.frequency.exponentialRampToValueAtTime(70, now() + 0.18);
-        env(o, 0.22, 0.005, 0.25);
-        o.start();
-        o.stop(now() + 0.35);
-      },
-      // 崩れる：低い、どん
-      break() {
-        const o = ac.createOscillator();
-        o.type = "sine";
-        o.frequency.setValueAtTime(110, now());
-        o.frequency.exponentialRampToValueAtTime(38, now() + 0.9);
-        env(o, 0.42, 0.01, 1.2);
-        o.start();
-        o.stop(now() + 1.4);
-        const n = noise(1.2), f = lp(180);
-        n.connect(f);
-        env(f, 0.18, 0.01, 0.9);
-        n.start();
-      },
-      // 予測の外：音が吸いこまれて、止まる
-      blind() {
-        const o = ac.createOscillator(), f = lp(600);
-        o.type = "triangle";
-        o.frequency.setValueAtTime(196, now());
-        o.frequency.exponentialRampToValueAtTime(98, now() + 1.2);
-        o.connect(f);
-        env(f, 0.09, 0.5, 0.9);
-        o.start();
-        o.stop(now() + 1.6);
-        const s = ac.createOscillator();
-        s.type = "sine";
-        s.frequency.value = 49;
-        env(s, 0.2, 0.05, 1.6);
-        s.start();
-        s.stop(now() + 1.8);
-      },
-      // 外れ：低いうなり
-      miss() {
-        const f = lp(320, 2);
-        for (const d of [-14, 14]) {
-          const o = ac.createOscillator();
-          o.type = "sawtooth";
-          o.frequency.value = 73;
-          o.detune.value = d;
-          o.connect(f);
-          o.start();
-          o.stop(now() + 0.5);
-        }
-        env(f, 0.07, 0.02, 0.42);
-      },
-      // 記録が増えた：低めの、やわらかい二音
-      add() {
-        for (const [fr, t] of [[262, 0], [392, 0.09]]) {
-          const o = ac.createOscillator();
-          o.type = "sine";
-          o.frequency.value = fr;
-          env(o, 0.045, 0.04, 0.9, now() + t);
-          o.start(now() + t);
-          o.stop(now() + t + 1.1);
-        }
-      },
-      // 人の形に近づいた：ゆっくり上がる和音
-      human() {
-        for (const [fr, t] of [[131, 0], [196, 0.12], [262, 0.24]]) {
-          const o = ac.createOscillator(), f = lp(900);
-          o.type = "triangle";
-          o.frequency.value = fr;
-          o.connect(f);
-          env(f, 0.06, 0.5, 1.6, now() + t);
-          o.start(now() + t);
-          o.stop(now() + t + 2.4);
-        }
-      },
-      // 写しを取り出す：さらさら上がる
-      extract() {
-        const n = noise(1.6), f = ac.createBiquadFilter();
-        f.type = "bandpass";
-        f.Q.value = 1.2;
-        f.frequency.setValueAtTime(140, now());
-        f.frequency.exponentialRampToValueAtTime(700, now() + 1.4);
-        n.connect(f);
-        env(f, 0.08, 0.6, 0.9);
-        n.start();
-      },
-    };
     return {
       start,
       ctx: () => ac,
-      play: k => ac && on && fx[k] && fx[k](),
+      // 選んだ候補の音を鳴らす。合成を選んでいる・まだ読みこめていないときは、合成の音
+      play: k => ac && on && (files?.play(window.SFX.fileOf(k)) || (fx[k] && fx[k]())),
       duck: (ms, to) => ac && duck(ms, to),
       toggle() {
         on = !on;
