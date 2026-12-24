@@ -29,11 +29,13 @@ window.SFX = (() => {
       return {};
     }
   };
+  // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
+  const CHOSEN = { press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";
     const c = LIST[k] || [];
-    return c.find(x => x.n === p)?.n || c[0]?.n || "synth";
+    return c.find(x => x.n === p)?.n || c.find(x => x.n === CHOSEN[k])?.n || c[0]?.n || "synth";
   }
   function set(k, n) {
     const p = read();
