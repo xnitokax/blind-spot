@@ -14,7 +14,7 @@
 #    B2   8   ビブラフォンとトランペットが2拍ずつ投げ合う
 #    A3   8   キラーフレーズがもどる
 #    D    8   キラーフレーズの頭を投げ合う → ハモりでキラーフレーズ
-#    ブレイク 2  「かん、かん、…かん」→ すぐ戻る
+#    ブレイク 2  「かん、かん、かん」→ すぐ戻る
 #    B3   8   ビブラフォンの節に、トランペットがハモる
 #    A4   8   キラーフレーズをハモりで。最後は低くおさまって A1 へ
 #  キラーフレーズは続けては鳴らさない（間にこたえが入る）。節は長くても 3 こま未満。どれも、その時の和音とぶつからない音だけ（下で確かめる）
@@ -79,7 +79,13 @@ def fit(pcs_at, *parts, lo=65, hi=75):
 
 A_PCS = lambda k: A_CH[(k // 8) % 4][4]
 B_PCS = lambda u: (lambda k: B_CH[(u * 2 + k // 16) % 8][3])
-ANS1 = fit(A_PCS, (R1, 0, [72, 70, 72, 73, 72, 72, 70, 68, 70]), (TAIL, 24, [70, 72, 73]), lo=68)
+# 2026/12/24 nitoka「ここでリード転調はない。繰り返しの間の部分作り直して。」「キラーフレーズの４部目はいいから。２がダメ」
+#   → こたえ（2つ目）は、キラーフレーズと同じ音（G♯4・A♯4・C5・C♯5・D♯5）だけで作る。B などの外の音を使わない。
+#     キラーフレーズが D♯5 へ上がるのに、こたえは D♯5 から下りてくる。手で書いた
+ANS1 = [(0, 75, .8), (2, 73, .8), (3, 70, 1), (4, 73, .8), (6, 70, 1.5),
+        (8, 72, .8), (10, 73, .8), (11, 72, .8), (12, 70, 2.5),
+        (16, 68, .8), (18, 70, .8), (19, 73, 1), (20, 75, .8), (22, 73, .8),
+        (24, 72, 1), (26, 68, .8), (27, 70, 2)]
 ANS2 = fit(A_PCS, (R2, 0, [73, 75, 73, 70, 72, 70, 72, 70, 68]), (CELL, 16, [70, 68, 70, 73]), (TAIL, 26, [72, 70, 72]), lo=68)
 ANS3 = fit(A_PCS, (R1, 0, [73, 72, 70, 70, 68, 68, 70, 68, 70]), (TAIL, 24, [68, 70, 72]), lo=68)  # 少し下でおさまって頭へ（沈みすぎない）
 # A2：キラーフレーズの頭（て・・てれ・て）を和音に合わせて動かす。トランペットとローズのかけ合い
@@ -163,9 +169,10 @@ def vel_of(base, k, pos):
 
 
 # ローズの刻みの型（同じ型が続かないように、小節ごとに変える）
-A_HITS = [F.RHODES_HITS, [(0, 2, 90), (3, 2, 70), (6, 2, 62)], F.RHODES_HITS, [(0, 3, 88), (5, 3, 72)]]
-B_HITS = [[(0, 3, 88), (3, 2, 66), (6, 2, 60), (10, 3, 80)], [(0, 2, 86), (4, 3, 72), (8, 2, 64), (11, 3, 78)],
-          [(2, 3, 82), (6, 2, 62), (8, 3, 78), (14, 2, 70)], [(0, 3, 90), (3, 3, 70), (10, 2, 66), (13, 2, 74)]]
+# 2026/12/24 nitoka「Rhodasもっと素直なリズムでいいと思うんだけど」
+#   → 短い版と同じ刻み（拍の頭と、その少し前）に戻す。小節ごとに型を変えるのはやめた
+A_HITS = [F.RHODES_HITS]
+B_HITS = [F.RHODES_HITS + [(k + 8, l, v - 6) for k, l, v in F.RHODES_HITS]]
 
 
 def build():
@@ -186,12 +193,12 @@ def build():
             last = (u == n - 1)
             # ローズ（和音を少し崩して弾く・いちばん上の音を立てる）
             for ci, (k0, ln, root, voice, pc) in enumerate(chs):
-                hits = A_HITS[(unit * 4 + ci) % 4] if ln == 8 else B_HITS[(unit * 2 + ci) % 4]
-                roll = random.uniform(0.008, 0.022)
+                hits = A_HITS[0] if ln == 8 else B_HITS[0]
+                roll = random.uniform(0.004, 0.009)
                 for k, l, vel in hits:
                     t = at(base + k0 + k) + hum(6) + 0.006
                     for j, m in enumerate(voice):
-                        v = vel + random.randint(-6, 6) - (10 if dv == "intro" else 0) + (6 if j == len(voice) - 1 else -3)
+                        v = vel + random.randint(-3, 3) - (10 if dv == "intro" else 0) + (4 if j == len(voice) - 1 else -2)
                         ev.append((t + j * roll, l * SPB * 0.9, "rhodes", m, max(30, min(120, v))))
             # ベース
             if bv == "on":
@@ -234,10 +241,6 @@ def build():
     return sorted(ev), base * SPB
 
 
-# 「かん」の候補（音の高さは A♯。GM の楽器番号で Studio One が音色を選ぶ）
-KAN = [("kan1", 82), ("kan2", 82), ("kan3", 82), ("kan4", 70), ("kan5", 70)]
-KAN_TRACKS = [("Kan1 (Marimba)", 4, 12), ("Kan2 (Glockenspiel)", 5, 9), ("Kan3 (Bamboo Marimba)", 6, 115), ("Kan4 (Steel Drums)", 7, 114),
-              ("Kan5 (Agogo)", 8, 113)]
 
 
 def drums(ev, base, dv, last):
@@ -246,14 +249,10 @@ def drums(ev, base, dv, last):
     if dv.startswith("break"):
         # かん、かん、かん（Studio One では GM の 115 が竹のマリンバ。A♯3 でやわらかく）→ すぐ戻る
         # 2026/12/24 nitoka「かんかんかんの音がくぐもった音で、もっときれいな高いカンカンカンを想定してる。後、音が小さいね」
-        #   → 高い音の候補を4つ（別々のトラック。Studio One でミュートを切りかえて選ぶ）。強く鳴らす
-        for k, v in ([(0, 116), (4, 108), (8, 122)] if dv == "break" else [(0, 116), (3, 104), (8, 122)]):
-            for key, note in KAN:
-                ev.append((at(base + k) + hum(2), SPB * 2, key, note, v))
-        # スティックで刻む候補（ライドのカップ＝「カン」。8分で「カン、カン、カン…」）
-        # 2026/12/24 nitoka「スティックでリズム刻むとか、単音か」
-        for k in range(0, 12, 2):
-            ev.append((at(base + k) + hum(2), SPB, "kan6", 53, 112 if k % 4 == 0 else 96))
+        # 2026/12/24 nitoka（候補6つを聞いて）「Kan5かなKan４もありだった。」「ここリズム変えるの違う」「カンカンカンはもうちょい大きくてもいいかも」
+        #   → アゴゴ（Kan5）。2つのブレイクとも同じ「かん、かん、かん」。いちばん強く
+        for k, v in [(0, 127), (4, 120), (8, 127)]:
+            ev.append((at(base + k), SPB * 2, "kan", 70, v))
         for k, v in [(12, 46), (13, 58), (14, 72), (15, 88)]:  # スネアで次へ
             hit(k, 38, v)
         return
@@ -287,12 +286,17 @@ def drums(ev, base, dv, last):
             hit(k, 38, 50 + (k - 24) * 8)
 
 
+# 音量のつり合い（MIDI の CC7。Studio One の音源で、そのまま鳴らしたときの大きさをそろえる）
+# 2026/12/24 nitoka「全体的なボリューム感を整えてね」 → 書き出した音を測って決める（下の数字）
+VOL = {"rhodes": 100, "bass": 100, "drums": 100, "lead": 100, "vib": 100, "kan": 127}
+
+
 def write_midi(ev, total):
     import mido
     os.makedirs(OUT, exist_ok=True)
     tick = lambda sec: int(round(sec / (60 / BPM) * PPQ))
     tracks = [("rhodes", "Rhodes (E.Piano)", 0, 4), ("bass", "Bass", 1, 33), ("drums", "Drums (GM)", 9, None),
-              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ] + [(key, name, ch, prog) for (key, note), (name, ch, prog) in zip(KAN, KAN_TRACKS)] + [("kan6", "Kan6 (Stick Ride Bell)", 9, None)]
+              ("lead", "Lead (Muted Trumpet)", 2, 59), ("vib", "Vib (Vibraphone)", 3, 11), ("kan", "Kan (Agogo)", 4, 113)]
     f = mido.MidiFile(type=1, ticks_per_beat=PPQ)
     h = mido.MidiTrack()
     h.append(mido.MetaMessage("track_name", name="Sky Lady no nagare long", time=0))
@@ -305,6 +309,7 @@ def write_midi(ev, total):
         tr.append(mido.MetaMessage("track_name", name=name, time=0))
         if prog is not None:
             tr.append(mido.Message("program_change", channel=ch, program=prog, time=0))
+        tr.append(mido.Message("control_change", channel=ch, control=7, value=VOL[key], time=0))
         msgs = []
         for t, d, i, m, v in ev:
             if i != key:
