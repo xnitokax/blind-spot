@@ -442,7 +442,12 @@ var TRIAL = (() => {
     await wait(1050);
     await say([`我:${res?.me || pick(D.meShow)}`]);
     if (res) {
+      const first = res.brk && !S.broke.has(key(tid, idx));
       if (res.brk) {
+        // 崩した印は、BREAK の瞬間につける（曲の層も、次の小節から入る）
+        //   前は会話が終わってからで、曲が豪華になるまで 12 秒くらいかかっていた（2026/12/25 通しで遊んで測った）
+        S.broke.add(key(tid, idx));
+        render();
         flash("white");
         SND.play("break");
         STAGE.mood("break");
@@ -454,11 +459,7 @@ var TRIAL = (() => {
         await wait(1100);
       }
       await run(res.act);
-      if (res.brk && !S.broke.has(key(tid, idx))) {
-        S.broke.add(key(tid, idx));
-        render();
-        await checkDone(tid);
-      }
+      if (first) await checkDone(tid);
     } else { stressGoal = 6; await miss(tid); }
     lock(false);
     render();
