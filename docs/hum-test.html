@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>BLIND//SPOT 歌った節 聞きくらべ</title>
+    <!-- nitoka の歌から読んだ節を、完成版の曲に差しかえた聞きくらべ（tools/beat/hum_after_kan.py）。完成版と試作の曲は変えていない -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=BIZ+UDGothic:wght@400;700&family=Dela+Gothic+One&display=swap" rel="stylesheet" />
+    <style>
+      :root { --bg: #0b0706; --ink: #f6eee7; --accent: #ff7a1f; --dim: #8a6a58; --skew: -12deg; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: "BIZ UDGothic", sans-serif; min-height: 100vh;
+        background-image: repeating-linear-gradient(115deg, rgba(255,122,31,0.04) 0 2px, transparent 2px 22px); }
+      main { max-width: 520px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top, 0px)) 18px 60px; }
+      h1 { font-family: Anton, sans-serif; font-weight: 400; font-size: 40px; margin: 0; letter-spacing: 0.02em; transform: rotate(-4deg); text-shadow: 4px 4px 0 #000; }
+      h1 i { font-style: normal; color: var(--accent); }
+      .sub { display: inline-block; margin: 18px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; color: #000; background: var(--ink); padding: 2px 12px; transform: skewX(var(--skew)); }
+      p.lead { font-size: 13px; line-height: 1.8; color: #cbb6a8; }
+      .song { position: relative; margin: 18px 0; padding: 14px 16px 16px; background: rgba(0,0,0,0.75); border-left: 4px solid var(--dim);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%); }
+      .song.on { border-left-color: var(--accent); }
+      .song .k { font-family: Anton, sans-serif; font-size: 13px; letter-spacing: 0.2em; color: var(--accent); }
+      .song h2 { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 26px; margin: 2px 0 6px; }
+      .song .d { font-size: 12.5px; color: #cbb6a8; line-height: 1.7; }
+      .row { display: flex; gap: 10px; margin-top: 12px; }
+      button { height: 46px; border: 0; font-family: "Dela Gothic One", sans-serif; font-size: 15px; letter-spacing: 0.1em; transform: skewX(var(--skew)); }
+      .play { flex: 1; background: #000; color: var(--accent); outline: 2px solid var(--accent); outline-offset: -2px; }
+      .song.playing .play { background: var(--accent); color: #000; }
+      .pick { flex: 1; background: var(--ink); color: #000; box-shadow: 4px 4px 0 #000; }
+      .song.on .pick { background: var(--accent); }
+      .chosen { position: absolute; right: 14px; top: 12px; font-size: 11px; font-weight: 700; color: #000; background: var(--accent); padding: 1px 10px; transform: skewX(var(--skew)); display: none; }
+      .song.on .chosen { display: block; }
+      .parts { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+      .parts span { font-size: 11px; color: var(--dim); align-self: center; margin-right: 2px; }
+      .parts button { height: 32px; flex: 1; font-size: 12px; background: var(--accent); color: #000; }
+      .parts button.off2 { background: #000; color: var(--dim); outline: 1px solid var(--dim); outline-offset: -1px; }
+      .parts button.off { background: #000; color: var(--dim); outline: 1px solid var(--dim); outline-offset: -1px; text-decoration: line-through; }
+      a.go { display: block; margin-top: 26px; text-align: center; color: var(--accent); font-size: 13px; letter-spacing: 0.1em; }
+      h3 { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 22px; margin: 40px 0 4px; }
+      .song { margin: 12px 0; }
+      .song h2 { font-size: 20px; }
+      .song.playing { border-left-color: var(--accent); }
+      .roll { display: block; width: 100%; height: 74px; margin-top: 10px; background: rgba(255,122,31,0.05); }
+      .roll rect { fill: #b9764a; }
+      .roll rect.now { fill: #fff; }
+      .roll text { fill: var(--dim); font: 700 10px "BIZ UDGothic", sans-serif; }
+      .roll line { stroke: rgba(246,238,231,0.12); }
+      .roll line.head { stroke: var(--ink); stroke-width: 1.5; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>BLIND<i>//</i>SPOT</h1>
+      <div class="sub">歌った節 ── 聞きくらべ</div>
+      <p class="lead">歌から読みとった節を、完成版の曲に入れてみたもの。鳴らしたまま別の「聞く」を押すと、同じ場所から続きが鳴ります。完成版と試作の曲は、まだ変えていません。</p>
+      <div id="list"></div>
+      <a class="go" href="bgm-test.html">▶ 曲ぜんぶの聞きくらべ</a>
+    </main>
+    <script>
+      const N = {"kanNow":[[0,70,0.8],[3,66,1],[4,70,0.8],[6,71,0.8],[8,70,0.8],[9,70,0.8],[10,68,0.8],[12,66,1],[13,66,2.5],[16,65,0.8],[19,68,1],[20,70,0.8],[22,71,0.8],[24,70,1],[26,68,1],[27,65,2],[32,73,0.8],[35,70,1],[36,73,0.8],[38,70,0.8],[40,68,0.8],[41,68,0.8],[42,66,0.8],[44,65,1],[45,65,2.5],[48,70,0.8],[51,66,1],[52,65,0.8],[54,65,0.8],[56,65,1],[58,66,1],[59,70,2],[64,73,1],[65,70,1],[66,66,2],[68,65,1],[69,66,0.8],[71,70,1],[72,73,0.8],[74,70,1],[75,66,1.5],[80,72,0.8],[83,70,1],[84,68,0.8],[86,66,0.8],[88,65,1],[90,65,1],[91,65,2],[96,70,0.8],[99,66,1],[100,66,0.8],[102,66,0.8],[104,68,0.8],[105,70,0.8],[106,72,0.8],[108,70,1],[109,66,2.5],[112,69,0.8],[115,66,1],[116,65,0.8],[118,65,0.8],[120,66,1],[122,69,1],[123,72,2]],"kanSung":[[0,63,0.9],[1,63,0.9],[2,65,0.9],[3,66,0.9],[4,68,1.6],[6,66,2.4],[14,63,1.8],[16,70,1.8],[18,66,0.9],[19,68,2.8],[22,66,1.8],[24,65,2.5],[32,70,0.9],[33,70,0.9],[34,68,0.9],[35,66,0.9],[36,68,1.6],[38,65,2.4],[46,63,1.8],[48,70,1.8],[50,66,0.9],[51,65,2.8],[54,63,3],[64,63,0.9],[65,63,0.9],[66,65,0.9],[67,66,0.9],[68,68,1.6],[70,66,2.4],[78,63,1.8],[80,70,1.8],[82,66,0.9],[83,68,2.8],[86,66,3],[96,63,0.9],[97,63,0.9],[98,66,0.9],[99,68,0.9],[100,70,1.6],[102,66,2.4],[110,63,1.8],[112,69,1.8],[114,66,0.9],[115,69,2.8],[118,72,3]],"hookNow":[[0,73,0.8],[3,70,1],[4,73,0.8],[6,75,0.8],[8,73,0.8],[9,73,0.8],[10,72,0.8],[12,73,1],[13,70,3],[16,70,1],[17,73,1],[18,75,2],[20,73,1],[21,70,0.8],[23,68,1],[24,70,0.8],[26,72,1],[27,70,1.5],[32,75,0.8],[34,73,0.8],[35,70,1],[36,73,0.8],[38,70,1.5],[40,72,0.8],[42,73,0.8],[43,72,0.8],[44,70,2.5],[48,68,0.8],[50,70,0.8],[51,73,1],[52,75,0.8],[54,73,0.8],[56,72,1],[58,68,0.8],[59,70,2],[64,73,0.8],[67,70,1],[68,73,0.8],[70,75,0.8],[72,73,0.8],[73,73,0.8],[74,72,0.8],[76,73,1],[77,70,3],[80,70,1],[81,73,1],[82,75,2],[84,73,1],[85,70,0.8],[87,68,1],[88,72,0.8],[90,70,1],[91,72,2],[96,73,1],[97,75,1],[98,73,2],[100,70,1],[101,71,0.8],[103,70,1],[104,72,0.8],[106,70,1],[107,68,1.5],[112,70,0.8],[115,68,1],[116,70,0.8],[118,73,0.8],[122,72,1],[124,70,1],[125,72,2]],"hookSung":[[0,73,0.8],[3,70,1],[4,73,0.8],[6,75,0.8],[8,73,0.8],[9,73,0.8],[10,72,0.8],[12,73,1],[13,70,3],[16,70,1],[17,73,1],[18,75,2],[20,73,1],[21,70,0.8],[23,68,1],[24,72,0.8],[26,73,0.85],[27,72,1.7],[32,75,0.8],[34,73,0.8],[35,70,1],[36,73,0.8],[38,70,1.5],[40,72,0.8],[42,73,0.8],[43,72,0.8],[44,70,2.5],[48,68,0.8],[50,70,0.8],[51,73,1],[52,75,0.8],[54,73,0.8],[56,72,1],[58,68,0.8],[59,70,2],[64,73,0.8],[67,70,1],[68,73,0.8],[70,75,0.8],[72,73,0.8],[73,73,0.8],[74,72,0.8],[76,73,1],[77,70,3],[80,70,1],[81,73,1],[82,75,2],[84,73,1],[85,70,0.8],[87,68,1],[88,72,0.8],[90,73,0.85],[91,72,1.7],[96,73,1],[97,75,1],[98,73,2],[100,70,1],[101,71,0.8],[103,70,1],[104,72,0.8],[106,70,1],[107,68,1.5],[112,70,0.8],[115,68,1],[116,70,0.8],[118,73,0.8],[122,72,1],[124,70,1],[125,72,2]]};
+      const S16 = 60 / 99 / 4;
+      // k0：節が始まるまでの秒（切り出しの頭から）
+      const GROUPS = [
+        { t: "1. かんかんかんの後", d: "切り出しの頭は、かけ合いの最後の1小節。そのあと「かん、かん、かん」→ 節。", k0: 4.85, items: [
+          { id: "A", n: "今の曲", f: "hum-kan-now", r: "kanNow", d: "完成版のまま（ビブラフォン）。" },
+          { id: "B", n: "歌った節・ビブラフォン", f: "hum-kan-vib", r: "kanSung", d: "1つ目と3つ目が歌った節。2つ目と4つ目は、同じリズムで作ったこたえ。" },
+          { id: "C", n: "歌った節・ローズ", f: "hum-kan-rhodes", r: "kanSung", d: "B と同じ節を、ローズで。" },
+        ] },
+        { t: "2. キラーフレーズの終わり", d: "歌では、4回とも終わりの3音が「ド・ド♯・ド」だった。曲のはじめの8小節。", k0: 0, items: [
+          { id: "D", n: "今の曲", f: "hum-hook-now", r: "hookNow", d: "完成版のまま（1回目は ラ♯・ド・ラ♯、2回目は ド・ラ♯・ド）。" },
+          { id: "E", n: "歌った終わり方", f: "hum-hook-sung", r: "hookSung", d: "1回目も2回目も、終わりを「ド・ド♯・ド」に。" },
+        ] },
+      ];
+      const roll = (key, k0, dur) => {
+        const X = k => ((k0 + k * S16) / dur) * 480, Y = m => 66 - (m - 62) * 4.6;
+        return `<svg class="roll" viewBox="0 0 480 74" preserveAspectRatio="none">${[0, 1, 2, 3, 4].map(u => `<line x1="${X(u * 32)}" x2="${X(u * 32)}" y1="0" y2="74"/>`).join("")}${N[key]
+          .map(([k, m, l]) => `<rect x="${X(k).toFixed(1)}" y="${Y(m).toFixed(1)}" width="${Math.max(2, (l * S16 / dur) * 480 - 0.6).toFixed(1)}" height="5" data-t="${(k0 + k * S16).toFixed(3)}" data-e="${(k0 + (k + l) * S16).toFixed(3)}"/>`).join("")}<line class="head" x1="0" x2="0" y1="0" y2="74"/></svg>`;
+      };
+      const list = document.getElementById("list"), audio = {};
+      let cur = null, curG = -1;
+      list.innerHTML = GROUPS.map((g, gi) => `<h3>${g.t}</h3><p class="lead">${g.d}</p>` + g.items.map(s =>
+        `<div class="song" data-id="${s.id}"><div class="k">TAKE ${s.id}</div><h2>${s.n}</h2><div class="d">${s.d}</div>${roll(s.r, g.k0, gi ? 20.3 : 27.6)}
+         <div class="row"><button class="play" type="button">▶ 聞く</button></div></div>`).join("")).join("");
+      const el = id => list.querySelector(`[data-id="${id}"]`);
+      function stop() {
+        if (!cur) return;
+        audio[cur].pause();
+        el(cur).classList.remove("playing");
+        el(cur).querySelector(".play").textContent = "▶ 聞く";
+        cur = null;
+      }
+      GROUPS.forEach((g, gi) => g.items.forEach(s => {
+        const a = (audio[s.id] = new Audio()), url = `bgm/${s.f}.mp3?v=1`;
+        // 先に全部読みこむ（途中の場所から鳴らせるように）
+        fetch(url).then(r => r.blob()).then(b => { if (!a.src) a.src = URL.createObjectURL(b); }).catch(() => {});
+        a.onended = stop;
+        el(s.id).querySelector(".play").onclick = () => {
+          const was = cur, at = was && curG === gi && was !== s.id ? audio[was].currentTime : 0;
+          stop();
+          if (was === s.id) return;
+          if (!a.src) a.src = url;
+          a.currentTime = at;
+          a.play();
+          cur = s.id;
+          curG = gi;
+          el(s.id).classList.add("playing");
+          el(s.id).querySelector(".play").textContent = "■ とめる";
+        };
+      }));
+      (function tick() {
+        if (cur) {
+          const t = audio[cur].currentTime, r = el(cur).querySelector(".roll"), h = r.querySelector(".head"), x = (t / (curG ? 20.3 : 27.6)) * 480;
+          h.setAttribute("x1", x);
+          h.setAttribute("x2", x);
+          r.querySelectorAll("rect").forEach(b => b.classList.toggle("now", t >= +b.dataset.t && t < +b.dataset.e));
+        }
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>
