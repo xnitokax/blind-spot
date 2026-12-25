@@ -58,9 +58,9 @@ var BGM = (() => {
       desc: "BREAK 0/3：ローズ・ベース（少し大きめ）と、かんかんかんだけ → 1/3：太鼓が入る → 2/3：ビブラフォンとローズの合いの手 → 3/3：トランペットのキラーフレーズが入って、完成版がそろう。層は次の小節の頭から、ふわっと入る",
       bpm: 99,
       level: 0.62,
-      layers: ["bgm/skylady-long-base.mp3?v=4", "bgm/skylady-long-drums.mp3?v=4", "bgm/skylady-long-color.mp3?v=4", "bgm/skylady-long-lead.mp3?v=4"],
+      layers: ["bgm/skylady-long-base.mp3?v=5", "bgm/skylady-long-drums.mp3?v=5", "bgm/skylady-long-color.mp3?v=5", "bgm/skylady-long-lead.mp3?v=5"],
       // いつも同じ大きさで鳴る層（かん）
-      always: ["bgm/skylady-long-kan.mp3?v=4"],
+      always: ["bgm/skylady-long-kan.mp3?v=5"],
       // 段ごとの、いちばん下の層（ローズ・ベース）の大きさ。段が低いうちは大きめに（全部そろうと完成版と同じ）
       //   2026/12/24 nitoka「なんか、小さいんじゃないかな。ベース。」「大きくしてほしいな」
       baseGain: [1.25, 1.15, 1.05, 1],
@@ -71,12 +71,13 @@ var BGM = (() => {
     },
     // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
     //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
+    // 2026/12/25 nitoka の歌から読んだ節を入れた（かんの後＝ローズ、キラーフレーズの終わり＝ド・ド♯・ド。tools/beat/hum_after_kan.py）
     long: {
       name: "完成版：Sky Lady の流れ（長い版）",
-      desc: "約2分50秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ 和音の変わる B … と進む66小節を回す。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
+      desc: "約2分50秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ nitoka が歌った節をローズで（和音の変わる B） … と進む66小節を回す。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
       bpm: 99,
       level: 0.62,
-      file: "bgm/skylady-long.mp3",
+      file: "bgm/skylady-long.mp3?v=2",
       introSec: 9.69696,
       loopSec: 159.99986,
       leadSec: 0.01039,

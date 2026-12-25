@@ -19,6 +19,12 @@
    - `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long`（@breezystack/lamejs のあるフォルダで）
    - 出力の mp3 を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の `leadSec` に入れる（ゲームはこれでループの位置を合わせる。今は 0.01039）
 
+## 歌った節を入れる（2026/12/25 nitoka「C　Eで！」）
+
+- 仕上げ（`finish.mjs`）の前に、`ONLY=final python3 tools/beat/hum_after_kan.py <ステムのフォルダ> <出力>` → `<出力>/final/` のステムを使う（層の版も同じ）。下の `split/` の2つもステムのフォルダに入れておく
+- 「かん、かん、かん」の後（22〜29・55〜62小節）は nitoka の歌から読んだ節をローズで。キラーフレーズの終わりは「ド・ド♯・ド」
+- Studio One の曲と `skylady-long.mid` は、差しかえる前の形のまま
+
 ## 崩すたびに豪華になる版（層に分けた版）
 
 2026/12/24 nitoka「これさ、一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？」

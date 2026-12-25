@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>BLIND//SPOT 歌った節 聞きくらべ</title>
-    <!-- nitoka の歌から読んだ節を、完成版の曲に差しかえた聞きくらべ（tools/beat/hum_after_kan.py）。完成版と試作の曲は変えていない -->
+    <!-- nitoka の歌から読んだ節を、完成版の曲に差しかえた聞きくらべ（tools/beat/hum_after_kan.py）。2026/12/25 nitoka「C　Eで！」 -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=BIZ+UDGothic:wght@400;700&family=Dela+Gothic+One&display=swap" rel="stylesheet" />
@@ -54,7 +54,7 @@
     <main>
       <h1>BLIND<i>//</i>SPOT</h1>
       <div class="sub">歌った節 ── 聞きくらべ</div>
-      <p class="lead">歌から読みとった節を、完成版の曲に入れてみたもの。鳴らしたまま別の「聞く」を押すと、同じ場所から続きが鳴ります。完成版と試作の曲は、まだ変えていません。</p>
+      <p class="lead">歌から読みとった節を、完成版の曲に入れてみたもの。鳴らしたまま別の「聞く」を押すと、同じ場所から続きが鳴ります。C と E に決まって、完成版と試作の曲に入れました。</p>
       <div id="list"></div>
       <a class="go" href="bgm-test.html">▶ 曲ぜんぶの聞きくらべ</a>
     </main>
@@ -64,13 +64,13 @@
       // k0：節が始まるまでの秒（切り出しの頭から）
       const GROUPS = [
         { t: "1. かんかんかんの後", d: "切り出しの頭は、かけ合いの最後の1小節。そのあと「かん、かん、かん」→ 節。", k0: 4.85, items: [
-          { id: "A", n: "今の曲", f: "hum-kan-now", r: "kanNow", d: "完成版のまま（ビブラフォン）。" },
+          { id: "A", n: "前の曲", f: "hum-kan-now", r: "kanNow", d: "歌を入れる前の完成版（ビブラフォン）。" },
           { id: "B", n: "歌った節・ビブラフォン", f: "hum-kan-vib", r: "kanSung", d: "1つ目と3つ目が歌った節。2つ目と4つ目は、同じリズムで作ったこたえ。" },
-          { id: "C", n: "歌った節・ローズ", f: "hum-kan-rhodes", r: "kanSung", d: "B と同じ節を、ローズで。" },
+          { id: "C", on: 1, n: "歌った節・ローズ", f: "hum-kan-rhodes", r: "kanSung", d: "B と同じ節を、ローズで。" },
         ] },
         { t: "2. キラーフレーズの終わり", d: "歌では、4回とも終わりの3音が「ド・ド♯・ド」だった。曲のはじめの8小節。", k0: 0, items: [
-          { id: "D", n: "今の曲", f: "hum-hook-now", r: "hookNow", d: "完成版のまま（1回目は ラ♯・ド・ラ♯、2回目は ド・ラ♯・ド）。" },
-          { id: "E", n: "歌った終わり方", f: "hum-hook-sung", r: "hookSung", d: "1回目も2回目も、終わりを「ド・ド♯・ド」に。" },
+          { id: "D", n: "前の曲", f: "hum-hook-now", r: "hookNow", d: "歌を入れる前の完成版（1回目は ラ♯・ド・ラ♯、2回目は ド・ラ♯・ド）。" },
+          { id: "E", on: 1, n: "歌った終わり方", f: "hum-hook-sung", r: "hookSung", d: "1回目も2回目も、終わりを「ド・ド♯・ド」に。" },
         ] },
       ];
       const roll = (key, k0, dur) => {
@@ -81,7 +81,7 @@
       const list = document.getElementById("list"), audio = {};
       let cur = null, curG = -1;
       list.innerHTML = GROUPS.map((g, gi) => `<h3>${g.t}</h3><p class="lead">${g.d}</p>` + g.items.map(s =>
-        `<div class="song" data-id="${s.id}"><div class="k">TAKE ${s.id}</div><h2>${s.n}</h2><div class="d">${s.d}</div>${roll(s.r, g.k0, gi ? 20.3 : 27.6)}
+        `<div class="song${s.on ? " on" : ""}" data-id="${s.id}"><span class="chosen">使う曲</span><div class="k">TAKE ${s.id}</div><h2>${s.n}</h2><div class="d">${s.d}</div>${roll(s.r, g.k0, gi ? 20.3 : 27.6)}
          <div class="row"><button class="play" type="button">▶ 聞く</button></div></div>`).join("")).join("");
       const el = id => list.querySelector(`[data-id="${id}"]`);
       function stop() {
