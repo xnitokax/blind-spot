@@ -16,7 +16,7 @@
 5. こちらで
    - 本物のローズのステムを作る：`python3 -I tools/beat/skylady_long.py <jRhodes3c の flac のフォルダ> <ステムのフォルダ>`
    - 送ってもらった mp3 を wav にして、頭の 1105 サンプル（mp3 にしたときの遅れ）を切り、`skylady-long - Rhodes.wav` などの名前でステムのフォルダへ
-   - `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long`（@breezystack/lamejs のあるフォルダで）
+   - `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long --bass -3`（--bass はベースだけを下げる。2026/12/26 nitoka「ベースもうちょい小さめ。」。@breezystack/lamejs のあるフォルダで）
    - 出力の mp3 を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の `leadSec` に入れる（ゲームはこれでループの位置を合わせる。今は 0.01039）
 
 ## 歌った節を入れる（2026/12/25 nitoka「C　Eで！」）

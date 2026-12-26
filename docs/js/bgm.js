@@ -78,7 +78,7 @@ var BGM = (() => {
       desc: "約2分50秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ nitoka が歌った節をローズで（和音の変わる B） … と進む66小節を回す。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
       bpm: 99,
       level: 0.62,
-      file: "bgm/skylady-long.mp3?v=2",
+      file: "bgm/skylady-long.mp3?v=3",
       introSec: 9.69696,
       loopSec: 159.99986,
       leadSec: 0.01039,

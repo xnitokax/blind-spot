@@ -356,7 +356,15 @@ if (LAYERS) {
   process.exit(0);
 }
 for (const k of mels) {
-  const { all, introSec, loopSec } = build(stems, k, sr);
+  // --bass -3：ベースだけを下げる（2026/12/26 nitoka「ベースもうちょい小さめ。」）
+  //   ほかの楽器が大きくならないよう、下げる前と同じ大きさの基準で仕上げる
+  const bassDb = +opt("--bass", 0);
+  let built = build(stems, k, sr);
+  if (bassDb) {
+    const low = { ...stems, bass: scale(stems.bass.map(c => c.slice()), Math.pow(10, bassDb / 20)) };
+    built = build(low, k, sr, { bodyGain: built.bodyGain, finalScale: built.finalScale, r2gain: built.r2gain ?? undefined });
+  }
+  const { all, introSec, loopSec } = built;
   const name = OUT_NAME || "skylady-" + k.replace("mel_", "");
   if (lame) {
     const enc = new lame.Mp3Encoder(2, sr, 160), toI = c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
