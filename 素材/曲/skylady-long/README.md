@@ -2,7 +2,7 @@
 
 2026/12/24 nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
 
-- ゲームで鳴る音：`docs/bgm/skylady-long.mp3`（約2分50秒・3.4MB。前奏4小節は最初の1回だけ、そのあと66小節を回す）
+- ゲームで鳴る音：`docs/bgm/skylady-long.mp3`（約2分45秒・3.3MB。前奏4小節は最初の1回だけ、そのあと64小節を回す）
 - 形・節・音量の決まりは `tools/beat/skylady_long.py` の頭のコメントと、CLAUDE.md の BGM の記録
 
 ## 作り直すときの手順
@@ -24,6 +24,12 @@
 - 仕上げ（`finish.mjs`）の前に、`ONLY=final python3 tools/beat/hum_after_kan.py <ステムのフォルダ> <出力>` → `<出力>/final/` のステムを使う（層の版も同じ）。下の `split/` の2つもステムのフォルダに入れておく
 - 「かん、かん、かん」の後（22〜29・55〜62小節）は nitoka の歌から読んだ節をローズで。キラーフレーズの終わりは「ド・ド♯・ド」
 - Studio One の曲と `skylady-long.mid` は、差しかえる前の形のまま
+
+## 終わり方（2026/12/26 nitoka「キラーフレーズのラッパだけ残して終わりにしよう。」）
+
+- `python3 tools/beat/long_ending.py <final のステム> <出力>` → その出力を `node finish.mjs <出力> <書き出し先> --loop 64 --straight --name skylady-long --bass -3`（輪は 64 小節になる）
+- 書き出したあと、`docs/js/bgm.js` の long の `loopSec`（155.15138）と `leadSec`（0.01039）を確かめる
+- 層に分けた版は、この終わり方にしていない（66 小節のまま）
 
 ## 崩すたびに豪華になる版（層に分けた版）
 

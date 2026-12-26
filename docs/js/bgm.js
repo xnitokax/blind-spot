@@ -73,14 +73,15 @@ var BGM = (() => {
     // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
     //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
     // 2026/12/25 nitoka の歌から読んだ節を入れた（かんの後＝ローズ、キラーフレーズの終わり＝ド・ド♯・ド。tools/beat/hum_after_kan.py）
+    // 2026/12/26 終わり方：キラーフレーズの独唱で終わる（tools/beat/long_ending.py）。ベースを 3dB 下げた
     long: {
       name: "完成版：Sky Lady の流れ（長い版）",
-      desc: "約2分50秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ nitoka が歌った節をローズで（和音の変わる B） … と進む66小節を回す。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
+      desc: "約2分45秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ nitoka が歌った節をローズで（和音の変わる B） … と進む64小節を回す。最後の1小節はトランペットの独唱で、そのまま頭へ戻る。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
       bpm: 99,
       level: 0.62,
-      file: "bgm/skylady-long.mp3?v=3",
+      file: "bgm/skylady-long.mp3?v=4",
       introSec: 9.69696,
-      loopSec: 159.99986,
+      loopSec: 155.15138,
       leadSec: 0.01039,
     },
     t_mute: {
