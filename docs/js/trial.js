@@ -65,10 +65,11 @@ var TRIAL = (() => {
     // 予測の外・BREAK・写しの声：BGM を一瞬しぼって、戻す
     function duck(ms, to = 0.03) { player?.duck(ms, to); }
     // 崩すたびに曲が豪華になる（2026/12/24 nitoka「一つずつ、Breakしていくごとに、音楽が豪華になっていく仕様にしない？」）
-    //   got / all：今の証言の BREAK の数。層の数（4）に合わせて段にする。全部崩すと、いちばん上の段（完成版がそろう）
+    //   got / all：一話ぜんぶの BREAK の数。証言や人が変わっても戻さない。最後の BREAK で、完成版がそろう
+    //   （2026/12/26 nitoka「1話を通じて積み上がった方がいいね」）
     function bgmStage(got, all) {
       if (!player?.setStage || !all) return;
-      player.setStage(Math.round((got / all) * 3));
+      player.setStage((got / all) * 3);
     }
 
     return {
@@ -398,6 +399,14 @@ var TRIAL = (() => {
   const needItems = t => { const n = t.need || []; return n[0] === "any" ? [n.slice(1)] : n; };
   const needOk = (tid, x) => (Array.isArray(x) ? x.some(i => S.broke.has(key(tid, i))) : S.broke.has(key(tid, x)));
   const key = (tid, i) => `${S.cur}:${tid}:${i}`;
+  // 一話ぜんぶの BREAK：[崩した数, 全部の数]（台本の need から数える）
+  const breaksOfStory = () => {
+    let got = 0, all = 0;
+    for (const [id, m] of Object.entries(D.minds))
+      for (const [tid, t] of Object.entries(m.tests))
+        for (const x of needItems(t)) { all++; if ([].concat(x).some(i => S.broke.has(`${id}:${tid}:${i}`))) got++; }
+    return [got, all];
+  };
   const lock = on => { S.busy = on; app().classList.toggle("busy", on); if (on) hidePredict(); };
 
   async function press() {
@@ -762,7 +771,7 @@ var TRIAL = (() => {
     $("tsCount").textContent = `${vis.indexOf(i) + 1} / ${vis.length}`;
     const items = needItems(t), got = items.filter(x => needOk(tid, x)).length;
     $("tsNeed").textContent = items.length ? `BREAK ${got}/${items.length}` : "";
-    SND.stage(got, items.length);
+    SND.stage(...breaksOfStory());
     $("tsNeed").classList.toggle("ok", items.length > 0 && got === items.length);
     const tl = $("tsLine");
     const txt = `「${t.lines[i].t}」`;
