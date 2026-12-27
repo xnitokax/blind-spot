@@ -128,7 +128,7 @@ window.SFX = (() => {
   function textPick() {
     let v = {};
     try { v = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch {}
-    const ok = x => (x === "off" || TEXT[x] ? x : "01");
+    const ok = x => (x === "off" || TEXT[x] ? x : "08"); // 2026/12/27 nitoka「８で！！！」
     return { s: ok(v.s), m: ok(v.m) };
   }
   const textSet = v => localStorage.setItem(TKEY, JSON.stringify({ ...textPick(), ...v }));
