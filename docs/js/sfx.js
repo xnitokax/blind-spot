@@ -111,31 +111,27 @@ window.SFX = (() => {
 
   // 師匠と自分の吹き出しの音（送られたときに1回）。tools/beat/text_sfx.py。聞きくらべは docs/text-test.html
   //   音程のある音は使わない（2026/12/27 nitoka「なんか、曲聞いてる感じ。…音の高さは止めた方がいいかもね」）
+  //   「封筒」に決まり（「８で！！！」）、「もっとクリアに、そして、綺麗な音に」「気にならないぐらいの音量がいい」で仕上げを作り直した
   const TEXT = {
-    "01": ["端末のキー", "遠くで打つ音が、3つ届く", "エンターを、深く押しこむ"],
-    "02": ["レコードの針", "針が、盤に落ちる", "針が、溝を一度はねる"],
-    "03": ["鉄の錠", "かんぬきが、重く入る", "小さな掛け金をおろす"],
-    "04": ["シャッター", "古いカメラが、1枚撮る", "ダイヤルを、ひとつ回す"],
-    "05": ["蒸気", "弁があいて、息がもれる", "弁を閉める"],
-    "06": ["スクラッチ", "盤を、指でひとこすり", "盤を、指で止める"],
-    "07": ["無線", "ザッと開いて、切れる", "送信ボタンを押す"],
-    "08": ["封筒", "机の上を、すべってくる", "紙を1枚、指ではじく"],
-    "09": ["遠い扉", "廊下の奥で、重く閉まる", "手もとの取っ手をひねる"],
-    "10": ["回線の乱れ", "一瞬こわれて、つながる", "一コマだけ欠ける"],
+    "11": ["便せん", "薄い紙が、なめらかにすべってくる", "紙にふれて、すっと送る"],
+    "12": ["厚い封筒", "机に置いた、手ごたえがある", "指で押して、軽く送る"],
+    "13": ["すべるだけ", "当たる音なし。すっと来て消える", "当たる音なし。すっと離れる"],
+    "14": ["ひとふれ", "紙の角が、机にふれるだけ", "紙の角を、指ではじく"],
+    "08": ["前の封筒", "くらべる用。作り直す前の音", "くらべる用。作り直す前の音"],
   };
-  const TKEY = "trial-text4"; // 作り直して番号の中身が変わったので、前の選択は使わない
+  const TKEY = "trial-text5"; // 作り直したので、前の選択は使わない
   // 選んだ音：{ s：師匠, m：自分 }。どちらも番号か "off"
   function textPick() {
     let v = {};
     try { v = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch {}
-    const ok = x => (x === "off" || TEXT[x] ? x : "08"); // 2026/12/27 nitoka「８で！！！」
+    const ok = x => (x === "off" || TEXT[x] ? x : "11");
     return { s: ok(v.s), m: ok(v.m) };
   }
   const textSet = v => localStorage.setItem(TKEY, JSON.stringify({ ...textPick(), ...v }));
   function text(ac, out) {
     const bufs = new Map();
     const load = k => {
-      if (!bufs.has(k)) bufs.set(k, fetch(`sfx/text/${k}.wav?v=4`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(() => null));
+      if (!bufs.has(k)) bufs.set(k, fetch(`sfx/text/${k}.wav?v=5`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(() => null));
       return bufs.get(k);
     };
     return {

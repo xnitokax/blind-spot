@@ -123,48 +123,128 @@ def out(name, x, sec, room=0.0, rs=0.35, damp=2200, db=-21):
         20 * np.log10(np.abs(z).max()), (F * f).sum() / F.sum(), E.max() / E.sum(), 110 * 2 ** ((E.argmax() + 0.5) / 12), 100 * F[f > 5000].sum() / F.sum()))
 
 
-CL = ("FX Perc 012", 0.02)  # 乾いた小さな打音
-VC = "Fx Vinylcrackle"
-
-# 07 無線：ザッと開いて、切れる ／ 送信ボタンを押す
-sq = air("Noize Hit 03  C", 0.1, 0.11, 350, 2600, 0.12)
-out("07-s", mix((chop(sq, [(0, 0.075, 1), (0.088, 0.1, 0.45)]), 0, 1, -0.1), (hit(*CL, 0.02, 500, 3500), 0, 0.5), (hit(VC, 2.39, 0.03, 300, 3000), 0.105, 0.4, 0.2)), 0.28, 0.22, 0.22, 1800)
-out("07-m", mix((hit(*CL, 0.018, 300, 3800, 0.85), 0, 0.9), (hit("FX Perc 056", 0.02, 0.03, 120, 1200), 0, 0.4), (hit(*CL, 0.012, 700, 4500, 1.1), 0.052, 0.4)), 0.12)
-
-# 02 レコードの針：盤に落ちる ／ 針が溝をはねる
-out("02-s", mix((hit("090_Glitch_FX_Pass Impact 3", 0.215, 0.07, 130, 1500), 0, 0.75), (hit(VC, 2.39, 0.05, 250, 4500), 0.004, 0.8, 0.1), (hit(VC, 3.153, 0.04, 400, 5000), 0.085, 0.5, -0.35), (hit(VC, 3.048, 0.03, 500, 5000), 0.16, 0.32, 0.4), (air(VC, 2.2, 0.3, 500, 4200, 0.2), 0.01, 0.14)), 0.4, 0.14, 0.2, 2200)
-out("02-m", mix((hit(VC, 2.39, 0.03, 250, 4200, 0.9), 0, 1), (hit(VC, 3.048, 0.02, 600, 5000), 0.045, 0.35, 0.3)), 0.12)
-
-# 03 鉄の錠：かんぬきが、重く入る ／ 小さな掛け金
-out("03-s", mix((hit(*CL, 0.02, 400, 4200, 0.8), 0, 0.5), (hit("090_Glitch_FX_Metal Impact 6", 1.686, 0.1, 160, 3200, 0.9), 0.055, 1), (hit("090_Glitch_FX_Iron Drum 5", 1.876, 0.05, 250, 4000), 0.055, 0.6, 0.15)), 0.45, 0.42, 0.42, 1700)
-out("03-m", mix((hit("090_Glitch_FX_Iron Drum 5", 1.876, 0.035, 220, 4200, 1.05), 0, 1), (hit(*CL, 0.015, 500, 4500), 0.03, 0.55)), 0.14, 0.06, 0.12)
-
-# 04 シャッター：古いカメラが1枚撮る ／ ダイヤルをひとつ回す
-out("04-s", mix((hit(*CL, 0.02, 350, 4500), 0, 0.8), (hit("Fx Scratch1(4)", 0.254, 0.035, 300, 4800), 0.028, 0.65, -0.15), (hit("Fx Scratch3(2)", 0.105, 0.04, 200, 3600), 0.075, 1, 0.1), (hit("FX Perc 056", 0.02, 0.04, 120, 900), 0.075, 0.5)), 0.3, 0.2, 0.24, 2400)
-out("04-m", mix((hit("Fx Scratch1(4)", 0.254, 0.02, 300, 3600, 0.85), 0, 0.8), (hit(*CL, 0.014, 300, 3200, 0.9), 0.012, 0.7)), 0.1)
-
-# 05 蒸気：弁が一瞬あいて、息がもれる ／ 弁を閉める
-out("05-s", mix((hit("fs_tex_steam", 1.262, 0.06, 150, 2600), 0, 0.6), (air("fs_tex_steam", 2.205, 0.24, 450, 3800, 0.14), 0, 1, 0.1)), 0.36, 0.25, 0.3, 2000)
-out("05-m", mix((air("fs_tex_steam", 0.419, 0.06, 400, 3200, 0.3), 0, 0.7), (hit("fs_tex_steam", 1.262, 0.04, 150, 1800, 0.85), 0.035, 1)), 0.13)
-
-# 06 スクラッチ：盤を、指でひとこすり ／ 指で止める
-out("06-s", mix((hit("Fx Scratch3(2)", 0.105, 0.07, 220, 4200, 0.85), 0, 0.8, -0.2), (hit("Fx Scratch3(2)", 0.239, 0.09, 220, 4000, 0.8), 0.085, 1, 0.2)), 0.3, 0.16, 0.22, 2200)
-out("06-m", mix((hit("Fx Scratch1", 0.165, 0.04, 300, 3800, 0.8), 0, 1), (hit("FX Perc 056", 0.02, 0.03, 120, 1000), 0.02, 0.4)), 0.12)
-
-# 01 端末のキー：遠くで打つ音が3つ届く ／ エンターを深く押しこむ
-key = lambda r, g=1: hit(*CL, 0.02, 260, 3600, r)
-out("01-s", mix((key(1.0), 0, 0.75, -0.35), (key(1.12), 0.052, 0.6, 0.3), (key(0.82), 0.108, 1, 0), (hit("FX Perc 056", 0.02, 0.05, 120, 900), 0.108, 0.5)), 0.38, 0.3, 0.26, 1900)
-out("01-m", mix((key(0.75), 0, 1), (hit("FX Perc 056", 0.02, 0.05, 120, 1000), 0.002, 0.75), (hit("090_West Coast_FX_Scratch_C", 0.688, 0.014, 600, 4000, 0.8), 0.06, 0.28)), 0.14, 0.05, 0.1)
-
+# 物の音だけの10案から、8「封筒」に決まった（2026/12/27 nitoka「８で！！！」）。ほかの9案の作り方は、コミット 5bf6058 に残っている
 # 08 紙：封筒が、机の上をすべってくる ／ 紙を1枚、指ではじく
 out("08-s", mix((air("fs_tex_noise1", 2.285, 0.15, 900, 5200, 0.7, 1.3), 0, 0.75, -0.3), (hit("fs_tex_noise1", 0.18, 0.05, 180, 2600), 0.12, 1, 0.1)), 0.32, 0.16, 0.2, 2400)
 out("08-m", mix((air("fs_tex_noise1", 2.794, 0.05, 900, 5200, 0.6, 1.3), 0, 0.6, 0.2), (hit("fs_tex_noise1", 0.18, 0.025, 260, 3400, 1.15), 0.036, 1)), 0.12)
 
-# 09 遠い扉：廊下の奥で、重い扉が閉まる ／ 手もとの取っ手
-out("09-s", mix((hit("120_Atmo_FX_Hit 1_D", 1.287, 0.12, 140, 1700, 0.85), 0, 1), (hit("090_Glitch_FX_Metal Impact 1", 1.337, 0.08, 200, 2200), 0.012, 0.6, 0.2)), 0.6, 0.7, 0.6, 1300)
-out("09-m", mix((hit("090_Glitch_FX_Metal Impact 1", 1.337, 0.035, 220, 3000, 1.1), 0, 1), (hit(*CL, 0.014, 400, 3600), 0.026, 0.45)), 0.13)
 
-# 10 乱れ：回線が一瞬こわれて、つながる ／ 一コマだけ欠ける
-gl = air("090_Glitch_FX_Whoosh 3", 1.35, 0.13, 260, 4200, 0.2)
-out("10-s", mix((chop(gl, [(0, 0.018, 1), (0.026, 0.034, 0.7), (0.052, 0.08, 0.9), (0.094, 0.1, 0.5)]), 0, 1, -0.3), (chop(air("Noize Hit 03  C", 0.3, 0.13, 500, 3400, 0.3), [(0.018, 0.026, 0.8), (0.08, 0.094, 1), (0.11, 0.125, 0.5)]), 0, 0.7, 0.3)), 0.24, 0.15, 0.18, 2000)
-out("10-m", mix((chop(gl, [(0, 0.014, 1), (0.024, 0.032, 0.6)]), 0, 1), (hit(*CL, 0.014, 300, 3000), 0, 0.4)), 0.09)
+# =========================================================
+#  8「封筒」の仕上げ直し（2026/12/27 nitoka「うーん、もっとクリアに、そして、綺麗な音にできない？気にならないぐらいの音量がいいし。」）
+#    元の素材はざらざらしていて、低い所に寄っていた。そこで
+#      ・素材の音色（どの高さがどれだけあるか）だけを取り出して、粒のない、なめらかな息に組み直す
+#      ・紙がふれる瞬間は、高いほうほど早く消えるようにして、輪郭をはっきりさせる
+#      ・低いにごり（300Hz より下）をほとんど切る。師匠は左から真ん中へ、自分は真ん中から右へ動く
+#      ・大きさは、耳の感じ方（A 特性）でそろえる
+# =========================================================
+_rng = np.random.default_rng(4)
+
+
+def clean(name, at, sec, dur, tilt=0.0):
+    """素材の音色をならして写しとった、粒のないなめらかな音。tilt：高いほうを 1 オクターブごとに何 dB 足すか"""
+    x = raw(name)[int(at * SR): int((at + sec) * SR)]
+    F = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 15)) ** 2
+    f = np.fft.rfftfreq(1 << 15, 1 / SR)
+    c = np.concatenate([[0], np.cumsum(F)])
+    lo, hi = (np.clip((f * k / SR * (1 << 15)).astype(int), 0, len(F) - 1) for k in (0.75, 1.33))
+    P = np.sqrt((c[hi + 1] - c[lo]) / (hi + 1 - lo))
+    P *= (np.maximum(f, 100) / 1000) ** (tilt / 6.02)
+    n = int(dur * SR)
+    m = 1 << int(np.ceil(np.log2(n)))
+    g = np.fft.rfftfreq(m, 1 / SR)
+    y = np.fft.irfft(np.interp(g, f, P) * np.exp(2j * np.pi * _rng.random(len(g))), m)[:n]
+    return y / np.sqrt((y ** 2).mean())
+
+
+def slide(src, dur, f0, f1, lo, peak, grain=0.25, tilt=3.0):
+    """紙がすべる：なめらかな息の、上の端が f0 から f1 へ動く。grain：紙の目の、ゆるい揺れ"""
+    x = flt(clean(*src, dur, tilt), lo, None, 2)
+    n = len(x)
+    t = np.linspace(0, 1, n)
+    k = 6
+    bands = [flt(x, None, f0 * (f1 / f0) ** (i / (k - 1)), 2) for i in range(k)]
+    y = np.zeros(n)
+    for i, b in enumerate(bands):
+        y += b * np.clip(1 - np.abs(t * (k - 1) - i), 0, 1)
+    w = int(0.007 * SR)
+    m = np.convolve(_rng.standard_normal(n + w), np.hanning(w), "valid")[:n]
+    y *= 1 + grain * m / np.abs(m).max()
+    e = np.where(t < peak, np.sin(t / peak * np.pi / 2) ** 2, np.cos((t - peak) / (1 - peak) * np.pi / 2) ** 2)
+    return y * e / np.abs(y).max()
+
+
+def touch(src, lows=0.35, bright=1.0, scale=1.0, tilt=3.0):
+    """紙がふれる：高いほうほど早く消える、ひと当たり"""
+    x = clean(*src, 0.12, tilt)
+    n = np.arange(len(x)) / SR
+    y = flt(x, 320, 900) * np.exp(-n / (0.016 * scale)) * lows
+    y += flt(x, 900, 2600) * np.exp(-n / (0.009 * scale))
+    y += flt(x, 2600, 6200) * np.exp(-n / (0.0045 * scale)) * bright
+    a = int(0.0012 * SR)
+    y[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
+    return y / np.abs(y).max()
+
+
+def move(x, p0, p1):
+    """左右の位置を、なめらかに動かす"""
+    a = (np.linspace(p0, p1, len(x)) + 1) * np.pi / 4
+    return np.stack([x * np.cos(a), x * np.sin(a)], 1) * 1.414
+
+
+def aw(x):
+    F = np.fft.rfft(x)
+    f = np.maximum(np.fft.rfftfreq(len(x), 1 / SR), 1)
+    A = 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2)) * 1.2589
+    return np.fft.irfft(F * A, len(x))
+
+
+def loud(v):
+    w = int(0.08 * SR)
+    v = np.concatenate([np.zeros(w), v, np.zeros(w)])
+    return 10 * np.log10(np.convolve(aw(v) ** 2, np.ones(w) / w, "same").max() + 1e-12)
+
+
+def paper(name, parts, sec, db, room=0.05):
+    """parts：(2チャンネルの音, 秒, 大きさ)"""
+    y = np.zeros((int(sec * SR), 2))
+    for x, t, g in parts:
+        i = int(t * SR)
+        n = min(len(x), len(y) - i)
+        y[i: i + n] += x[:n] * g
+    r = np.random.default_rng(2)
+    n = int(0.16 * SR)
+    for c in range(2):  # ごく小さい、明るい部屋。響きは付けるというより、角を取るくらい
+        h = flt(r.standard_normal(n), 700, 5500) * np.exp(-6.9 * np.arange(n) / n)
+        y[:, c] += fftconvolve(y.mean(1), np.concatenate([np.zeros(200 + 70 * c), h / np.sqrt((h ** 2).sum())]))[: len(y)] * room
+    y = np.stack([flt(y[:, c], 260, 9000) for c in range(2)], 1)
+    k = int(0.3 * len(y))
+    y[-k:] *= (np.cos(np.linspace(0, np.pi / 2, k)) ** 2)[:, None]
+    y *= 10 ** ((db - loud(y.mean(1))) / 20)
+    z = resample_poly(np.concatenate([y, np.zeros((441, 2))]), 1, 1, axis=0)
+    sf.write(os.path.join(OUT, name + ".wav"), z, SR, subtype="PCM_16")
+    v = y.mean(1)
+    F = np.abs(np.fft.rfft(v, 1 << 16)) ** 2
+    f = np.fft.rfftfreq(1 << 16, 1 / SR)
+    q = f > 200
+    E = np.bincount(np.floor(np.log2(f[q] / 200) * 12).astype(int), F[q])
+    e5 = np.sqrt(np.convolve(v ** 2, np.ones(220) / 220, "same"))
+    print("%-5s 山%3dms 20dB%4dms 頭%5.1fdB 耳の大きさ%5.1f 重心%5.0f 300Hzより下%4.1f%% 6kHzより上%4.1f%% 音程の寄り%.2f" % (
+        name, e5.argmax() / SR * 1000, np.where(e5 > e5.max() * 0.1)[0][-1] / SR * 1000, 20 * np.log10(np.abs(z).max()), loud(v), (F * f).sum() / F.sum(),
+        100 * F[f < 300].sum() / F.sum(), 100 * F[f > 6000].sum() / F.sum(), E.max() / E.sum()))
+
+
+N2 = ("Noize Hit 03  C", 0.05, 0.6)
+DB = -27  # 試作では sfx.js がさらに半分にして鳴らす（-33）。前の版は -30 くらいだったので、約3dB 小さい
+
+# 11 便せん：薄くて、なめらか。はっきりしているのに、やわらかい
+paper("11-s", [(move(slide(N2, 0.17, 5200, 3000, 1100, 0.62, 0.15, 0), -0.45, 0.0), 0, 0.5), (move(touch(N2, 0.5, 0.55, 1.0, 0), 0, 0), 0.125, 1)], 0.3, DB)
+paper("11-m", [(move(touch(N2, 0.6, 0.42, 0.95, 0), 0.05, 0.05), 0, 1), (move(slide(N2, 0.09, 3200, 5200, 1300, 0.25, 0.15, 0), 0.1, 0.5), 0.004, 0.35)], 0.18, DB)
+# 12 厚い封筒：置いた手ごたえがある。すべる音はひかえめ
+paper("12-s", [(move(slide(N2, 0.13, 4200, 2400, 800, 0.65, 0.15, -1.5), -0.35, 0.0), 0, 0.3), (move(touch(N2, 1.5, 0.35, 1.4, 0), 0, 0), 0.095, 1)], 0.28, DB)
+paper("12-m", [(move(touch(N2, 1.2, 0.4, 1.15, 0), 0.05, 0.05), 0, 1), (move(slide(N2, 0.07, 3000, 4400, 1000, 0.25, 0.15, -1.5), 0.1, 0.45), 0.004, 0.22)], 0.17, DB)
+# 13 すべるだけ：当たる音なし。絹のように、すっと来て消える
+paper("13-s", [(move(slide(N2, 0.24, 5600, 2600, 1000, 0.45, 0.12, 0), -0.5, 0.1), 0, 1)], 0.3, DB - 1)
+paper("13-m", [(move(slide(N2, 0.13, 3200, 5600, 1200, 0.35, 0.12, 0), 0.0, 0.55), 0, 1)], 0.2, DB - 1)
+# 14 ひとふれ：いちばん短い。紙の角が、机にふれるだけ
+paper("14-s", [(move(touch(N2, 0.9, 0.35, 1.15, 0), -0.12, -0.12), 0, 1), (move(touch(N2, 0.5, 0.4, 0.8, 0), 0.08, 0.08), 0.05, 0.4)], 0.18, DB)
+paper("14-m", [(move(touch(N2, 0.8, 0.38, 1.0, 0), 0.15, 0.15), 0, 1)], 0.12, DB)
