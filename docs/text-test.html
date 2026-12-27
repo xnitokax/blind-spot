@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>BLIND//SPOT 吹き出しの音 聞きくらべ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;500;700;800&display=swap" />
+    <style>
+      :root { --bg: #0b0908; --ink: #f6eee6; --mid: #b3a599; --line: #3a2e26; --o: #ff7a1f; --o2: #ffb27d; --g: #3dffa8; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font-family: "M PLUS 1 Code", monospace; font-size: 15px; line-height: 1.6; }
+      main { max-width: 720px; margin: 0 auto; padding: 22px 18px calc(48px + env(safe-area-inset-bottom)); }
+      h1 { font-size: 23px; line-height: 1.4; font-weight: 800; margin: 0 0 4px; }
+      .lead { margin: 0 0 16px; color: var(--mid); font-size: 14px; }
+      /* チャット：上に残る */
+      #top { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 10px 0 12px; }
+      #chat { height: 232px; border: 1px solid var(--line); background: #0f0c0a; padding: 12px 12px 10px; display: flex; flex-direction: column; justify-content: flex-end; gap: 9px; overflow: hidden; }
+      .m { max-width: 84%; padding: 6px 11px 7px; font-size: 14.5px; line-height: 1.55; animation: in .26s cubic-bezier(.2,.7,.1,1) both; }
+      .m small { display: block; font-size: 11px; line-height: 1.4; }
+      .m.s { align-self: flex-start; border-left: 2px solid var(--g); background: rgba(61,255,168,.07); color: #c9ffe6; }
+      .m.s small { color: var(--g); }
+      .m.m2 { align-self: flex-end; border-right: 2px solid var(--o2); background: rgba(255,178,125,.09); text-align: left; }
+      .m.m2 small { color: var(--o2); }
+      @keyframes in { from { opacity: 0; transform: translateY(12px); } }
+      #now { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+      #now p { flex: 1; margin: 0; font-size: 13px; line-height: 1.5; color: var(--mid); }
+      #now p b { color: var(--ink); font-weight: 700; }
+      button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); min-height: 44px; padding: 0 14px; cursor: pointer; }
+      button:focus-visible { outline: 2px solid var(--o2); outline-offset: 2px; }
+      #bgm.on { background: var(--o); border-color: var(--o); color: #000; font-weight: 700; }
+      /* 案 */
+      .c { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+      .c h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 800; }
+      .c p { margin: 1px 0 0; font-size: 13px; color: var(--mid); }
+      .c .play { min-width: 92px; min-height: 52px; border: 0; background: var(--ink); color: #000; font-weight: 800; font-size: 16px; }
+      .c.ring .play { background: var(--o); }
+      .use { grid-column: 1 / -1; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+      .use button { font-size: 13.5px; color: var(--mid); padding: 0 4px; }
+      .use button.on { font-weight: 700; color: #000; }
+      .use .both.on { background: var(--o); border-color: var(--o); }
+      .use .s.on { background: var(--g); border-color: var(--g); }
+      .use .m1.on { background: var(--o2); border-color: var(--o2); }
+      a.go { display: block; margin-top: 22px; padding: 14px; text-align: center; background: var(--o); color: #000; font-weight: 800; text-decoration: none; }
+      .note { font-size: 12px; color: var(--mid); margin-top: 18px; }
+      @media (prefers-reduced-motion: reduce) { .m { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>吹き出しの音 12案</h1>
+      <p class="lead">送られたときに1回だけ鳴る。師匠から届く音と、自分が送る音で1組。</p>
+      <div id="top">
+        <div id="chat" aria-live="off"></div>
+        <div id="now"><p></p><button id="bgm" type="button">曲も鳴らす</button></div>
+      </div>
+      <div id="list"></div>
+      <a class="go" href="trial-test.html">この音で、三部の試作を遊ぶ</a>
+      <p class="note">選んだ音は、同じブラウザの試作で鳴ります。音の素材：Studio One（PreSonus）の効果音を加工。どのアプリの音も使っていません。</p>
+    </main>
+    <script src="js/bgm.js?v=202612271421"></script>
+    <script src="js/sfx-list.js?v=202612271421"></script>
+    <script src="js/sfx.js?v=202612271421"></script>
+    <script>
+      const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms));
+      const TALK = [["s", "役員の受けがいい. 同期でいちばん出世が早い."], ["m", "優秀なんですね。"], ["s", "優秀だよ. 敵に回したくない種類の."], ["m", "自分から、ですか。人が死んだ場所にいたって？"], ["s", "わざわざ言うやつは, 二種類だな."]];
+      const me = (localStorage.getItem("uzu-handle") || "").trim() || "you";
+      let ac, out, text, song = null, turn = 0, ringing = null;
+      function audio() {
+        if (!ac) {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          out = ac.createGain();
+          out.connect(ac.destination);
+          text = SFX.text(ac, out);
+          text.preload(true);
+        }
+        ac.resume();
+      }
+      function bubble(who, say) {
+        const el = document.createElement("div"), w = document.createElement("small");
+        el.className = "m " + (who === "s" ? "s" : "m2");
+        w.textContent = who === "s" ? "師匠" : me;
+        el.append(w, say);
+        $("#chat").append(el);
+        while ($("#chat").children.length > 4) $("#chat").firstChild.remove();
+      }
+      async function play(n) {
+        audio();
+        const id = ++turn;
+        ringing = n;
+        draw();
+        $("#chat").innerHTML = "";
+        await sleep(250);
+        for (const [who, say] of TALK) {
+          if (id !== turn) return;
+          bubble(who, say);
+          text.send(who, false, n);
+          await sleep(1150);
+        }
+        if (id === turn) { ringing = null; draw(); }
+      }
+      const nameOf = n => (n === "off" ? "なし" : SFX.TEXT[n][0]);
+      function draw() {
+        const p = SFX.textPick();
+        $("#now p").innerHTML = `いまの試作の音<br>師匠 <b>${nameOf(p.s)}</b>　自分 <b>${nameOf(p.m)}</b>`;
+        $("#list").innerHTML = Object.entries(SFX.TEXT).map(([n, [name, d]]) => `<section class="c${ringing === n ? " ring" : ""}" data-n="${n}">
+          <div><h2>${+n}　${name}</h2><p>${d}</p></div><button class="play" type="button" aria-label="${name}を聞く">聞く</button>
+          <div class="use"><button class="both${p.s === n && p.m === n ? " on" : ""}" type="button">これにする</button><button class="s${p.s === n ? " on" : ""}" type="button">師匠だけ</button><button class="m1${p.m === n ? " on" : ""}" type="button">自分だけ</button></div></section>`).join("");
+      }
+      $("#list").onclick = e => {
+        const b = e.target.closest("button"), n = e.target.closest(".c")?.dataset.n;
+        if (!b) return;
+        if (b.className === "play") return play(n);
+        SFX.textSet(b.classList.contains("both") ? { s: n, m: n } : b.classList.contains("s") ? { s: n } : { m: n });
+        audio();
+        text.send(b.classList.contains("m1") ? "m" : "s", false, n);
+        draw();
+      };
+      $("#bgm").onclick = e => {
+        audio();
+        if (song) { song.stop(); song = null; }
+        else {
+          const g = ac.createGain();
+          g.gain.value = 0.44; // 試作と同じ大きさ
+          g.connect(out);
+          song = BGM.create(ac, g, "ando");
+          song.setStage?.(1);
+        }
+        e.target.classList.toggle("on", !!song);
+        e.target.textContent = song ? "曲をとめる" : "曲も鳴らす";
+      };
+      for (const [w, t] of TALK.slice(0, 3)) bubble(w, t);
+      draw();
+    </script>
+  </body>
+</html>

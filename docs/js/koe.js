@@ -66,9 +66,7 @@ var KOE = (() => {
       // いまの効果音が落ちる（声なら、鳴り終わりかける）まで、あと何ミリ秒か
       left(voice) { return FAST ? 0 : Math.max(0, busy[voice ? 1 : 0] - performance.now()); },
       fade(sec = 0.35) { busy = [0, 0]; files?.fade(sec); },
-      line(who, chars) { if (ac && on && !FAST) text.line(who, chars); },
-      letter(who) { if (ac && on && !FAST) text.one(who); },
-      hushText() { text?.stop(); },
+      send(who, quiet) { if (ac && on && !FAST) text.send(who, quiet); },
       stage(x) { player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
       music(v, sec = 0.9) { vol = v; if (ac) bus.gain.setTargetAtTime(LEVEL * v, ac.currentTime, sec); },
       // 最後：飾りが取れて、同じ節がピアノ一本になる
@@ -182,34 +180,31 @@ var KOE = (() => {
     m.append(p);
     return [m, p];
   }
-  function talk(v, who, text, silent) {
+  function talk(v, who, text) {
     const [m, p] = bubble(v, who, text), box = $("talk");
     for (const x of box.children) x.classList.add("past");
     while (box.children.length > 4) box.firstChild.remove();
     box.append(m);
     const step = FAST ? 0 : v === "you" ? 38 : 20;
     let t = 0;
-    const chars = [];
     for (const w of phrases(text)) {
       const s = document.createElement("span");
       for (const ch of w) {
         const b = document.createElement("b");
         b.textContent = ch;
         b.style.animationDelay = t + "ms";
-        chars.push([ch, t]);
         s.append(b);
         t += /[、。,.？！?!]/.test(ch) ? step * 5 : ch === "…" ? step * 4 : step;
       }
       p.append(s);
     }
-    // 文字の音：師匠は低く、自分は少し高い。写しの声を切っているときは、写しの台詞にもつける
-    if (!silent && v !== "note") SND.line(v === "shisho" ? "s" : "m", chars);
+    // 師匠と自分の吹き出しは、送られたときに1回鳴る
+    if (v === "shisho" || v === "me") SND.send(v === "shisho" ? "s" : "m", !/[^、。,.\s…！？!?─]/.test(text));
     window.KOE_LOG?.push([performance.now(), "文字", v, text]);
     const end = performance.now() + t + 60;
     typing = () => {
       if (performance.now() >= end) return false;
       p.querySelectorAll("b").forEach(b => { b.style.animation = "none"; b.style.opacity = 1; });
-      SND.hushText();
       return true;
     };
   }
@@ -265,8 +260,7 @@ var KOE = (() => {
     // 前の効果音が落ちてから（声なら、鳴り終わりかけてから）話し始める。急ぐ人は、さわれば待たない
     const left = SND.left(voiced);
     if (left > 60) await hold(left, 250);
-    SND.hushText();
-    talk(v, who, text, voiced);
+    talk(v, who, text);
     if (v === "you") VO.play(raw.slice(2));
     if (v === "you" && /！/.test(text)) SLICE.jolt();
     await new Promise(ok => (tapped = ok));
@@ -578,7 +572,7 @@ var KOE = (() => {
     el.classList.remove("ok", "ng");
     b.textContent = "";
     await wait(500);
-    for (const ch of text) { b.textContent += ch; if (ch !== "　") SND.letter("s"); await wait(ch === "　" ? 200 : 75); }
+    for (const ch of text) { b.textContent += ch; await wait(ch === "　" ? 200 : 75); }
     await wait(350);
     el.classList.add(ok ? "ok" : "ng");
     SND.play(ok ? "show" : "press");

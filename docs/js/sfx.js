@@ -109,54 +109,52 @@ window.SFX = (() => {
     };
   }
 
-  // 師匠と自分の、文字の音（吹き出しが出る音と、文字が並ぶ音）。tools/beat/text_sfx.py
-  const TEXT = { a: "指で机をたたくような、丸い打音", b: "シンセの丸い粒", c: "こもった鐘と、低い打音" };
-  const TKEY = "trial-text1";
-  const textPick = () => { const v = localStorage.getItem(TKEY); return v === "off" || TEXT[v] ? v : "a"; };
+  // 師匠と自分の吹き出しの音（送られたときに1回）。tools/beat/text_sfx.py。聞きくらべは docs/text-test.html
+  const TEXT = {
+    "01": ["ポポン", "LINEっぽい。丸い音が2つ、軽くのぼる"],
+    "02": ["シュッ、ポン", "更新したときっぽい。引っぱって、離す"],
+    "03": ["ポコッ", "泡がはじける。いちばん短い"],
+    "04": ["ぴちょん", "水滴が落ちて、少し響く"],
+    "05": ["トゥクン", "低い音が2つ、はずむ"],
+    "06": ["コトッ", "木の駒を置く。音程なし"],
+    "07": ["ポーン", "遠くへ届くソナー。静かに長い"],
+    "08": ["ザッ、ポ", "無線が開く"],
+    "09": ["タッ、ターン", "キーを打って送る。端末っぽい"],
+    "10": ["ゥワッ", "声みたいな、口の開く音"],
+    "11": ["コロロッ", "3つの音が、すばやく転がる"],
+    "12": ["ドゥン", "低い音が、ずんと落ちて止まる"],
+  };
+  const TKEY = "trial-text2";
+  // 選んだ音：{ s：師匠, m：自分 }。どちらも番号か "off"
+  function textPick() {
+    let v = {};
+    try { v = JSON.parse(localStorage.getItem(TKEY) || "{}"); } catch {}
+    const ok = x => (x === "off" || TEXT[x] ? x : "01");
+    return { s: ok(v.s), m: ok(v.m) };
+  }
+  const textSet = v => localStorage.setItem(TKEY, JSON.stringify({ ...textPick(), ...v }));
   function text(ac, out) {
     const bufs = new Map();
-    let live = [];
-    const get = (set, n) => {
-      const k = `${set}-${n}`;
-      if (!bufs.has(k)) {
-        bufs.set(k, null);
-        fetch(`sfx/text/${k}.wav?v=1`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).then(b => bufs.set(k, b)).catch(() => {});
-      }
+    const load = k => {
+      if (!bufs.has(k)) bufs.set(k, fetch(`sfx/text/${k}.wav?v=2`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(() => null));
       return bufs.get(k);
     };
-    const ring = (n, at, rate, gain, set) => {
-      const b = get(set, n);
-      if (!b) return;
-      const s = ac.createBufferSource(), g = ac.createGain();
-      s.buffer = b;
-      s.playbackRate.value = rate;
-      g.gain.value = gain * 1.25;
-      s.connect(g).connect(out);
-      s.start(at);
-      live.push(s);
-      s.onended = () => (live = live.filter(x => x !== s));
-    };
-    const LET = 0.07; // 文字の音の間（秒）。1文字ずつ鳴らすと、ざらざらになる
     return {
-      preload(all) { for (const s of all ? Object.keys(TEXT) : [textPick()]) if (s !== "off") for (const n of ["sb", "mb", "s1", "s2", "s3", "m1", "m2", "m3"]) get(s, n); },
-      // who：s（師匠）・m（自分）。chars：[文字, 出る時刻（ミリ秒）]。聞くときは少し上がり、言いよどむと静かになる
-      line(who, chars, set = textPick()) {
-        this.stop();
-        if (set === "off") return;
-        const t0 = ac.currentTime + 0.01, all = chars.map(c => c[0]).join(""), rest = !/[^、。,.\s…！？!?─]/.test(all);
-        const up = /[？?]$/.test(all) ? 1.12 : /[！!]$/.test(all) ? 1.06 : 1;
-        ring(who + "b", t0, rest ? 0.89 : up, rest ? 0.5 : 1, set);
-        let last = 0.05, k = 0;
-        chars.forEach(([ch, ms], i) => {
-          const t = ms / 1000;
-          if (/[、。,.\s…！？!?「」『』─]/.test(ch) || t - last < LET) return;
-          last = t;
-          const end = i > chars.length - 5 ? up : 1;
-          ring(who + (1 + (k++ % 3)), t0 + t, end * (0.97 + Math.random() * 0.06), 0.75 + Math.random() * 0.25, set);
-        });
+      preload(all) {
+        const p = textPick();
+        for (const w of ["s", "m"]) for (const n of all ? Object.keys(TEXT) : [p[w]]) if (n !== "off") load(`${n}-${w}`);
       },
-      one(who, set = textPick()) { if (set !== "off") ring(who + (1 + Math.floor(Math.random() * 3)), ac.currentTime, 0.97 + Math.random() * 0.06, 0.8, set); },
-      stop() { for (const s of live) { try { s.stop(); } catch {} } live = []; },
+      // who：s（師匠から届く）・m（自分が送る）。quiet：「……」だけの行は小さく
+      async send(who, quiet, n = textPick()[who]) {
+        if (n === "off") return;
+        const b = await load(`${n}-${who}`);
+        if (!b) return;
+        const s = ac.createBufferSource(), g = ac.createGain();
+        s.buffer = b;
+        g.gain.value = quiet ? 0.5 : 1;
+        s.connect(g).connect(out);
+        s.start();
+      },
     };
   }
 
@@ -289,5 +287,5 @@ window.SFX = (() => {
       },
     };
   }
-  return { KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth, text, TEXT, textPick, textSet: v => localStorage.setItem(TKEY, v) };
+  return { KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth, text, TEXT, textPick, textSet };
 })();
