@@ -328,7 +328,7 @@ var BGM = (() => {
   function create(ac, out, name, opts = {}) {
     const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
-    if (S.layers) return createLayers(ac, out, S, opts.stage || 0);
+    if (S.layers) return createLayers(ac, out, S, opts.stage || 0, opts.at || 0);
     if (S.file) return createFile(ac, out, S);
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
@@ -789,9 +789,10 @@ var BGM = (() => {
   // 層に分けた曲を、全部同時に鳴らす。setStage(n) で、0〜n 番目の層を鳴らす（次の小節の頭から、ふわっと上げ下げ）
   const load = (ac, file) => {
     const url = new URL(file, BASE || location.href).href;
-    return (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))));
+    return (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(e => { delete bufCache[url]; throw e; }));
   };
-  function createLayers(ac, out, S, stage0 = 0) {
+  //   at：曲のどこ（秒）から始めるか。音の仕組みを作り直したとき、続きから鳴らす
+  function createLayers(ac, out, S, stage0 = 0, at = 0) {
     const bus = ac.createGain();
     bus.gain.value = 0.0001;
     bus.connect(out);
@@ -823,6 +824,7 @@ var BGM = (() => {
         songStart = Math.max(0, off / sr - (S.leadSec || 0));
         loopStart = songStart + S.introSec;
         loopEnd = loopStart + S.loopSec;
+        const from = at < loopEnd ? at : loopStart + ((at - loopStart) % S.loopSec);
         t0 = ac.currentTime + 0.08;
         srcs = bufs.map((buf, i) => {
           const src = ac.createBufferSource();
@@ -831,10 +833,11 @@ var BGM = (() => {
           src.loopStart = loopStart;
           src.loopEnd = loopEnd;
           src.connect(gains[i]);
-          src.start(t0);
+          src.start(t0, from);
           return src;
         });
         bus.gain.setTargetAtTime(S.level, t0, 0.4);
+        t0 -= from;
       })
       .catch(() => {});
     // 今、曲のどこを鳴らしているか（曲の頭からの秒）→ 次の小節の頭の時刻
@@ -852,6 +855,7 @@ var BGM = (() => {
       groove: false,
       layered: true,
       get stage() { return stage; },
+      get at() { return srcs.length ? Math.max(0, ac.currentTime - t0) : at; }, // 今、曲のどこ（秒）
       get levels() { return gains.map(g => +g.gain.value.toFixed(2)); }, // 確かめ用：層ごとの今の大きさ
       setStage(n) {
         n = Math.max(0, Math.min(S.layers.length - 1, n));

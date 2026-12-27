@@ -107,6 +107,27 @@ def press_1():
 
 
 def press_2():
+    """2026/12/28 nitoka「潜る時の音、もうちょい潜る感つよくてもいいね。」
+    選んだ音（press_2b）を芯に残して、水面へ落ちる → 当たる → 光が届かなくなるように、こもりながら沈む、を足した。
+    前の音は 250Hz より上がほとんど無く、スマホのスピーカーでは鳴っていなかったので、沈む動きは 250〜2000Hz でも聞こえるようにする"""
+    m = Mix(2.6)
+    t = 0.42  # 水面に着くところ
+    m.add(press_2b(), t - 0.34, 0.8)
+    # 落ちていく風：だんだん速く、低く
+    w = S("pa_fx128_dwn_downwards", lpf=3800, dur=0.75)
+    m.add(env(sweep(w, 3600, 420, 0.6, curve=1.6), [(0, 0), (0.05, 0.6), (t - 0.05, 1), (t + 0.05, 0.5), (0.75, 0)]), 0, 1.5)
+    # 水面：とがらせず、「どぷん」の重さだけ
+    m.add(lp(cutf(S("Fx Thud", -5), 0.9), 520), t, 0.55)
+    a = S("Fx Water", lpf=1900, dur=1.5)
+    m.add(env(sweep(a, 1900, 260, 1.1), [(0, 0), (0.05, 1), (0.5, 0.45), (1.5, 0)]), t, 0.5)
+    # 水の中：ローズの低い和音が、下がりながらこもっていく
+    c = tape_stop(chord([46, 53, 58, 65], 100, 1.7, 0.012, 0.5), 1.7, 0.72, 1.2)
+    m.add(env(sweep(c, 2100, 240, 1.25, curve=0.8), [(0, 0), (0.03, 1), (1.0, 0.6), (1.9, 0)]), t, 0.95)
+    m.add(sub(125, 44, 1.2), t, 0.3)
+    return reverb(m.x, 1.7, 0.28, 1800)
+
+
+def press_2b():
     m = Mix(1.8)
     w = cutf(S("128_Ether_FX_Whoosh 2", lpf=2500), 1.1)
     m.add(env(w, [(0, 0), (0.12, 1), (0.8, 0.6), (1.1, 0)]), 0, 0.6)
@@ -480,10 +501,11 @@ def extract_5():
 
 SFX = [
     ("press", "1", "吹きおろす風と、沈むローズ", press_1),
-    ("press", "2", "低い風 → 鐘がこもる", press_2),
+    ("press", "2", "低い風 → 水面に落ちて、鐘がこもりながら沈む", press_2),
     ("press", "3", "宇宙の風が落ちて「とん」", press_3),
     ("press", "4", "吸いこまれて、こもった和音", press_4),
     ("press", "5", "シンセの一打が沈む", press_5),
+    ("press", "6", "前の「2」（低い風 → 鐘がこもる）", press_2b),
     ("show", "1", "逆回しの一撃 → ローズの和音でキメ", show_1),
     ("show", "2", "せり上がって、和音でキメ", show_2),
     ("show", "3", "空気の一撃と鐘", show_3),
@@ -522,18 +544,26 @@ SFX = [
 ]
 
 
+MAXSEC = {"press-2": 2.4}  # 潜る音は、沈みきるまで
+
+
 def main():
     os.makedirs(D.OUT, exist_ok=True)
     meter = pyloudnorm.Meter(SR)
-    for f in os.listdir(D.OUT):
-        if f.endswith(".mp3"):
-            os.remove(os.path.join(D.OUT, f))
+    only = os.environ.get("ONLY")  # 例：ONLY=press-2,press-6（その音だけ作り直す。ほかは、そのまま残す）
     meta = {}
-    only = os.environ.get("ONLY")
+    if only:
+        only = only.split(",")
+        with open(D.LIST, encoding="utf-8") as f:
+            meta = json.loads(f.read().split("window.SFX_LIST = ", 1)[1].rstrip().rstrip(";"))
+    else:
+        for f in os.listdir(D.OUT):
+            if f.endswith(".mp3"):
+                os.remove(os.path.join(D.OUT, f))
     for key, cand, name, fn in SFX:
-        if only and not f"{key}-{cand}".startswith(only):
+        if only and f"{key}-{cand}" not in only:
             continue
-        x = D.finish(fn(), D.MAXSEC[key])
+        x = D.finish(fn(), MAXSEC.get(f"{key}-{cand}", D.MAXSEC[key]))
         loud = meter.integrated_loudness(pad(x, 0.4))
         x = x * 10 ** ((D.LUFS[key] - loud) / 20)
         if np.max(np.abs(x)) > 0.89:  # 頭の山だけ、やわらかく抑える
@@ -544,8 +574,11 @@ def main():
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-c:a", "libmp3lame", "-b:a", "128k", os.path.join(D.OUT, f"{tag}.mp3")], check=True)
         os.remove(wav)
         sec = len(x) / SR
-        meta.setdefault(key, []).append({"n": cand, "name": name, "file": f"sfx/{tag}.mp3?v={D.VER}", "sec": round(sec, 2)})
+        meta[key] = [e for e in meta.get(key, []) if e["n"] != cand]
+        meta[key].append({"n": cand, "name": name, "file": f"sfx/{tag}.mp3?v={D.VER}", "sec": round(sec, 2)})
         print(f"{tag:10s} {sec:5.2f}s  {meter.integrated_loudness(pad(x, 0.4)):6.1f} LUFS  peak {20 * np.log10(np.max(np.abs(x))):5.1f} dB  {name}")
+    for v in meta.values():
+        v.sort(key=lambda e: e["n"])
     with open(D.LIST, "w", encoding="utf-8") as f:
         f.write("// 三部の効果音の候補（tools/beat/sfx_studio.py が書き出す。手で直さない）\n")
         f.write("window.SFX_LIST = " + json.dumps(meta, ensure_ascii=False, indent=1) + ";\n")

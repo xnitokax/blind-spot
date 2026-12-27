@@ -28,13 +28,21 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, bus, player, files, synth, text, bare, bareG, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    let ac, master, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.44; // 曲は、効果音より後ろに
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
-    return {
+    const LAND = { press: [0.42, 1.55], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
+    // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
+    const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
+    const api = {
       start(stage) {
         if (ac) return;
+        lv = stage;
+        api.build(0);
+      },
+      // at：曲のどこ（秒）から
+      build(at) {
         try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
         master = ac.createGain();
         master.gain.value = on ? 1 : 0;
@@ -47,15 +55,52 @@ var KOE = (() => {
         lim.release.value = 0.12;
         master.connect(lim).connect(ac.destination);
         bus = ac.createGain();
-        bus.gain.value = LEVEL;
+        bus.gain.value = LEVEL * vol;
         bus.connect(master);
-        player = BGM.create(ac, bus, D.song);
-        player.setStage?.(stage * 3);
+        // 潜るときに、曲がこもる所（ふだんは素通り）
+        deep = ac.createBiquadFilter();
+        deep.type = "lowpass";
+        deep.Q.value = 0.5;
+        deep.frequency.value = 20000;
+        deep.connect(bus);
+        player = BGM.create(ac, deep, D.song, { stage: lv * 3, at });
         files = SFX.player(ac, master);
         files.preload();
         synth = SFX.synth(ac, master);
         text = SFX.text(ac, master);
         text.preload();
+      },
+      // 別のタブやアプリから戻ってきた：まず動かし直してみる。iPhone は、次にさわったときに作り直す
+      back() { if (!ac) return; stale = true; resume(); },
+      // さわったとき（音より先に呼ぶ）
+      wake() {
+        if (!ac) return;
+        if (stale) {
+          stale = false;
+          if (IOS || ac.state === "closed") {
+            const old = ac, at = player.at || 0, song = bareUrl, sat = song ? bareAt && ac.currentTime - bareAt : 0;
+            VO.stop();
+            api.build(at);
+            old.close().catch(() => {});
+            bare = bareG = null;
+            if (song) api.bare(song, sat);
+          }
+        }
+        if (ac.state === "running") return;
+        resume();
+        // 通話や Siri で止まったときは、画面は裏に回らない。動かし直せなければ、次にさわったときに作り直す
+        const a = ac;
+        setTimeout(() => { if (a === ac && a.state !== "running") stale = true; }, 500);
+      },
+      // 潜る：水に入ったように曲がこもって、ゆっくり晴れる
+      sink() {
+        if (!ac) return;
+        const f = deep.frequency, t = ac.currentTime;
+        f.cancelScheduledValues(t);
+        f.setValueAtTime(9000, t);
+        f.exponentialRampToValueAtTime(320, t + 0.6);
+        f.setValueAtTime(320, t + 1.3);
+        f.exponentialRampToValueAtTime(20000, t + 4.2);
       },
       // from：音の途中（秒）から鳴らす
       play(k, from = 0) {
@@ -70,12 +115,13 @@ var KOE = (() => {
       fade(sec = 0.35) { busy = [0, 0]; files?.fade(sec); },
       get ringing() { return !!files?.busy; },
       send(who, quiet) { if (ac && on && !FAST) text.send(who, quiet); },
-      stage(x) { player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
+      stage(x) { lv = x; player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
       music(v, sec = 0.9) { vol = v; if (ac) bus.gain.setTargetAtTime(LEVEL * v, ac.currentTime, sec); },
       // 最後：飾りが取れて、同じ節がピアノ一本になる
-      async bare(url) {
+      async bare(url, at = 0) {
         if (!ac) return;
-        const b = await fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).catch(() => null);
+        bareUrl = url;
+        const b = await (api.bareBuf ||= fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).catch(() => (api.bareBuf = null)));
         if (!b) return;
         bare = ac.createBufferSource();
         bare.buffer = b;
@@ -84,7 +130,8 @@ var KOE = (() => {
         bg.gain.value = 0.72;
         bareG = bg;
         bare.connect(bg).connect(master);
-        bare.start();
+        bare.start(0, at % b.duration);
+        bareAt = ac.currentTime - at;
       },
       duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.34 : 0.72, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
@@ -93,6 +140,7 @@ var KOE = (() => {
       toggle() { on = !on; localStorage.setItem("uzu-muted", on ? "0" : "1"); if (ac) master.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.1); return on; },
       get on() { return on; },
     };
+    return api;
   })();
 
   // ---------------- 写しの声（VOICEVOX で前もって作った音。tools/voice/koe.mjs） ----------------
@@ -103,7 +151,7 @@ var KOE = (() => {
     const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
     const key = text => `${hash(text)}_${S.lies}`;
     const load = k => {
-      if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => null));
+      if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => (bufs.delete(k), null)));
       return bufs.get(k);
     };
     const stop = () => { turn++; if (now) { try { now.stop(); } catch {} now = null; SND.duck(1); } };
@@ -114,10 +162,11 @@ var KOE = (() => {
       warm(texts) { if (SND.ac && on && !FAST) for (const t of texts) { const k = key(t); if (list.has(k)) load(k); } },
       async play(text) {
         stop();
-        const k = key(text), id = turn, ac = SND.ac;
-        if (!ac || !on || !SND.on || FAST || !list.has(k)) return;
+        const k = key(text), id = turn;
+        if (!SND.ac || !on || !SND.on || FAST || !list.has(k)) return;
         const b = await load(k);
         if (!b || id !== turn) return;
+        const ac = SND.ac;
         const src = ac.createBufferSource(), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(), g = ac.createGain(), t = S.lies / S.total;
         src.buffer = b;
         lo.type = "lowpass";
@@ -529,6 +578,7 @@ var KOE = (() => {
       if (act === "dive") {
         about("潜っている言い分", line.t);
         SND.play("press");
+        SND.sink();
         SLICE.zoom(true);
         if (!S.cry) SLICE.mood("guard");
         await run(line.dive);
@@ -872,6 +922,10 @@ var KOE = (() => {
     document.fonts?.load?.('17px "Yomogi"');
     document.fonts?.load?.('600 17px "Klee One"');
     const start = async a => { SND.start(0); await ready; play(a); };
+    // 別のタブやアプリから戻ってきたら、止まった音を動かし直す（2026/12/28 nitoka「スマホで入り直したら音消えちゃうんだけどなんで？」）
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") SND.back(); });
+    addEventListener("pageshow", () => SND.back());
+    for (const e of ["pointerdown", "touchend", "click", "keydown"]) document.addEventListener(e, () => SND.wake(), { capture: true });
     let started = false;
     const once = a => { if (!started) { started = true; $("bGo").textContent = "接続中"; start(a); } };
     $("bGo").onclick = () => once(0);

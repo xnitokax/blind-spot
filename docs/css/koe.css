@@ -99,7 +99,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 下 */
 #deck { position: absolute; z-index: 5; left: var(--pad); right: var(--pad); bottom: calc(14px + var(--sb)); transition: opacity .3s; }
 /* 言い分（写しの話）の札 */
-#panel { display: none; position: relative; background: rgba(6,5,4,.86); border-left: 3px solid var(--o); padding: 11px 6px 12px 14px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
+#panel { display: none; position: relative; background: rgba(6,5,4,.86); padding: 11px 6px 12px 14px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
 #deck.exam #panel, #deck.asking #panel, #deck.choosing #panel { display: block; animation: slidein .4s var(--ease) both; }
 @keyframes slidein { from { opacity: 0; transform: translateX(-18px); } }
 #panel .ph { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mid); padding-right: 10px; }
@@ -143,9 +143,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 #rail button span { display: none; }
 /* いま、どの言い分の話をしているか */
-#about { display: none; border-left: 3px solid var(--o); background: rgba(255,122,31,.13); padding: 6px 12px 8px; margin-bottom: 8px; animation: slidein .35s var(--ease) both; }
+#about { display: none; border-bottom: 1px solid var(--hair); padding: 0 0 9px; margin-bottom: 8px; animation: slidein .35s var(--ease) both; }
 #about.on { display: block; }
-#about small { font-size: 11px; line-height: 1.5; font-weight: 700; color: var(--o2); }
+#about small { display: inline-block; font-size: 11px; line-height: 1.6; font-weight: 700; color: #000; background: var(--o); padding: 0 14px 0 8px; margin-bottom: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 #about i { font-style: normal; font-size: 11px; line-height: 1.5; margin-left: 9px; color: var(--mid); }
 #about i:not(:empty)::before { content: "← "; }
 #about b { display: block; font-size: 15px; line-height: 1.5; font-weight: 700; }
@@ -168,8 +168,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .m p span, #line span, #lay span { display: inline-block; white-space: pre; }
 .m p b { font-weight: inherit; opacity: 0; animation: ink .16s forwards; }
 @keyframes ink { to { opacity: 1; } }
-.m.you { border-left: 3px solid var(--o); padding: 1px 0 2px 13px; animation: slidein .35s var(--ease) both; }
-.m.you .w { color: var(--o); font-weight: 700; }
+/* 写しの台詞：左に色の線を引く形はやめた（2026/12/28 nitoka「ここAIっぽいからちょっと変えれる？」）。名札は名前の札と同じ形で、話し始めにだけ出す */
+.m.you { animation: slidein .35s var(--ease) both; }
+.m.you .w { width: fit-content; color: #000; background: var(--o); font-weight: 700; line-height: 1.6; padding: 0 14px 0 8px; margin-bottom: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.m.you + .m.you .w { display: none; }
 .m.you p { font-size: 20px; font-weight: 700; line-height: 1.6; text-shadow: 0 0 14px #000; }
 .m.you.loud p { font-size: 26px; font-weight: 800; color: #fff; animation: quake .45s steps(6); }
 @keyframes quake { 0% { transform: translate(-7px, -3px); } 25% { transform: translate(6px, -4px); } 50% { transform: translate(-4px, -2px); } 75% { transform: translate(3px, -1px); } }
@@ -231,8 +233,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #files { position: absolute; z-index: 20; inset: 0; background: #0b0908 repeating-linear-gradient(115deg, rgba(255,122,31,.05) 0 2px, transparent 2px 22px); display: flex; flex-direction: column; opacity: 0; pointer-events: none; transition: opacity .3s; }
 #files.on { opacity: 1; pointer-events: auto; }
 #fHead { padding: calc(12px + var(--st)) var(--pad) 0; display: grid; grid-template-columns: 1fr auto; gap: 0 14px; align-items: start; }
-#fQ { font-size: 16px; font-weight: 700; line-height: 1.6; min-height: 54px; padding: 3px 0 3px 12px; border-left: 3px solid var(--o); }
-#fQ:empty { border: 0; }
+#fQ { font-size: 16px; font-weight: 700; line-height: 1.6; min-height: 54px; padding: 3px 0; }
 #fQ span { display: inline-block; white-space: pre; }
 #fX { min-height: 44px; min-width: 44px; font-size: 14px; color: var(--mid); text-align: right; }
 #fTabs { display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none; padding: 10px var(--pad); flex: none; }
@@ -318,7 +319,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #boot .credit { font-size: 11px; line-height: 1.7; color: var(--dim); margin-top: 14px; }
 #end { position: absolute; z-index: 35; inset: 0; background: var(--bg); padding: calc(28px + var(--st)) var(--pad) calc(22px + var(--sb)); display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity 2.4s; }
 #end.on { opacity: 1; pointer-events: auto; }
-#end ol { list-style: none; margin: 0 0 40px; padding: 0 0 0 14px; border-left: 3px solid var(--o); font-size: 15px; line-height: 2.3; color: var(--dim); }
+#end ol { list-style: none; margin: 0 0 40px; padding: 0; font-size: 15px; line-height: 2.3; color: var(--dim); }
 #end ol span { background: linear-gradient(var(--o), var(--o)) no-repeat 0 54% / 100% 1.5px; }
 #end ol .true { font-size: 18px; font-weight: 700; }
 #end ol .true span { background: none; color: var(--ink); }
@@ -366,7 +367,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .m.shisho, .m.me { max-width: 76%; }
   #talk { gap: 14px; padding-top: 90px; -webkit-mask: linear-gradient(transparent 0, #000 90px); mask: linear-gradient(transparent 0, #000 90px); }
   .diving #talk { height: calc(var(--talk) - 92px); }
-  #about { padding: 9px 16px 11px; margin-bottom: 14px; }
+  #about { padding: 0 0 11px; margin-bottom: 14px; }
   #about small, #about i { font-size: 12px; }
   #about b { font-size: 19px; }
   #line { font-size: 24px; }

@@ -48,8 +48,9 @@ window.SFX = (() => {
   };
 
   // 鳴らす係：ac（AudioContext）と出口（GainNode）を渡して作る。読みこみは最初に全部すませる
+  //   読みこんだ音は、音の仕組み（ac）を作り直しても使い回す
+  const cache = new Map(), ready = new Map(), tbufs = new Map();
   function player(ac, out) {
-    const cache = new Map(), ready = new Map();
     const load = url => {
       if (!cache.has(url)) {
         cache.set(
@@ -58,7 +59,7 @@ window.SFX = (() => {
             .then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
             .then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
             .then(buf => (ready.set(url, buf), buf))
-            .catch(() => null),
+            .catch(() => (cache.delete(url), null)),
         );
       }
       return cache.get(url);
@@ -130,9 +131,9 @@ window.SFX = (() => {
   }
   const textSet = v => localStorage.setItem(TKEY, JSON.stringify({ ...textPick(), ...v }));
   function text(ac, out) {
-    const bufs = new Map();
+    const bufs = tbufs;
     const load = k => {
-      if (!bufs.has(k)) bufs.set(k, fetch(`sfx/text/${k}.wav?v=5`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(() => null));
+      if (!bufs.has(k)) bufs.set(k, fetch(`sfx/text/${k}.wav?v=5`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(() => (bufs.delete(k), null)));
       return bufs.get(k);
     };
     return {
