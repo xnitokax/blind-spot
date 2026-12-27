@@ -175,6 +175,23 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @keyframes nod { 50% { transform: translateY(4px); } }
 
 /* 重ねる：証拠が、斜めの帯で切りこんでくる */
+/* 言い分の始まり：音が駆けあがるあいだに線がのび、「とーん」で題が落ちる（koe.js の wake） */
+#open { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(var(--sb) + 116px); height: 104px; display: none; flex-direction: column; justify-content: center; padding: 0 var(--pad) 0 calc(var(--pad) + 8px); pointer-events: none; }
+#open.on { display: flex; }
+#open i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--o); transform-origin: 0 50%; animation: reach 2s cubic-bezier(.5,0,.8,.55) both; }
+@keyframes reach { from { transform: scaleX(0); } }
+#open small, #open b { position: relative; opacity: 0; }
+#open small { font-size: 14px; font-weight: 700; }
+#open b { font-size: 34px; line-height: 1.35; font-weight: 800; }
+#open.land i { height: 100%; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); animation: fall .16s var(--ease) both; }
+@keyframes fall { from { height: 3px; } }
+#open.land small, #open.land b { color: #000; opacity: 1; animation: drop .22s var(--ease) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-22px); } }
+#open.calm i { height: 1px; animation-duration: .7s; }
+#open.calm small, #open.calm b { opacity: 1; animation: seep .7s both; }
+#open.calm small { color: var(--o2); }
+@keyframes seep { from { opacity: 0; } }
+
 #cut { position: absolute; z-index: 9; inset: 0; pointer-events: none; display: none; overflow: hidden; }
 #cut.on { display: block; }
 #cut .bk { position: absolute; inset: 0; background: rgba(6,5,4,.74); }
@@ -309,6 +326,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   :root { --pad: 48px; --talk: 330px; }
   #veil { background: linear-gradient(to right, rgba(11,9,8,.9) 0, rgba(11,9,8,.62) 36%, transparent 60%); }
   #deck { right: auto; width: 540px; bottom: 42px; }
+  #open { right: 50%; bottom: 90px; height: 128px; }
+  #open b { font-size: 44px; }
   #frame { left: 52%; right: 9%; bottom: 9%; top: 84px; }
   #pre { right: 9%; top: 100px; margin-right: 12px; font-size: 16px; }
   #plate { left: 53.5%; bottom: calc(9% + 22px); }

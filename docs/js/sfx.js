@@ -70,7 +70,8 @@ window.SFX = (() => {
         for (const [k, c] of Object.entries(LIST)) for (const x of c) if (all || x.file === fileOf(k)) load(x.file);
       },
       // 鳴らせたら true。まだ読みこめていない・合成を選んでいるときは false（呼んだ側が合成を鳴らす）
-      play(url, gain = 1) {
+      //   from：音の途中（秒）から鳴らす
+      play(url, gain = 1, from = 0) {
         const buf = url && ready.get(url);
         if (!buf) {
           if (url) load(url);
@@ -79,8 +80,10 @@ window.SFX = (() => {
         const s = ac.createBufferSource(), g = ac.createGain();
         s.buffer = buf;
         g.gain.value = GAIN * gain;
+        if (from) { g.gain.value = 0; g.gain.setTargetAtTime(GAIN * gain, ac.currentTime, 0.04); }
         s.connect(g).connect(out);
-        s.start();
+        s.start(0, from);
+        s.g = g;
         cur.push(s);
         s.onended = () => (cur = cur.filter(x => x !== s));
         return true;
@@ -93,7 +96,67 @@ window.SFX = (() => {
         }
         cur = [];
       },
+      // 鳴っている音の残りを、なめらかに消す（声が始まるとき）
+      fade(sec) {
+        for (const s of cur) {
+          s.g.gain.cancelScheduledValues(ac.currentTime);
+          s.g.gain.setTargetAtTime(0, ac.currentTime, sec / 3);
+          try { s.stop(ac.currentTime + sec * 2); } catch {}
+        }
+        cur = [];
+      },
       load,
+    };
+  }
+
+  // 師匠と自分の、文字の音（吹き出しが出る音と、文字が並ぶ音）。tools/beat/text_sfx.py
+  const TEXT = { a: "指で机をたたくような、丸い打音", b: "シンセの丸い粒", c: "こもった鐘と、低い打音" };
+  const TKEY = "trial-text1";
+  const textPick = () => { const v = localStorage.getItem(TKEY); return v === "off" || TEXT[v] ? v : "a"; };
+  function text(ac, out) {
+    const bufs = new Map();
+    let live = [];
+    const get = (set, n) => {
+      const k = `${set}-${n}`;
+      if (!bufs.has(k)) {
+        bufs.set(k, null);
+        fetch(`sfx/text/${k}.wav?v=1`).then(r => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).then(b => bufs.set(k, b)).catch(() => {});
+      }
+      return bufs.get(k);
+    };
+    const ring = (n, at, rate, gain, set) => {
+      const b = get(set, n);
+      if (!b) return;
+      const s = ac.createBufferSource(), g = ac.createGain();
+      s.buffer = b;
+      s.playbackRate.value = rate;
+      g.gain.value = gain * 1.25;
+      s.connect(g).connect(out);
+      s.start(at);
+      live.push(s);
+      s.onended = () => (live = live.filter(x => x !== s));
+    };
+    const LET = 0.07; // 文字の音の間（秒）。1文字ずつ鳴らすと、ざらざらになる
+    return {
+      preload(all) { for (const s of all ? Object.keys(TEXT) : [textPick()]) if (s !== "off") for (const n of ["sb", "mb", "s1", "s2", "s3", "m1", "m2", "m3"]) get(s, n); },
+      // who：s（師匠）・m（自分）。chars：[文字, 出る時刻（ミリ秒）]。聞くときは少し上がり、言いよどむと静かになる
+      line(who, chars, set = textPick()) {
+        this.stop();
+        if (set === "off") return;
+        const t0 = ac.currentTime + 0.01, all = chars.map(c => c[0]).join(""), rest = !/[^、。,.\s…！？!?─]/.test(all);
+        const up = /[？?]$/.test(all) ? 1.12 : /[！!]$/.test(all) ? 1.06 : 1;
+        ring(who + "b", t0, rest ? 0.89 : up, rest ? 0.5 : 1, set);
+        let last = 0.05, k = 0;
+        chars.forEach(([ch, ms], i) => {
+          const t = ms / 1000;
+          if (/[、。,.\s…！？!?「」『』─]/.test(ch) || t - last < LET) return;
+          last = t;
+          const end = i > chars.length - 5 ? up : 1;
+          ring(who + (1 + (k++ % 3)), t0 + t, end * (0.97 + Math.random() * 0.06), 0.75 + Math.random() * 0.25, set);
+        });
+      },
+      one(who, set = textPick()) { if (set !== "off") ring(who + (1 + Math.floor(Math.random() * 3)), ac.currentTime, 0.97 + Math.random() * 0.06, 0.8, set); },
+      stop() { for (const s of live) { try { s.stop(); } catch {} } live = []; },
     };
   }
 
@@ -226,5 +289,5 @@ window.SFX = (() => {
       },
     };
   }
-  return { KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth };
+  return { KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth, text, TEXT, textPick, textSet: v => localStorage.setItem(TKEY, v) };
 })();

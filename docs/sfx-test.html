@@ -44,6 +44,8 @@
       .bgm.on { background: var(--accent); color: #000; outline: 0; }
       .all { background: var(--ink); color: #000; box-shadow: 3px 3px 0 #000; }
       a.go { display: block; margin-top: 26px; text-align: center; color: var(--accent); font-size: 13px; letter-spacing: 0.1em; }
+      #tl { min-height: 4.2em; font-size: 14px; line-height: 1.7; margin: 8px 0 0; }
+      #tl b { font-weight: 400; color: #3dffa8; } #tl i { font-style: normal; color: #ffb27d; }
       .note { font-size: 11px; color: var(--dim); line-height: 1.7; margin-top: 18px; }
     </style>
   </head>
@@ -53,15 +55,16 @@
       <div class="sub">三部の効果音 ── 聞きくらべ</div>
       <p class="lead">Studio One の効果音の素材（風・衝撃・ソナー・シンギングボウル・鐘・ライザー・空気の音など、520個から選んだもの）を芯にして、ローズ・ビブラフォン・カリンバ・ワイングラス・ティンパニ・スリットドラムなどの楽器の録音と重ねて作った効果音です。シンバルは使わず、高いほうは丸めてあります。1つの場面に5つの候補と、前の合成の音（SYNTH）を並べました。「これにする」を押すと、三部の試作でもその音が鳴ります。上の「曲も鳴らす」で、曲の上に重ねて聞けます。</p>
       <div class="bar"><button class="bgm" id="bgm" type="button">曲も鳴らす</button><button class="all" id="all" type="button">選んだ音を続けて聞く</button></div>
+      <div class="fx" id="text"></div>
       <div id="list"></div>
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
       <p class="note">崩した・予測の外が鳴るとき、試作では曲を一瞬しぼります（ここでも「曲も鳴らす」中は同じにしぼります）。<br />音の素材：Studio One（PreSonus）の効果音を加工、ローズ＝jRhodes3c（Jeffrey Learman, CC BY 4.0）、ほかの楽器＝VCSL（Versilian Studios, CC0）</p>
     </main>
-    <script src="js/bgm.js?v=202612270846"></script>
-    <script src="js/sfx-list.js?v=202612270846"></script>
-    <script src="js/sfx.js?v=202612270846"></script>
+    <script src="js/bgm.js?v=202612271415"></script>
+    <script src="js/sfx-list.js?v=202612271415"></script>
+    <script src="js/sfx.js?v=202612271415"></script>
     <script>
-      let ac, out, files, synth, song = null, ringing = null, ringT = 0;
+      let ac, out, files, synth, text, song = null, ringing = null, ringT = 0;
       // 試作と同じ、曲をしぼる長さ（trial.js の SND.duck）
       const DUCK = { break: [1400, 0.06], blind: [2200, 0.004] };
       const list = document.getElementById("list");
@@ -73,6 +76,7 @@
           files = SFX.player(ac, out);
           files.preload(true);
           synth = SFX.synth(ac, out);
+          (text = SFX.text(ac, out)).preload(true);
         }
         ac.resume();
       }
@@ -112,6 +116,40 @@
           });
         });
       }
+      // 師匠と自分の、文字の音：試作と同じ速さで、短いやりとりを流す
+      const TALK = [["s", "役員の受けがいい. 同期でいちばん出世が早い. "], ["m", "優秀なんですね。"], ["s", "優秀だよ. 敵に回したくない種類の. "], ["m", "自分から、ですか。人が死んだ場所にいたって？"]];
+      let tn = 0, tring = null;
+      const sleep = ms => new Promise(r => setTimeout(r, ms));
+      async function talk(set) {
+        audio();
+        const id = ++tn;
+        tring = set; drawText(); await sleep(300);
+        for (const [who, say] of TALK) {
+          if (id !== tn) return;
+          let t = 0;
+          const chars = [...say].map(ch => { const c = [ch, t]; t += /[、。,.？！?!]/.test(ch) ? 100 : ch === "…" ? 80 : 20; return c; });
+          text.line(who, chars, set);
+          const el = document.createElement(who === "s" ? "b" : "i");
+          document.getElementById("tl").replaceChildren(el);
+          for (const [ch, at] of chars) setTimeout(() => (el.textContent += ch), at);
+          await sleep(t + 1100);
+        }
+        if (id === tn) { tring = null; drawText(); }
+      }
+      function drawText() {
+        const now = SFX.textPick(), el = document.getElementById("text"), old = document.getElementById("tl")?.firstChild;
+        const c = [...Object.entries(SFX.TEXT), ["off", "音なし"]];
+        el.innerHTML = `<div class="k">SFX ── TEXT</div><h2>師匠と自分の文字</h2><div class="d">吹き出しが出る音と、文字が並ぶ音。師匠は低く、自分は少し高い</div>
+          <div class="cands">${c.map(([n, name]) => `<div class="c${n === now ? " on" : ""}" data-n="${n}"><span class="chosen">使う音</span><div class="n">${n === "off" ? "OFF" : `CAND ${n.toUpperCase()}`}</div><div class="nm">${name}</div>
+          <div class="row">${n === "off" ? "" : `<button class="play${tring === n ? " ring" : ""}" type="button">▶ 聞く</button>`}<button class="pick" type="button">これにする</button></div></div>`).join("")}</div><p id="tl"></p>`;
+        if (old) el.querySelector("#tl").append(old);
+        el.querySelectorAll(".c").forEach(x => {
+          const p = x.querySelector(".play");
+          if (p) p.onclick = () => talk(x.dataset.n);
+          x.querySelector(".pick").onclick = () => { SFX.textSet(x.dataset.n); drawText(); };
+        });
+      }
+      drawText();
       document.getElementById("bgm").onclick = e => {
         audio();
         if (song) { song.stop(); song = null; }
