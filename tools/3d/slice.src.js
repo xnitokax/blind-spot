@@ -242,7 +242,7 @@ function tween(name, set, a, b, ms, e = ease) {
     f();
   });
 }
-const show = (ms = 2200) => tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms);
+const show = (ms = 2200, e) => tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e); // e：動きの加速のしかた（0〜1 → 0〜1）
 const top = v => { tw.top = (tw.top || 0) + 1; U.uTop.value = v; };
 const hide = (ms = 2600) => tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms);
 function res(r) {

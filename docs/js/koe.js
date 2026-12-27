@@ -224,6 +224,8 @@ var KOE = (() => {
   }
   // 写しを取り出す：音が駆けあがるあいだに、足もとから描かれて、「とーん」で立つ。話し始めるのは、そのあと
   //   title があれば、言い分の題も、いっしょに落ちる
+  //   線も写しも、音と同じに加速する（2026/12/27 nitoka「等速はださい。音が加速度的な感じだから、加速度的に頼むわ」）
+  const rush = t => (Math.exp(4.6 * t) - 1) / (Math.exp(4.6) - 1); // 半分の時間で1割、9割の時間で6割
   async function wake(title) {
     S.awake = true;
     S.opened = S.act;
@@ -233,8 +235,11 @@ var KOE = (() => {
     if (title) el.classList.add("on");
     SND.play("extract");
     SLICE.dim(1, FAST ? 1 : 500);
-    SLICE.show(FAST ? 1 : 2000);
+    SLICE.show(FAST ? 1 : 2000, rush);
+    const line = el.querySelector("i"), run = Array.from({ length: 41 }, (_, i) => rush(i / 40));
+    const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : 2000, fill: "both" });
     await hold(2000);
+    a.cancel();
     SLICE.jolt();
     el.classList.add("land");
     await hold(title ? 1000 : 750, 350);
@@ -428,7 +433,7 @@ var KOE = (() => {
       SND.music(1);
       // つなぎ直す：音が駆けあがるあいだに、回線が1本ずつ戻る
       const w = wake();
-      for (let i = 1; i <= LINK; i++) { await wait(360); link(i); }
+      for (let i = 1; i <= LINK; i++) { await wait([800, 510, 330, 215, 145][i - 1]); link(i); } // 間も、音に合わせて詰まっていく
       await w;
       return run(D.relink);
     }

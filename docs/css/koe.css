@@ -178,16 +178,19 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 言い分の始まり：音が駆けあがるあいだに線がのび、「とーん」で題が落ちる（koe.js の wake） */
 #open { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(var(--sb) + 116px); height: 104px; display: none; flex-direction: column; justify-content: center; padding: 0 var(--pad) 0 calc(var(--pad) + 8px); pointer-events: none; }
 #open.on { display: flex; }
-#open i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--o); transform-origin: 0 50%; animation: reach 2s cubic-bezier(.5,0,.8,.55) both; }
+#open i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--o); transform-origin: 0 50%; }
+/* 走る線の先頭：白く光って、尾を引く（のび方は koe.js の wake。音と同じに加速する） */
+#open i::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: min(38vw, 100%); background: linear-gradient(to right, transparent, #fff1e4); box-shadow: 14px 0 26px 2px rgba(255,178,125,.75); }
+#open.land i::after, #open.calm i::after { display: none; }
 @keyframes reach { from { transform: scaleX(0); } }
 #open small, #open b { position: relative; opacity: 0; }
 #open small { font-size: 14px; font-weight: 700; }
 #open b { font-size: 34px; line-height: 1.35; font-weight: 800; }
 #open.land i { height: 100%; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); animation: fall .16s var(--ease) both; }
-@keyframes fall { from { height: 3px; } }
+@keyframes fall { from { height: 10px; } }
 #open.land small, #open.land b { color: #000; opacity: 1; animation: drop .22s var(--ease) both; }
 @keyframes drop { from { opacity: 0; transform: translateY(-22px); } }
-#open.calm i { height: 1px; animation-duration: .7s; }
+#open.calm i { height: 1px; animation: reach .7s cubic-bezier(.7,0,.9,.3) both; }
 #open.calm small, #open.calm b { opacity: 1; animation: seep .7s both; }
 #open.calm small { color: var(--o2); }
 @keyframes seep { from { opacity: 0; } }
