@@ -1,6 +1,6 @@
 /* 三部の試作・2つ目（docs/trial-test.html）。黒・温かい白・オレンジ
    2026/12/27 nitoka「元のをみてみて。変わりすぎかも」「オシャレだけど、シンプルすぎるというか」
-     → 前の試作の枠・名札・先読み・斜めの帯のカットインを戻した。師匠だけ、本編の safehouse と同じ緑のチャット
+     → 前の試作の枠・名札・斜めの帯のカットインを戻した。師匠だけ、本編の safehouse と同じ緑のチャット
    字は M PLUS 1 Code（端末の字の仲間）。紙の証拠だけは、本物の紙のように白く出す */
 :root {
   --bg: #0b0908;
@@ -57,22 +57,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #frame.tight i:nth-child(1) { transform: translate(14px, 14px); } #frame.tight i:nth-child(2) { transform: translate(-14px, 14px); }
 #frame.tight i:nth-child(3) { transform: translate(14px, -14px); } #frame.tight i:nth-child(4) { transform: translate(-14px, -14px); }
 
-/* 先読み：写しが当てにきている、次の一手 */
-#pre { position: absolute; z-index: 4; right: var(--pad); top: calc(72px + var(--st)); text-align: right; opacity: 0; transform: translateX(14px); transition: opacity .3s, transform .5s var(--ease); pointer-events: none; font-size: 13px; line-height: 1.5; padding-right: 12px; }
-#pre.on { opacity: 1; transform: none; }
-#pre small { display: block; font-size: 11px; color: var(--mid); }
-#pre small b { color: var(--o); font-weight: 700; font-size: 15px; margin-left: 5px; }
-#pre span { display: inline-block; background: rgba(11,9,8,.82); border-right: 3px solid var(--o); padding: 2px 9px; color: var(--ink); }
-#pre.same span { background: var(--ink); color: #000; }
-#pre.out span { background: var(--o); color: #000; font-weight: 800; font-size: 19px; padding: 3px 13px; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); border: 0; }
-#pre.out small { visibility: hidden; }
-
 /* 名札 */
 #plate { position: absolute; z-index: 4; left: var(--pad); bottom: calc(var(--talk) + 50px + var(--sb)); pointer-events: none; transition: opacity .6s, transform .6s var(--ease); }
 #plate .tag { display: inline-block; background: var(--o); color: #000; font-weight: 700; font-size: 12px; line-height: 1.3; padding: 3px 18px 3px 10px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
 #plate h2 { margin: 3px 0 6px; font-weight: 800; font-size: 31px; line-height: 1.15; text-shadow: 0 0 22px #000, 0 2px 0 #000; }
 #plate .seg { display: flex; gap: 4px; }
-#plate .seg i { width: 17px; height: 7px; background: rgba(255,150,80,.2); transform: skewX(-24deg); transition: background .5s; }
+#plate .seg { min-height: 7px; }
+#plate .seg i { width: 17px; height: 7px; background: var(--o); transform: skewX(-24deg); transition: background .5s; }
 #plate .seg i.on { background: var(--o); }
 #plate .seg i.new { animation: lost .5s steps(2) 3; }
 
@@ -94,14 +85,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #paper.ng .mine b { background-size: 100% 2px; color: #978b7d; }
 #paper.ok .mine b { box-shadow: 0 0 0 2.5px #e4570a; background-color: rgba(255,122,31,.25); }
 
-/* 消された言い分（崩すたびに、線で消されて積もる） */
+/* 消された言い分：ふだんは出さない（2026/12/27 nitoka「小さくずっと一人でしたよ。とかいれなくていい」）。本当だったと分かった一つだけ、線が外れるときに出る */
 #lies { position: absolute; z-index: 3; left: var(--pad); top: calc(72px + var(--st)); width: 122px; display: flex; flex-direction: column; gap: 9px; pointer-events: none; transition: opacity .6s; }
 #lies p { position: relative; margin: 0; font-size: 12px; line-height: 1.55; color: var(--mid); animation: rise .9s var(--ease) both; text-shadow: 0 0 8px #000; }
 #lies p span { background: linear-gradient(var(--o), var(--o)) no-repeat 0 54% / 100% 1.5px; transition: background-size 2.2s var(--ease), color 2.2s; }
 #lies p span u { text-decoration: none; display: inline-block; }
 #lies p.true span { background-size: 0 1.5px; color: var(--ink); }
-#lies p.old { display: none; }
-#lies p.true { display: block; font-size: 16px; font-weight: 700; }
+#lies p { display: none; }
+#lies p.true { display: block; font-size: 18px; font-weight: 700; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* 下 */
@@ -119,6 +110,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #panel .nav { flex: none; width: 44px; min-height: 60px; text-align: center; color: var(--o); font-size: 26px; font-weight: 400; }
 #panel .nav:active { color: var(--ink); }
 #deck:not(.exam) .nav { display: none; }
+#pAsk { margin: 2px 12px 6px 0; font-size: 14px; line-height: 1.5; font-weight: 700; color: var(--o2); }
+#pAsk:empty { display: none; }
 #rail { display: none; gap: 5px; margin-top: 2px; padding-right: 26px; }
 #deck.exam #rail { display: flex; }
 #rail button { width: 40px; height: 22px; position: relative; }
@@ -147,11 +140,30 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #opts button.used { color: var(--dim); border-color: rgba(255,122,31,.2); }
 #opts .hint { color: var(--g); border-color: rgba(61,255,168,.4); background: #0b1a15; min-height: 44px; font-size: 14px; }
 
+#rail button span { display: none; }
+/* いま、どの言い分の話をしているか */
+#about { display: none; border-left: 3px solid var(--o); background: rgba(255,122,31,.13); padding: 6px 12px 8px; margin-bottom: 8px; animation: slidein .35s var(--ease) both; }
+#about.on { display: block; }
+#about small { font-size: 11px; line-height: 1.5; font-weight: 700; color: var(--o2); }
+#about i { font-style: normal; font-size: 11px; line-height: 1.5; margin-left: 9px; color: var(--mid); }
+#about i:not(:empty)::before { content: "← "; }
+#about b { display: block; font-size: 15px; line-height: 1.5; font-weight: 700; }
+#about b span { display: inline-block; white-space: pre; }
+#deck.exam #about, #deck.asking #about, #deck.choosing #about { display: none; }
+.diving #talk { height: calc(var(--talk) - 24px); }
+/* パソコン：手もとの記録 */
+#tray { display: none; }
+
 /* 会話：写しは声（大きな字）、師匠は緑のチャット、自分は右 */
-#talk { display: none; flex-direction: column; justify-content: flex-end; gap: 11px; height: var(--talk); overflow: hidden; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
+#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4b382c transparent; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
 #deck.wait #talk { display: flex; }
 .m { flex: none; transition: opacity .4s; }
-.m.past { opacity: .5; }
+#talk > :first-child { margin-top: auto; }
+.m.past { opacity: .62; }
+.m.old { opacity: .4; }
+#talk:hover .m, #talk:active .m { opacity: 1; }
+#talk hr { flex: none; width: 100%; border: 0; border-top: 1px solid rgba(255,122,31,.28); margin: 6px 0; }
+#talk hr:first-child { display: none; }
 .m .w { display: block; font-size: 11px; line-height: 1.5; margin-bottom: 2px; }
 .m p { margin: 0; line-break: strict; overflow-wrap: anywhere; }
 .m p span, #line span, #lay span { display: inline-block; white-space: pre; }
@@ -174,7 +186,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #deck.wait #nextmark { display: block; animation: nod 1s steps(2) infinite; }
 @keyframes nod { 50% { transform: translateY(4px); } }
 
-/* 重ねる：証拠が、斜めの帯で切りこんでくる */
+/* 突く：証拠が、斜めの帯で切りこんでくる。当たると白く光る（.hit） */
 /* 言い分の始まり：音が駆けあがるあいだに線がのび、「とーん」で題が落ちる（koe.js の wake） */
 #open { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(var(--sb) + 116px); height: 104px; display: none; flex-direction: column; justify-content: center; padding: 0 var(--pad) 0 calc(var(--pad) + 8px); pointer-events: none; }
 #open.on { display: flex; }
@@ -202,6 +214,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #cut .band small { font-size: 13px; font-weight: 700; }
 #cut .band b { font-size: 31px; font-weight: 800; line-height: 1.4; text-wrap: balance; }
 #cut .band b span { display: inline-block; white-space: pre; }
+#cut .band.hit { background: #fff; box-shadow: 0 -7px 0 #0b0908, 0 -9px 0 #fff, 0 7px 0 #0b0908, 0 9px 0 #fff, 0 0 90px 30px rgba(255,255,255,.35); animation: struck .42s steps(5); }
+@keyframes struck { 0% { margin-top: -9px; } 30% { margin-top: 8px; } 60% { margin-top: -5px; } 100% { margin-top: 0; } }
 #cut .to { position: absolute; left: var(--pad); right: var(--pad); top: calc(33% + 232px); margin: 0; font-size: 18px; font-weight: 700; text-align: right; }
 #cut .to span { display: inline-block; white-space: pre; }
 
@@ -226,8 +240,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #fTabs::-webkit-scrollbar { display: none; }
 #fTabs button { flex: none; white-space: nowrap; font-size: 14px; font-weight: 700; min-height: 44px; padding: 0 14px; color: var(--mid); background: #1a1310; }
 #fTabs button.on { color: #000; background: var(--o); }
-#fTabs button.guess::after { content: "先読み"; font-size: 10px; font-weight: 500; margin-left: 7px; color: var(--o2); }
-#fTabs button.guess.on::after { color: #000; }
 /* 検索できる記録（社員証） */
 #fFind { display: none; flex: none; grid-template-columns: 1fr 1fr; gap: 8px; padding: 2px var(--pad) 6px; }
 #fFind.on { display: grid; }
@@ -288,12 +300,12 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 幕・はじめ・おわり */
 #card { position: absolute; z-index: 30; inset: 0; background: var(--bg); overflow: hidden; opacity: 0; pointer-events: none; transition: opacity .5s; }
 #card.on { opacity: 1; }
-#card i { position: absolute; left: -15%; right: -15%; top: 50%; height: 190px; margin-top: -95px; background: var(--o); transform: rotate(-8deg) scaleX(0); transform-origin: 0 50%; box-shadow: 0 -8px 0 #0b0908, 0 -10px 0 var(--o), 0 8px 0 #0b0908, 0 10px 0 var(--o); }
-#card.on i { animation: sweep 1.9s both; }
-@keyframes sweep { 0% { transform: rotate(-8deg) scaleX(0); animation-timing-function: cubic-bezier(.1,.8,.1,1); } 40%, 100% { transform: rotate(-8deg) scaleX(1); } }
-#card b { position: absolute; left: 0; right: 0; top: 50%; margin-top: -62px; line-height: 124px; text-align: center; font-size: 104px; font-weight: 800; color: #000; transform: rotate(-8deg); }
-#card.on b { animation: num .5s .18s var(--ease) both; }
-@keyframes num { from { opacity: 0; transform: rotate(-8deg) translateX(-60px); } }
+#card { display: grid; align-content: center; justify-items: center; }
+#card small { font-size: 16px; font-weight: 700; color: var(--o); }
+#card b { font-size: clamp(34px, 5.4vw, 64px); line-height: 1.5; font-weight: 800; }
+#card i { width: min(320px, 60vw); height: 2px; margin-top: 14px; background: var(--o); transform: scaleX(0); }
+#card.on small, #card.on b { animation: seep .7s .1s both; }
+#card.on i { animation: reach 1.1s .1s cubic-bezier(.7,0,.9,.3) both; }
 #boot { position: absolute; z-index: 40; inset: 0; background: linear-gradient(rgba(11,9,8,.1) 30%, var(--bg) 78%); padding: calc(28px + var(--st)) var(--pad) calc(20px + var(--sb)); display: flex; flex-direction: column; transition: opacity .9s; overflow: hidden; }
 #boot .logo { margin: auto -10% 26px; position: relative; transform: rotate(-8deg); }
 #boot .logo::before { content: ""; position: absolute; left: -10%; right: -10%; top: 56%; height: 78px; background: var(--o); box-shadow: 0 -6px 0 #0b0908, 0 -8px 0 var(--o), 0 6px 0 #0b0908, 0 8px 0 var(--o); }
@@ -324,24 +336,66 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #logs .m.you p { font-size: 17px; }
 #logs .m, #logs .m p { animation: none; }
 
-/* パソコン：写しは右、言葉は左 */
+/* パソコン：写しは右、言葉は左。左は、上に手もとの記録、下に言い分か会話（2026/12/27 nitoka「パソコンだと、画面寂しいかも？」） */
 @media (min-width: 900px) {
-  :root { --pad: 48px; --talk: 330px; }
+  :root { --pad: 48px; --left: clamp(500px, 45vw, 880px); --tray: clamp(150px, 25vh, 236px); --talk: calc(100vh - 112px); }
   #veil { background: linear-gradient(to right, rgba(11,9,8,.9) 0, rgba(11,9,8,.62) 36%, transparent 60%); }
-  #deck { right: auto; width: 540px; bottom: 42px; }
+  #tray { display: block; position: absolute; z-index: 5; left: var(--pad); top: 66px; width: var(--left); transition: opacity .6s; }
+  #tray > small { display: block; font-size: 12px; font-weight: 700; color: var(--mid); margin-bottom: 10px; }
+  #tray > div { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  #tray button { display: block; min-width: 0; transition: transform .25s var(--ease); }
+  #tray button:nth-child(odd) { transform: rotate(-1.4deg); } #tray button:nth-child(even) { transform: rotate(1.1deg); }
+  #tray button:hover { transform: translateY(-6px); }
+  #tray button > span { display: block; position: relative; height: calc(var(--tray) - 62px); overflow: hidden; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+  #tray .doc.screen { background: #262019; border: 2px solid #4b4037; }
+  #tray .doc { left: 0; top: 0; box-shadow: none; transform-origin: 0 0; transform: scale(calc(var(--left) / 330px / 6.75)); pointer-events: none; }
+  #tray button small { display: block; font-size: 12px; line-height: 1.4; margin-top: 7px; color: var(--mid); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #tray button:hover small { color: var(--ink); }
+  #app:has(#paper.on) #tray { opacity: 0; pointer-events: none; }
+  /* 話のあいだは、左を全部会話に使う */
+  #app:has(#deck.wait) #tray { opacity: 0; pointer-events: none; }
+  #deck { right: auto; width: var(--left); bottom: 40px; }
+  /* 選ぶあいだも、記録と札のあいだに会話を残す（振り返れる） */
+  #deck.exam, #deck.asking { top: calc(66px + var(--tray) + 10px); display: flex; flex-direction: column; justify-content: flex-end; }
+  #deck.exam #talk, #deck.asking #talk { display: flex; flex: 1 1 0; height: auto; min-height: 0; margin-bottom: 16px; }
+  #deck.exam #talk .m, #deck.asking #talk .m { opacity: .5; }
+  #deck.exam #talk:hover .m, #deck.asking #talk:hover .m { opacity: 1; }
+  #deck.exam #panel, #deck.asking #panel, #deck.exam #hands, #deck.asking #hands { flex: none; }
+  #deck.exam #talk, #deck.asking #talk { order: 0; } #deck > #panel { order: 1; } #deck > #opts, #deck > #hands { order: 2; }
   #open { right: 50%; bottom: 90px; height: 128px; }
   #open b { font-size: 44px; }
   #frame { left: 52%; right: 9%; bottom: 9%; top: 84px; }
-  #pre { right: 9%; top: 100px; margin-right: 12px; font-size: 16px; }
   #plate { left: 53.5%; bottom: calc(9% + 22px); }
   #plate h2 { font-size: 42px; }
   .m.you p { font-size: 23px; }
   .m.shisho p, .m.me p { font-size: 17px; }
-  #line { font-size: 23px; }
-  #lies { width: 340px; top: 78px; }
+  .m.shisho, .m.me { max-width: 76%; }
+  #talk { gap: 14px; -webkit-mask: linear-gradient(transparent 0, #000 90px); mask: linear-gradient(transparent 0, #000 90px); }
+  .diving #talk { height: calc(var(--talk) - 92px); }
+  #about { padding: 9px 16px 11px; margin-bottom: 14px; }
+  #about small, #about i { font-size: 12px; }
+  #about b { font-size: 19px; }
+  #line { font-size: 24px; }
+  /* 言い分は、全部を縦に並べる */
+  #deck.exam #panel .pb { display: none; }
+  #deck.exam #panel { padding: 14px 0 16px 18px; }
+  #deck.exam #panel .ph { padding: 0 20px 8px 0; font-size: 14px; }
+  #deck.exam #rail { display: grid; gap: 4px; padding: 0; }
+  #rail button { width: auto; height: auto; min-height: clamp(44px, 7vh, 66px); padding: 6px 20px 6px 16px; display: flex; align-items: center; font-size: 17px; font-weight: 700; line-height: 1.5; color: #9d8c80; }
+  #rail button::after { inset: 0 auto 0 0; width: 3px; transform: none; }
+  #rail button span { display: block; word-break: auto-phrase; text-wrap: pretty; }
+  #rail button:hover { color: var(--ink); }
+  #rail button.on { font-size: clamp(18px, 1.3vw, 25px); color: #fff; background: linear-gradient(to right, rgba(255,122,31,.24), transparent 85%); }
+  #app:has(#paper.on) #talk { height: calc(var(--talk) - 190px); } /* 電話の再現の紙と、会話が重ならないように */
+  #pAsk { font-size: 17px; margin: 0 0 12px; }
+  #hands { margin-top: 16px; }
+  #hands button { min-height: 72px; font-size: 24px; }
+  #hands button small { font-size: 12px; }
+  #lies { left: 53.5%; width: 340px; top: 108px; }
+  #lies p.true { font-size: 24px; }
+  #plate h2 { width: fit-content; background: linear-gradient(to right, rgba(11,9,8,.8) 70%, transparent); padding-right: 26px; }
   #pin { left: 53.5%; bottom: calc(9% + 140px); max-width: 200px; }
-  #paper { left: 27%; top: 130px; width: 400px; }
-  #lies p { font-size: 13px; }
+  #paper { left: calc(var(--pad) + var(--left) / 2); top: 110px; width: 400px; }
   #lay .li { font-size: 40px; }
   #cut .band b { font-size: 48px; }
   #cut .to { font-size: 24px; right: 10%; }
@@ -353,7 +407,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 }
 /* 選ぶあいだは、名札を下げる（重なるので） */
 @media (max-width: 899px) {
-  #app:has(#deck.choosing) :is(#plate, #pin) { opacity: 0; }
+  #app:has(#deck.choosing) :is(#plate, #pin), .diving :is(#plate, #pin) { opacity: 0; }
 }
 /* 背の低い画面 */
 @media (max-height: 720px) and (max-width: 899px) {
@@ -369,3 +423,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   .m, .m p b, .m.you.loud p { animation-duration: .01s !important; }
 }
+
+/* 背の低いパソコンの画面では、選ぶあいだの会話は出さない（右上の「会話」で読める） */
+@media (min-width: 900px) and (max-height: 780px) { #deck.exam #talk { visibility: hidden; } }

@@ -37,6 +37,7 @@ const res = await p.evaluate(async ({ from, all }) => {
     if (!$("#fGo").classList.contains("ok")) throw new Error("字にさわれない " + f + "/" + s);
     $("#fGo").click();
   }
+  SLICE.off = true; // 3D は描かない（速く終わるように。見た目は別に確かめる）
   $(`#boot .acts button[data-a="${from}"]`).click();
   const t0 = performance.now();
   let idle = 0, sig = "";
@@ -54,7 +55,7 @@ const res = await p.evaluate(async ({ from, all }) => {
     if (all && !tried.has(t)) {
       tried.add(t);
       t._todo = [];
-      if (k === "test") { t.lines.forEach((_, i) => t._todo.push(["dive", i])); }
+      if (k === "test") t.lines.forEach((l, i) => { t._todo.push(["dive", i]); for (const h of l.hint) t._todo.push(["hint", i]); });
       for (const h of t.hint || []) t._todo.push(["hint"]);
       if (k === "choose") t.opts.filter(o => !o.ok).forEach(o => t._todo.push(["opt", o]));
       else { for (const key of Object.keys(t.near || {})) { const q = key.split("|"), l = q.length === 3 ? +q.shift() : null; t._todo.push(["near", l, q[0], q[1]]); } }
@@ -63,6 +64,7 @@ const res = await p.evaluate(async ({ from, all }) => {
     const a = t._todo?.shift();
     if (a) {
       if (a[0] === "dive") { $("#rail").children[a[1]].click(); $("#hDive").click(); out.dive++; }
+      if (a[0] === "hint" && k === "test") $("#rail").children[a[1]].click();
       if (a[0] === "hint") (k === "choose" ? $("#opts .hint") : $("#hHint")).click();
       if (a[0] === "opt") [...$("#opts").children].find(b => b.textContent === a[1].t).click();
       if (a[0] === "miss") { $("#rail").children[0].click(); await show("mail" in D.files && KOE.state.files.includes("mail") ? "mail" : "gate"); }

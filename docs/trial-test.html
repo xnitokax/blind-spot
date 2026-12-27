@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&family=M+PLUS+1+Code:wght@400;500;700;800&family=Yomogi&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/koe.css?v=202612271508" />
+    <link rel="stylesheet" href="css/koe.css?v=202612271546" />
   </head>
   <body>
     <div id="app">
@@ -27,22 +27,24 @@
         <button id="bLog" type="button">会話</button>
       </header>
       <div id="lies"></div>
-      <div id="pre"><small>先読み<b id="pP"></b></small><span id="pT"></span></div>
+      <div id="tray" class="hide"><small>手もとの記録</small><div></div></div>
       <div id="pin"><small>保留</small><b></b></div>
       <div id="paper"><div class="real"><small>本物のメモ</small><b></b></div><div class="mine"><small>いま書いた字</small><b></b></div></div>
       <div id="plate" class="hide"><span class="tag" id="plRole"></span><h2 id="plName"></h2><div class="seg" id="plSeg"></div></div>
       <section id="deck" class="hide">
         <div id="panel">
-          <div class="ph"><span id="pTag">言い分</span><span id="pTitle"></span><span id="pN"></span></div>
+          <div class="ph"><span id="pTag"></span><span id="pTitle"></span><span id="pN"></span></div>
           <div class="pb"><button id="bPrev" class="nav" type="button" aria-label="前の言い分">‹</button><p id="line"></p><button id="bNext" class="nav" type="button" aria-label="次の言い分">›</button></div>
+          <p id="pAsk"></p>
           <div id="rail"></div>
         </div>
+        <div id="about"><small></small><i></i><b></b></div>
         <div id="talk"></div>
         <i id="nextmark">▼</i>
         <div id="opts"></div>
         <div id="hands">
           <button id="hDive" type="button"><span>潜る<small>問いつめる</small></span></button>
-          <button id="hShow" type="button"><span>重ねる<small>証拠をぶつける</small></span></button>
+          <button id="hShow" type="button"><span>突く<small>証拠をぶつける</small></span></button>
           <button id="hHint" type="button"><span>師匠<small>相談する</small></span></button>
         </div>
       </section>
@@ -61,7 +63,7 @@
       </section>
       <section id="logs"><div class="lh"><span>会話</span><button id="lX" type="button">閉じる</button></div><div class="lb" id="lB"></div></section>
       <div id="caught"><p>回線が、切れた。</p><button id="cGo" type="button">つなぎ直す</button></div>
-      <div id="card"><i></i><b></b></div>
+      <div id="card"><small></small><b></b><i></i></div>
       <section id="end"><ol id="eL"></ol><p>試作はここまで。</p><button id="eGo" type="button">はじめに戻る</button></section>
       <section id="boot">
         <div class="logo"><h1>BLIND<br /><em>//</em>SPOT</h1></div>
@@ -71,13 +73,13 @@
         <div class="credit" id="bCr"></div>
       </section>
     </div>
-    <script src="3d/slice.js?v=202612271508"></script>
-    <script src="js/bgm.js?v=202612271508"></script>
-    <script src="js/sfx-list.js?v=202612271508"></script>
-    <script src="js/sfx.js?v=202612271508"></script>
-    <script src="voice/koe/index.js?v=202612271508"></script>
-    <script src="js/koe-ando.js?v=202612271508"></script>
-    <script src="js/koe.js?v=202612271508"></script>
+    <script src="3d/slice.js?v=202612271546"></script>
+    <script src="js/bgm.js?v=202612271546"></script>
+    <script src="js/sfx-list.js?v=202612271546"></script>
+    <script src="js/sfx.js?v=202612271546"></script>
+    <script src="voice/koe/index.js?v=202612271546"></script>
+    <script src="js/koe-ando.js?v=202612271546"></script>
+    <script src="js/koe.js?v=202612271546"></script>
     <script>KOE.boot(KOE_ANDO);</script>
   </body>
 </html>

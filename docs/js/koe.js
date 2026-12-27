@@ -2,17 +2,19 @@
 //  koe：三部の試作・2つ目を動かす（docs/trial-test.html。台本は js/koe-ando.js）
 //    2026/12/27 nitoka「試作を作ってみて」「BREAKってシステムすらいっしんしていいかな」「いろいろ読んだんでしょ？それを参考して」
 //  しくみ
-//    写しの言い分を一文ずつ読む。「潜る」＝その一文を問いつめる　「重ねる」＝記録の中の一か所を、その一文に重ねる
+//    写しの言い分を一文ずつ読む。「潜る」＝その一文を問いつめる　「突く」＝記録の中の一か所を、その一文にぶつける
 //      記録は、どの紙の・どの字かまで選ぶ。紙は指で回せる
 //    合うと、言い分が線で消され、写しが描き直されて鮮明になる。写しは次の言い分を作り直す（逆転裁判の学び.md の2）
 //      消された言い分は、画面に積もっていく。最後に、本当だったものだけ線が外れる
 //      （「BREAK」の字・崩した数・緊張の目盛り・自由入力は、なくした）
-//    先読み：写しは「次に重ねてくる記録」を当てにきている。当たっている記録では、崩せない。外れた所（予測の外）を突く
+//      「突く」は、前の「重ねる」（同日 nitoka「重ねるって言葉あんまりしっくり来てないんだよね、なんかいいのあれば」→ Claude の案。感想待ち）
+//    潜る・相談する・突くあいだは、どの言い分の話かを、会話の上に出しておく（同日 nitoka「何に対して聞いてるのかをしっかり出した方が良い」）
+//    （先読みは、なくした。同日 nitoka「先読みの話消そうか。意味ないもんね」）
 //    外すと、写しに見返されて、回線が1本細くなる。5本なくなると切れて、同じところからつなぎ直す
 //      （前は「視線」の目盛り。2026/12/27 nitoka「視線もよく分からん」で、電波の強さの形に変えた）
 //    写しは声と大きな字、師匠は緑のチャット（本編の safehouse と同じ。声はなし：同日 nitoka「師匠はチャットでやり取りしてるからいらんかな」）
-//    重ねるときに、証拠のどこかを選ぶしくみは絶対採用（同日 nitoka「システムの選択システムは絶対採用。」「重ねるって文字じゃなくて、証拠のどこを選ぶのかって話ね」）
-//    「師匠」＝つぶやき。1・2回目は独り言、3回目から本当のヒント（2026/12/10 nitoka）
+//    突くときに、証拠のどこかを選ぶしくみは絶対採用（同日 nitoka「システムの選択システムは絶対採用。」「重ねるって文字じゃなくて、証拠のどこを選ぶのかって話ね」）
+//    「師匠」＝つぶやき。相談した場所（言い分・問い）ごとにちがう（2026/12/27 nitoka）。1・2回目は独り言、3回目から本当のヒント（2026/12/10 nitoka）
 // =========================================================
 var KOE = (() => {
   const $ = id => document.getElementById(id);
@@ -95,7 +97,7 @@ var KOE = (() => {
   //   言い分が消えるたびに、棒読み → 人の話し方になり、こもった音も晴れていく
   const VO = (() => {
     const list = new Set(window.KOE_VOICE?.list || []), bufs = new Map();
-    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0;
+    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0, from = 0;
     const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
     const key = text => `${hash(text)}_${S.lies}`;
     const load = k => {
@@ -126,22 +128,48 @@ var KOE = (() => {
         src.start();
         window.KOE_LOG?.push([performance.now(), "声", text]);
         now = src;
+        from = ac.currentTime;
         SND.duck(0.6);
         src.onended = () => { if (now === src) { now = null; SND.duck(1); } };
       },
       stop,
+      // いま鳴っている声の大きさ（0〜1）。写しの口を動かす
+      level() {
+        if (!now) return 0;
+        const d = now.buffer.getChannelData(0), r = now.buffer.sampleRate, i = Math.floor((SND.ac.currentTime - from) * r);
+        let v = 0;
+        for (let k = 0; k < 900; k += 3) v += (d[i + k] || 0) ** 2;
+        return Math.min(1, Math.sqrt(v / 300) * 6);
+      },
       toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) stop(); return on; },
     };
   })();
 
   // ---------------- 一文を出す ----------------
   const deck = $("deck");
+  new ResizeObserver(() => ($("talk").scrollTop = 1e9)).observe($("talk")); // 箱の大きさが変わったら、いちばん下へ
   const mode = m => {
-    if (m === "wait" && !deck.classList.contains("wait")) $("talk").innerHTML = "";
+    // 会話は、幕のあいだは残しておく（上へ動かせば振り返れる）。別の話が始まったら、仕切りを入れて前のぶんは薄く
+    if (m === "wait" && !deck.classList.contains("wait")) {
+      const box = $("talk");
+      for (const x of box.children) x.classList.add("old");
+      if (box.children.length) box.append(Object.assign(document.createElement("hr"), { className: "old" }));
+    }
     for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m);
     $("frame").classList.toggle("tight", m === "exam" || m === "asking");
-    if (m !== "exam" && m !== "asking" && !S?.showPre) predict(null);
+    if (m === "exam" || m === "asking" || m === "choosing") about();
+    $("talk").scrollTop = 1e9; // パソコンでは、選ぶあいだも上に会話が残る
   };
+  // いま、何の話をしているか：会話の上に、言い分（問い）を出しておく
+  function about(tag, text, sub) {
+    const el = $("about");
+    el.classList.toggle("on", !!tag);
+    $("app").classList.toggle("diving", !!tag);
+    if (!tag) return;
+    el.querySelector("small").textContent = tag;
+    el.querySelector("i").textContent = sub || "";
+    words(el.querySelector("b"), text);
+  }
   let typing = null, tapped = null;
   // 言葉の途中で折り返さないように、ひとかたまりごとに分ける
   const seg = window.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
@@ -152,7 +180,7 @@ var KOE = (() => {
     for (const { segment: w } of seg.segment(text)) {
       const last = out[out.length - 1], stick = /^[ぁ-んー]+$/.test(w) || /^[、。，．,.？！?!」』）…]+$/.test(w);
       if (last != null && !end && stick && (last + w).length <= 11) out[out.length - 1] += w;
-      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^[階時分日月年人名台回つ]/.test(w)))) out[out.length - 1] += w; // 「5／階」と折れないように
+      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万]|センチ)/.test(w)))) out[out.length - 1] += w; // 「5／階」と折れないように
       else if (last != null && /^[、。，．,.？！?!」』）…]+$/.test(w)) out[out.length - 1] += w;
       else out.push(w);
       end = /[、。？！　 ]$/.test(out[out.length - 1]);
@@ -164,7 +192,8 @@ var KOE = (() => {
     for (const w of phrases(text)) { const s = document.createElement("span"); s.textContent = w; el.append(s); }
   }
   // 札の一文（言い分・問い）
-  function put(tag, title, text) {
+  function put(tag, title, text, ask) {
+    $("pAsk").textContent = ask || "";
     $("pTag").textContent = tag;
     $("pTitle").textContent = title || "";
     $("line").setAttribute("aria-label", text);
@@ -183,7 +212,6 @@ var KOE = (() => {
   function talk(v, who, text) {
     const [m, p] = bubble(v, who, text), box = $("talk");
     for (const x of box.children) x.classList.add("past");
-    while (box.children.length > 4) box.firstChild.remove();
     box.append(m);
     const step = FAST ? 0 : v === "you" ? 38 : 20;
     let t = 0;
@@ -198,6 +226,7 @@ var KOE = (() => {
       }
       p.append(s);
     }
+    box.scrollTop = 1e9; // 文字の場所は先に空いているので、並び終わるまで動かない
     // 師匠と自分の吹き出しは、送られたときに1回鳴る
     if (v === "shisho" || v === "me") SND.send(v === "shisho" ? "s" : "m", !/[^、。,.\s…！？!?─]/.test(text));
     window.KOE_LOG?.push([performance.now(), "文字", v, text]);
@@ -273,6 +302,8 @@ var KOE = (() => {
   }
   // さわったら：出ている途中なら全部出す。出終わっていたら次へ
   function tap() {
+    const box = $("talk");
+    if (box.scrollHeight - box.scrollTop - box.clientHeight > 24) return box.scrollTo({ top: 1e9, behavior: "smooth" }); // 振り返っていたら、まず今の台詞へ戻る
     if (!tapped) return;
     if (typing && typing()) { typing = null; return; }
     const f = tapped;
@@ -290,7 +321,7 @@ var KOE = (() => {
     }
   }
   function count(steps) { let n = 0; walk(steps, s => s.lie && n++); return n; }
-  const resOf = n => 0.06 + 0.94 * Math.pow(n / S.total, 1.1);
+  const resOf = n => (n / S.total) * 8; // 写しの段（slice.src.js の LOOK。0〜8）
   function stackLie(text, still) {
     const p = document.createElement("p"), s = document.createElement("span");
     for (const w of phrases(text)) { const u = document.createElement("u"); u.textContent = w; s.append(u); }
@@ -343,16 +374,17 @@ var KOE = (() => {
   // 名札：言い分が一つ消えるごとに、目盛りが一つ点く
   function plate(fresh) {
     $("plSeg").innerHTML = "";
-    for (let i = 0; i < S.total; i++) {
+    // 点いた分だけ見せる。あといくつあるかは、見せない（2026/12/27 nitoka「後何個謎があるか分かるのは好きくない」「光の部分だけ表示して」）
+    for (let i = 0; i < S.lies; i++) {
       const x = document.createElement("i");
-      x.className = i < S.lies ? "on" + (fresh && i === S.lies - 1 ? " new" : "") : "";
+      x.className = "on" + (fresh && i === S.lies - 1 ? " new" : "");
       $("plSeg").append(x);
     }
   }
-  // 記録を、言い分に重ねる：斜めの帯で切りこむ（2026/12/22 nitoka「あの突きつけるのカットインとかよかった」）
-  //   当たると、先読みが「予測の外」に変わる。先読みされていた記録だと「予測どおり」
+  // 記録を、言い分にぶつける：斜めの帯で切りこむ（2026/12/22 nitoka「あの突きつけるのカットインとかよかった」）
+  //   当たると、帯が白く光って、写しの動きが止まる
   async function overlay(act, liText, good) {
-    const el = $("cut"), band = el.querySelector(".band"), to = el.querySelector(".to"), guess = S.guess && S.guess === act.f;
+    const el = $("cut"), band = el.querySelector(".band"), to = el.querySelector(".to");
     deck.classList.add("hide");
     band.querySelector("small").textContent = handle();
     words(band.querySelector("b"), act.text);
@@ -365,39 +397,19 @@ var KOE = (() => {
     if (liText) anim(to, [{ opacity: 0, transform: "translateX(40px)" }, { opacity: 1, transform: "none" }], 420, "cubic-bezier(.1,.8,.1,1)", 220);
     await anim(band, [{ translate: "-110% 0" }, { translate: "0 0" }], 300, "cubic-bezier(.1,.9,.2,1)");
     await wait(850);
-    if (S.guess) {
-      const pre = $("pre");
-      pre.classList.add("on", good ? "out" : guess ? "same" : "x");
-      if (good) { $("pT").textContent = "予測の外"; SND.play("blind", 0.9); setTimeout(() => SLICE.jolt(), FAST ? 1 : 1250); } // 静かな出だしを飛ばして、1.3秒で満ちる
-      else if (guess) $("pT").textContent = "予測どおり";
-      if (good || guess) el.style.zIndex = 3;
+    if (good) {
+      SND.play("blind", 0.9); // 静かな出だしを飛ばして、1.3秒で満ちる
+      await wait(500);
+      band.classList.add("hit");
+      SLICE.jolt();
+      await wait(1100);
     }
-    if (S.guess && good) await wait(1000);
-    const w = wait(S.guess && (good || guess) ? 800 : 0);
     await anim(band, good ? [{ scale: "1 1" }, { scale: "1 .01" }] : [{ translate: "0 0" }, { translate: "110% 0" }], 260, "cubic-bezier(.7,0,.9,.3)");
     el.classList.remove("on");
-    el.style.zIndex = "";
+    band.classList.remove("hit");
     for (const x of [band, to, el.querySelector(".bk")]) x.getAnimations().forEach(y => y.cancel());
-    await w;
-    predict(null);
     SLICE.zoom(false);
     deck.classList.remove("hide");
-  }
-  // 先読み：写しが当てにきている次の一手。正解の記録は、出さない（＝いつも予測の外）
-  function predict(t, line = 0) {
-    const pre = $("pre");
-    pre.className = "";
-    S.guess = null;
-    if (!t) return;
-    const bad = new Set(t.ans.map(a => a.f)), near = Object.keys(t.near || {}).map(k => k.split("|"));
-    const own = near.filter(k => k.length === 3 && +k[0] === line).map(k => k[1]), rest = near.map(k => (k.length === 3 ? k[1] : k[0]));
-    const c = [...new Set([...own, ...rest, ...S.files])].filter(f => S.files.includes(f) && !bad.has(f));
-    if (!c.length) return;
-    S.guess = c[line % c.length];
-    const [hi, lo] = D.sync, n = hi + (lo - hi) * (S.lies / S.total) - ((line * 7) % 5);
-    $("pP").textContent = Math.round(n) + "%";
-    $("pT").textContent = D.files[S.guess].name;
-    pre.classList.add("on");
   }
   // 本当だったと分かる：線が外れる
   async function truth(text) {
@@ -448,9 +460,11 @@ var KOE = (() => {
     return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (!a.turn || Math.abs(((pick.rot % 360) + 360) % 360 - 180) < 50));
   }
   const nearOf = (near, pick, line) => near && (near[`${line}|${pick.f}|${pick.s}`] || near[`${pick.f}|${pick.s}`] || near[pick.f]);
-  async function hint(step) {
-    const list = step.hint || [], n = (S.hints.get(step) || 0);
-    S.hints.set(step, n + 1);
+  // 師匠に相談：場所（言い分・問い）ごとに、別の話をする。同じ場所の1・2回目はつぶやき、3回目から本当のヒント
+  async function hint(place, text) {
+    const list = place.hint || [], n = (S.hints.get(place) || 0);
+    S.hints.set(place, n + 1);
+    if (text) about("師匠に相談", text);
     await run([].concat(list[Math.min(n, list.length - 1)] || "師:……考えてる。"));
   }
   async function test(t) {
@@ -458,9 +472,8 @@ var KOE = (() => {
     if (S.opened !== S.act) await wake(t.title);
     else await titled(t.title);
     for (const l of t.lines) await say("安:" + l.t);
-    S.cur = t;
+    for (const m of [...$("talk").querySelectorAll(".m")].slice(-t.lines.length)) m.remove(); // 言い分は札に並ぶので、会話のほうからは外す
     await run(t.after);
-    S.showPre = false;
     VO.warm(t.lines.flatMap(l => l.dive).filter(x => x.startsWith?.("安:")).map(x => x.slice(2)));
     let i = 0;
     const seen = new Set();
@@ -471,17 +484,19 @@ var KOE = (() => {
           seen.add(i);
           const rail = $("rail");
           rail.innerHTML = "";
-          t.lines.forEach((_, k) => {
+          t.lines.forEach((l, k) => {
             const b = document.createElement("button");
             b.type = "button";
             b.setAttribute("aria-label", `${k + 1}つ目の言い分`);
             b.className = (seen.has(k) ? "seen " : "") + (k === i ? "on" : "");
+            const tx = document.createElement("span"); // パソコンでは、言い分を全部並べて見せる
+            tx.textContent = l.t;
+            b.append(tx);
             b.onclick = () => go(k);
             rail.append(b);
           });
           put("言い分", t.title, t.lines[i].t);
           $("pN").textContent = `${i + 1} / ${t.lines.length}`;
-          predict(t, i);
         };
         const go = k => { i = (k + t.lines.length) % t.lines.length; draw(); };
         S.go = d => go(i + d);
@@ -491,18 +506,21 @@ var KOE = (() => {
         draw();
       });
       S.go = null;
-      if (act === "hint") { await hint(t); continue; }
+      const line = t.lines[i];
+      if (act === "hint") { await hint(line, line.t); continue; }
       if (act === "dive") {
+        about("潜っている言い分", line.t);
         SND.play("press");
         SLICE.zoom(true);
         if (!S.cry) SLICE.mood("guard");
-        await run(t.lines[i].dive);
+        await run(line.dive);
         SLICE.zoom(false);
         continue;
       }
       const good = hit(t.ans, act, i);
-      await overlay(act, t.lines[i].t, good);
+      await overlay(act, line.t, good);
       if (good) { mode("wait"); return run(t.then); }
+      about("突いた言い分", line.t, act.text);
       const n = nearOf(t.near, act, i);
       n ? await run(n) : await miss(t.miss);
     }
@@ -511,12 +529,11 @@ var KOE = (() => {
     for (;;) {
       const act = await new Promise(ok => {
         mode("asking");
-        put("問い", "", t.q);
-        predict(t, 0);
+        put(t.tag, "", t.q, t.ask);
         $("hShow").onclick = async () => { const p = await openFiles(t.q); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
       });
-      if (act === "hint") { await hint(t); continue; }
+      if (act === "hint") { await hint(t, t.q); continue; }
       const good = hit(t.ans, act);
       await overlay(act, t.q, good);
       if (good) { mode("wait"); return run(t.then); }
@@ -529,7 +546,7 @@ var KOE = (() => {
     for (;;) {
       const o = await new Promise(ok => {
         mode("choosing");
-        put(t.tag || "問い", "", t.q);
+        put(t.tag, "", t.q, t.ask);
         if (t.paper) paper(t.paper);
         const box = $("opts");
         box.innerHTML = "";
@@ -552,7 +569,7 @@ var KOE = (() => {
         }
       });
       $("opts").innerHTML = "";
-      if (o === "hint") { await hint(t); continue; }
+      if (o === "hint") { await hint(t, t.q); continue; }
       used.add(o);
       if (o.flag) S.flags.add(o.flag);
       if (t.paper) await write(o.write, !!o.ok, o.t);
@@ -611,7 +628,6 @@ var KOE = (() => {
         b.type = "button";
         b.textContent = D.files[id].name;
         b.dataset.id = id;
-        if (!only && id === S.guess) b.classList.add("guess");
         b.onclick = () => { F.f = id; F.rot = 0; F.pick = null; drawFile(); b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); };
         $("fTabs").append(b);
       }
@@ -627,10 +643,29 @@ var KOE = (() => {
     $("files").classList.remove("on");
     f.ok(v);
   }
+  const paperOf = (id, sub) => { const d = D.files[id]; return `<div class="doc ${d.cls || ""}">${typeof d.html === "function" ? d.html(sub) : d.html}</div>`; };
+  // パソコンの画面の左上：手もとの記録を、小さく並べておく（2026/12/27 nitoka「パソコンだと、画面寂しいかも？」）
+  function tray() {
+    const box = $("tray").querySelector("div");
+    box.innerHTML = "";
+    for (const id of S.files) {
+      const b = document.createElement("button"), m = document.createElement("span"), n = document.createElement("small");
+      b.type = "button";
+      m.innerHTML = paperOf(id, D.files[id].find || 0);
+      n.textContent = D.files[id].name;
+      b.append(m, n);
+      // 突けるときは、その記録を開いて選べる。話の途中なら、見るだけ
+      b.onclick = () => {
+        if (F || deck.classList.contains("hide")) return;
+        if (deck.classList.contains("exam") || deck.classList.contains("asking")) { S.lastFile = id; $("hShow").click(); } else openFiles("", id);
+      };
+      box.append(b);
+    }
+  }
   function drawFile() {
     const d = D.files[F.f], turn = $("turn");
     for (const b of $("fTabs").children) b.classList.toggle("on", b.dataset.id === F.f);
-    turn.innerHTML = `<div class="doc ${d.cls || ""}">${typeof d.html === "function" ? d.html(d.find ? found() : S.sub[F.f] || 0) : d.html}</div>`;
+    turn.innerHTML = paperOf(F.f, d.find ? found() : S.sub[F.f] || 0);
     $("fFind").classList.toggle("on", !!d.find);
     if (d.find && document.activeElement !== $("fName")) $("fName").value = found().name;
     if (d.find) $("fHour").value = found().hour;
@@ -661,7 +696,7 @@ var KOE = (() => {
     const g = $("fGo");
     if (F.view) { g.textContent = "閉じる"; g.className = "ok"; return; }
     g.className = F.pick ? "ok" : "";
-    g.innerHTML = F.pick ? `重ねる　<span></span>` : "重ねるところにふれる";
+    g.innerHTML = F.pick ? `突く　<span></span>` : "突くところにふれる";
     if (F.pick) g.querySelector("span").textContent = `「${F.pick.text}」`;
   }
   function pickAt(x, y) {
@@ -716,7 +751,7 @@ var KOE = (() => {
       if (s.mood) { S.cry = s.mood === "cry"; SLICE.mood(s.mood); }
       if (s.music != null) SND.music(s.music, s.sec);
       if (s.sfx) SND.play(s.sfx);
-      if (s.file && !S.files.includes(s.file)) { S.files.push(s.file); S.lastFile = s.file; SND.play("add"); }
+      if (s.file && !S.files.includes(s.file)) { S.files.push(s.file); S.lastFile = s.file; SND.play("add"); tray(); }
       if (s.pause) { deck.classList.add("hide"); await wait(s.pause); deck.classList.remove("hide"); }
       if (s.flag) S.flags.add(s.flag);
       if (s.if) { if (S.flags.has(s.if)) await run(s.then); }
@@ -724,30 +759,31 @@ var KOE = (() => {
       if (s.point) await point(s.point);
       if (s.choose) await choose(s.choose);
       if (s.truth) await truth(s.truth);
-      if (s.predict && S.cur) { predict(S.cur, 1); $("pre").classList.add("on"); S.showPre = true; }
       if (s.pinHit) await pinHit();
       if (s.bare) SND.bare(s.bare);
-      if (s.leave) { deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
+      if (s.leave) { deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
       if (s.doc) { if (!s.file) SND.play("add"); await openFiles("", s.doc); }
     }
   }
-  async function card(no, mid) {
+  // 幕の変わり目：幕の名前を出す（2026/12/27 nitoka が斜めの帯に「オレンジのが斜めにかかったんだけど。あれなに？？」→ 帯をやめて、章の題だと分かる形に）
+  async function card({ no, title }, mid) {
     deck.classList.add("hide");
     VO.stop();
     mode("wait");
     $("talk").innerHTML = "";
-    $("card").querySelector("b").textContent = no;
+    $("card").querySelector("small").textContent = `第${no}幕`;
+    $("card").querySelector("b").textContent = title;
     $("card").classList.add("on");
     SND.play("press");
     await wait(900);
     mid?.();
-    await wait(800);
+    await wait(1300);
     $("card").classList.remove("on");
     await wait(450);
     deck.classList.remove("hide");
   }
   async function play(from) {
-    S = { log: [], files: [...D.have], lies: 0, truth: new Set(), flags: new Set(), hints: new Map(), sub: {}, link: LINK, missN: 0, warned: from > 0, guess: null, lastFile: D.have[0], cry: false, total: 0 };
+    S = { log: [], files: [...D.have], lies: 0, truth: new Set(), flags: new Set(), hints: new Map(), sub: {}, link: LINK, missN: 0, warned: from > 0, lastFile: D.have[0], cry: false, total: 0 };
     S.total = total();
     $("lies").innerHTML = "";
     $("pin").className = $("paper").className = "";
@@ -762,6 +798,7 @@ var KOE = (() => {
     SND.music(1);
     link(LINK);
     plate();
+    tray();
     $("boot").style.opacity = 0;
     $("boot").style.pointerEvents = "none";
     await wait(700);
@@ -769,18 +806,19 @@ var KOE = (() => {
     for (let a = from; a < D.acts.length; a++) {
       link(LINK);
       S.act = a;
-      await card(D.acts[a].no, a === from ? setup : null);
+      await card(D.acts[a], a === from ? setup : null);
       if (a === from) {
-        for (const x of ["top", "plate", "frame"]) $(x).classList.remove("hide");
+        for (const x of ["top", "plate", "frame", "tray"]) $(x).classList.remove("hide");
         // はじめは暗い影だけ。写しが話し始めるときに、音といっしょに描かれる（wake）
-        S.awake = false;
-        SLICE.dim(0.3, 1);
+        // （四幕は、問いから始まって写しがなかなか話さないので、はじめから明るく）
+        S.awake = a === 3;
+        SLICE.dim(S.awake ? 1 : 0.3, 1);
         SLICE.show(FAST ? 1 : 1200);
         await wait(700);
       }
       await run(D.acts[a].steps);
     }
-    for (const x of ["top", "plate", "frame", "pin"]) $(x).classList.add("hide");
+    for (const x of ["top", "plate", "frame", "pin", "tray"]) $(x).classList.add("hide");
     deck.classList.add("hide");
     VO.stop();
     $("eL").innerHTML = "";
@@ -809,7 +847,8 @@ var KOE = (() => {
     $("bCr").textContent = `音が出ます。写しの声：${window.KOE_VOICE?.credit || "なし"}　${BGM.creditOf(D.song)}`;
     place();
     addEventListener("resize", () => { place(); F && layFile(); });
-    SLICE.res(0.2);
+    SLICE.res(1);
+    SLICE.voice = VO.level;
     const ready = SLICE.init($("stage")).then(() => S || SLICE.show(3200)).catch(e => console.error("3D", e));
     document.fonts?.load?.('17px "Yomogi"');
     document.fonts?.load?.('600 17px "Klee One"');
