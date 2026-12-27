@@ -21,6 +21,11 @@ const res = await p.evaluate(async ({ from, all }) => {
     for (let i = 0; i < 200 && !$("#files").classList.contains("on"); i++) await sleep(5);
     [...$("#fTabs").children].find(b => b.dataset.id === f).click();
     if (f === "jinji" && s) KOE.state.sub.jinji = +s.slice(-1), [...$("#fTabs").children].find(b => b.dataset.id === f).click();
+    if (D.files[f].find) { // 検索する記録：時刻だけで探す
+      const r = s && D.files[f].rows.find(r => r[0] + r[2].replace(":", "") === s);
+      $("#fName").value = r ? "" : "安藤"; $("#fHour").value = r ? `${r[1]}-${r[2].slice(0, 2)}` : "";
+      $("#fName").dispatchEvent(new Event("input"));
+    }
     const el = s ? $(`#turn [data-s="${s}"]`) : $("#turn [data-s]");
     if (!el) throw new Error("字がない " + f + "/" + s);
     const desk = $("#desk").getBoundingClientRect(), cx = desk.x + desk.width / 2, cy = desk.y + desk.height / 2;
@@ -73,7 +78,7 @@ const res = await p.evaluate(async ({ from, all }) => {
       continue;
     }
     if (k === "choose") [...$("#opts").children].find(b => b.textContent === t.opts.find(o => o.ok).t).click();
-    else { const n = t.ans[0]; if (!KOE.state.files.includes(n.f)) throw new Error("記録がない " + n.f); if (k === "test") $("#rail").children[n.l[0]].click(); await show(n.f, n.s?.[0] || "in5", n.turn); }
+    else { const n = t.ans[0]; if (!KOE.state.files.includes(n.f)) throw new Error("記録がない " + n.f); if (k === "test") $("#rail").children[n.l[0]].click(); await show(n.f, n.s?.[0], n.turn); }
     await sleep(30);
   }
   return { ...out, lies: [...document.querySelectorAll("#eL li")].map(x => (x.className ? "○" : "×") + x.textContent), say: KOE.state.log.length, chars: KOE.state.log.reduce((n, l) => n + l[2].length, 0), sec: Math.round((performance.now() - t0) / 1000) };

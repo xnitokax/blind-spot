@@ -208,6 +208,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #fTabs button.on { color: #000; background: var(--o); }
 #fTabs button.guess::after { content: "先読み"; font-size: 10px; font-weight: 500; margin-left: 7px; color: var(--o2); }
 #fTabs button.guess.on::after { color: #000; }
+/* 検索できる記録（社員証） */
+#fFind { display: none; flex: none; grid-template-columns: 1fr 1fr; gap: 8px; padding: 2px var(--pad) 6px; }
+#fFind.on { display: grid; }
+#fFind label { position: relative; display: block; }
+#fFind input, #fFind select { width: 100%; height: 46px; font: 700 16px/1 inherit; font-family: inherit; color: #fff; background: #1a1310; border: 1.5px solid rgba(255,122,31,.55); border-radius: 0; padding: 0 12px; outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
+#fFind select { background: #1a1310 linear-gradient(45deg, transparent 50%, var(--o) 50%) no-repeat right 14px center / 8px 8px; }
+#fFind input:focus, #fFind select:focus { border-color: var(--o); }
+#fClr { position: absolute; right: 0; top: 0; width: 44px; height: 46px; font-size: 18px; color: var(--mid); text-align: center; }
 #desk { flex: 1; position: relative; overflow: hidden; touch-action: none; min-height: 0; }
 #turn { position: absolute; left: 50%; top: 50%; width: 330px; transform-origin: 0 0; }
 #fFoot { flex: none; padding: 0 var(--pad) calc(12px + var(--sb)); }
@@ -229,6 +237,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .doc.screen { background: #181615; color: #d9d0c7; box-shadow: 0 0 0 1px #37312c, 0 30px 80px rgba(0,0,0,.7); }
 .doc.screen small, .doc.screen th { color: #958a80; }
 .doc.screen td, .doc.screen th { border-color: #322d29; }
+.doc:has(.gate) { min-height: 268px; }
+.doc .gate { font-size: 13px; }
+.doc .gate td { padding: 9px 4px; font-variant-numeric: tabular-nums; }
+.doc .gate td:last-child { width: 28px; }
+.doc .gate .none { color: #958a80; padding: 26px 4px; text-align: center; border: 0; }
 .doc.mail { font-size: 14px; line-height: 2.05; padding: 22px 20px 26px; }
 .doc.mail header { font-size: 11.5px; line-height: 1.75; border-bottom: 1px solid #37312c; padding-bottom: 12px; margin-bottom: 14px; color: #a99d92; }
 .doc.mail p { margin: 0; }
@@ -310,7 +323,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #lay .li { font-size: 40px; }
   #cut .band b { font-size: 48px; }
   #cut .to { font-size: 24px; right: 10%; }
-  #fHead, #fTabs, #fFoot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+  #fHead, #fTabs, #fFind, #fFoot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
   #boot, #end { padding: 48px; }
   #boot .go, #boot .acts, #end button { max-width: 540px; }
   #boot .logo { margin-left: -48px; margin-right: 40%; }

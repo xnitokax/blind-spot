@@ -27,7 +27,7 @@ var KOE = (() => {
   // ---------------- 音 ----------------
   const SND = (() => {
     let ac, master, bus, player, files, synth, bare, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
-    const LEVEL = 0.62; // 曲は、効果音より後ろに
+    const LEVEL = 0.44; // 曲は、効果音より後ろに
     return {
       start(stage) {
         if (ac) return;
@@ -62,7 +62,9 @@ var KOE = (() => {
         bare = ac.createBufferSource();
         bare.buffer = b;
         bare.loop = true;
-        bare.connect(master);
+        const bg = ac.createGain();
+        bg.gain.value = 0.72;
+        bare.connect(bg).connect(master);
         bare.start();
       },
       duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); }, // 写しが話すあいだ、曲を少し下げる
@@ -132,7 +134,7 @@ var KOE = (() => {
     for (const { segment: w } of seg.segment(text)) {
       const last = out[out.length - 1], stick = /^[ぁ-んー]+$/.test(w) || /^[、。，．,.？！?!」』）…]+$/.test(w);
       if (last != null && !end && stick && (last + w).length <= 11) out[out.length - 1] += w;
-      else if (last != null && /^[「『（]+$/.test(last)) out[out.length - 1] += w;
+      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^[階時分日月年人名台回つ]/.test(w)))) out[out.length - 1] += w; // 「5／階」と折れないように
       else if (last != null && /^[、。，．,.？！?!」』）…]+$/.test(w)) out[out.length - 1] += w;
       else out.push(w);
       end = /[、。？！　 ]$/.test(out[out.length - 1]);
@@ -549,10 +551,24 @@ var KOE = (() => {
   function drawFile() {
     const d = D.files[F.f], turn = $("turn");
     for (const b of $("fTabs").children) b.classList.toggle("on", b.dataset.id === F.f);
-    turn.innerHTML = `<div class="doc ${d.cls || ""}">${typeof d.html === "function" ? d.html(S.sub[F.f] || 0) : d.html}</div>`;
-    $("fSrc").textContent = d.src + (F.view ? "" : "\n紙は指で回せる。");
+    turn.innerHTML = `<div class="doc ${d.cls || ""}">${typeof d.html === "function" ? d.html(d.find ? found() : S.sub[F.f] || 0) : d.html}</div>`;
+    $("fFind").classList.toggle("on", !!d.find);
+    if (d.find && document.activeElement !== $("fName")) $("fName").value = found().name;
+    if (d.find) $("fHour").value = found().hour;
+    $("fSrc").textContent = d.src + (F.view || d.find ? "" : "\n紙は指で回せる。");
     layFile();
     drawGo();
+  }
+  // 検索できる記録（社員証）：名前と時刻でしぼる
+  const found = () => (S.sub[F.f] ||= { ...D.files[F.f].find });
+  function findEvents() {
+    const h = $("fHour");
+    h.innerHTML = `<option value="">時刻　すべて</option>` + [...Array(25)].map((_, i) => { const t = (i + 8) % 24, d = i < 16 ? 11 : 12; return `<option value="${d}-${String(t).padStart(2, "0")}">9/${d}　${t}時台</option>`; }).join("");
+    const go = () => { if (!F) return; Object.assign(found(), { name: $("fName").value.trim(), hour: h.value }); F.pick = null; F.rot = 0; drawFile(); };
+    $("fName").oninput = go;
+    $("fName").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) e.target.blur(); };
+    h.onchange = go;
+    $("fClr").onclick = () => { $("fName").value = ""; go(); };
   }
   function layFile(smooth) {
     const doc = $("turn").firstChild, desk = $("desk");
@@ -623,6 +639,7 @@ var KOE = (() => {
       if (s.sfx) SND.play(s.sfx);
       if (s.file && !S.files.includes(s.file)) { S.files.push(s.file); S.lastFile = s.file; SND.play("add"); }
       if (s.pause) { deck.classList.add("hide"); await wait(s.pause); deck.classList.remove("hide"); }
+      if (s.flag) S.flags.add(s.flag);
       if (s.if) { if (S.flags.has(s.if)) await run(s.then); }
       if (s.test) await test(s.test);
       if (s.point) await point(s.point);
@@ -725,6 +742,7 @@ var KOE = (() => {
     $("bPrev").onclick = () => S?.go?.(-1);
     $("bNext").onclick = () => S?.go?.(1);
     deskEvents();
+    findEvents();
     // 写し：さわると次へ、横に動かすと回る
     let p = null;
     const st = $("stage");
