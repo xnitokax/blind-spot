@@ -32,6 +32,8 @@
       #bgm.on { background: var(--o); border-color: var(--o); color: #000; font-weight: 700; }
       /* 案 */
       .c { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+      h3 { margin: 26px 0 10px; font-size: 15px; font-weight: 700; color: var(--o); }
+      #list h3:first-child { margin-top: 14px; }
       .c h2 { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 800; }
       .c p { margin: 1px 0 0; font-size: 13px; color: var(--mid); }
       .c .play { min-width: 92px; min-height: 52px; border: 0; background: var(--ink); color: #000; font-weight: 800; font-size: 16px; }
@@ -49,7 +51,7 @@
   </head>
   <body>
     <main>
-      <h1>吹き出しの音 12案</h1>
+      <h1>吹き出しの音 10案</h1>
       <p class="lead">送られたときに1回だけ鳴る。師匠から届く音と、自分が送る音で1組。</p>
       <div id="top">
         <div id="chat" aria-live="off"></div>
@@ -57,11 +59,11 @@
       </div>
       <div id="list"></div>
       <a class="go" href="trial-test.html">この音で、三部の試作を遊ぶ</a>
-      <p class="note">選んだ音は、同じブラウザの試作で鳴ります。音の素材：Studio One（PreSonus）の効果音を加工。どのアプリの音も使っていません。</p>
+      <p class="note">選んだ音は、同じブラウザの試作で鳴ります。音の素材：Studio One（PreSonus）の効果音を加工。ローズ＝jRhodes3c（Jeffrey Learman, CC BY 4.0）、コントラバス＝Meatbass（Karoryfer Samples, CC0）、ピアノ＝VCSL（Versilian Studios, CC0）。</p>
     </main>
-    <script src="js/bgm.js?v=202612271421"></script>
-    <script src="js/sfx-list.js?v=202612271421"></script>
-    <script src="js/sfx.js?v=202612271421"></script>
+    <script src="js/bgm.js?v=202612271427"></script>
+    <script src="js/sfx-list.js?v=202612271427"></script>
+    <script src="js/sfx.js?v=202612271427"></script>
     <script>
       const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms));
       const TALK = [["s", "役員の受けがいい. 同期でいちばん出世が早い."], ["m", "優秀なんですね。"], ["s", "優秀だよ. 敵に回したくない種類の."], ["m", "自分から、ですか。人が死んだ場所にいたって？"], ["s", "わざわざ言うやつは, 二種類だな."]];
@@ -104,8 +106,8 @@
       function draw() {
         const p = SFX.textPick();
         $("#now p").innerHTML = `いまの試作の音<br>師匠 <b>${nameOf(p.s)}</b>　自分 <b>${nameOf(p.m)}</b>`;
-        $("#list").innerHTML = Object.entries(SFX.TEXT).map(([n, [name, d]]) => `<section class="c${ringing === n ? " ring" : ""}" data-n="${n}">
-          <div><h2>${+n}　${name}</h2><p>${d}</p></div><button class="play" type="button" aria-label="${name}を聞く">聞く</button>
+        $("#list").innerHTML = Object.entries(SFX.TEXT).sort((a, b) => (a[1][1] === "おしゃれ" ? 0 : 1) - (b[1][1] === "おしゃれ" ? 0 : 1) || a[0] - b[0]).map(([n, [name, kind, d]], i, all) => `${kind !== all[i - 1]?.[1][1] ? `<h3>${kind}</h3>` : ""}<section class="c${ringing === n ? " ring" : ""}" data-n="${n}">
+          <div><h2>${i + 1}　${name}</h2><p>${d}</p></div><button class="play" type="button" aria-label="${name}を聞く">聞く</button>
           <div class="use"><button class="both${p.s === n && p.m === n ? " on" : ""}" type="button">これにする</button><button class="s${p.s === n ? " on" : ""}" type="button">師匠だけ</button><button class="m1${p.m === n ? " on" : ""}" type="button">自分だけ</button></div></section>`).join("");
       }
       $("#list").onclick = e => {

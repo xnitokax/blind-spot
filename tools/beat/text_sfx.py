@@ -1,201 +1,206 @@
 # =========================================================
 #  三部の、師匠と自分の吹き出しの音（送られたときに1回だけ鳴る）
 #    2026/12/27 nitoka「師匠と自分がテキストで話してるときの音がないと、淡々と進んでいくから、よくないかな」「studio oneの素材で作って」
-#      → 文字が並ぶあいだも鳴る版に「変かな。送られた時に、音が鳴る感じでいいんだけど。色々出してみて。案を。
-#         ラインっぽくだったり、ついったの更新音だったり、なんか癖になる音だったり。」
-#    「っぽい」は雰囲気だけ。本物のアプリの音は使わない・写さない
-#    好み：柔らかく・低め。高い音・ピコピコ・鋭いアタックは苦手。一幕で130回くらい鳴るので、短く
-#    高さは、安藤の曲（変ホ長調）の和音の中の音にそろえる
-#    素材：Studio One 5 の効果音（素のままは配れないので、加工したものだけを docs/sfx/text に出す）
+#      → 1回目（文字が並ぶあいだも鳴る）「変かな。送られた時に、音が鳴る感じでいいんだけど。…」
+#      → 2回目（ポポン・ポコッ など、アプリっぽい12案）「ごめん、音が全部馬鹿っぽいんだよね。かっこいいかおしゃれな感じで頼む。」
+#    3回目の決まり：
+#      ・上へ跳ねる音（高さがのぼる）・裸の電子音・明るくのぼる並びは使わない（馬鹿っぽくなる）
+#      ・一音ずつ、当たり（短い打音）・胴（低い和音や鐘）・響き（暗い部屋）を重ねる。左右にも少し広げる
+#      ・高さは、安藤の曲（変ホ長調）に混ざる ソ・レ・シ♭・ファ のあたり。明るいドミソにしない
+#      ・選ばれた効果音（低い風 → 鐘がこもる・せり上がって和音・シンギングボウル）と同じ仲間にする
+#      ・一幕で130回くらい鳴るので、0.5 秒くらいで静かになる
+#    素材：Studio One 5 の効果音（素のままは配れないので、加工したものだけを出す）＋ローズ jRhodes3c（CC BY 4.0）・Meatbass・VCSL（CC0）
 #    使い方：python3 -I tools/beat/text_sfx.py <sfx-src-1 を開いたフォルダ> <sfx-src-2 を開いたフォルダ>
 #      → docs/sfx/text/<番号>-s.wav（師匠から届く）・-m.wav（自分が送る）。名前は docs/js/sfx.js の TEXT
-#        （mp3 は頭に短い無音がつくので、短い音は wav）
 # =========================================================
 import os
-import subprocess
 import sys
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, fftconvolve, resample_poly, sosfilt
+from scipy.signal import resample_poly
 
-SR, OUT_SR = 44100, 32000
-OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "docs", "sfx", "text"))
-_c = {}
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import sfx_studio as T  # noqa: E402
+from sfx_studio import S, cutf  # noqa: E402
+from sfx_design import SR, Mix, bp, chord, env, fade, hp, lp, pad, reverb, rhodes, sat, sweep  # noqa: E402
 
-# 高さのはっきりした素材と、その高さ（MIDI）
-C5 = ("VES2 Synth Shot 166 - C", 72.0)  # 丸い発振音。0.45秒のびる
-F5 = ("VES2 Synth Shot 047 - F", 72.1)  # 短くて、くすんだ音
-E6 = ("VES2 Synth Shot 060 - E", 88.1)  # 鐘のように澄んだ短い音
-AS = ("VES2 Synth Shot 143 - A#", 69.4)  # 少しざらっとした音
-TI = ("Fx Ting", 78.6)  # 鐘
-Eb4, F4, G4, Bb3, Bb4, C4_, Eb5, F5_, G5, Bb5, Eb3 = 63, 65, 67, 58, 70, 60, 75, 77, 79, 82, 51
+# コントラバスとピアノは、安藤の曲の楽器を使う（曲を作る所より前だけを読む）
+_a = {"__file__": os.path.join(HERE, "ando.py"), "__name__": "ando"}
+exec(compile(open(_a["__file__"], encoding="utf-8").read().split("#  和音：小節ごとに")[0], "ando.py", "exec"), _a)
+bass, piano = _a["bass"], _a["piano"]
 
-
-def raw(name):
-    if name not in _c:
-        p = next(q for q in (os.path.join(d, name + ".mp3") for d in sys.argv[1:3]) if os.path.exists(q))
-        b = subprocess.run(["ffmpeg", "-v", "quiet", "-i", p, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True).stdout
-        x = np.frombuffer(b, np.float32).astype(float)
-        a = np.abs(x)
-        _c[name] = x[np.argmax(a > a.max() * 0.02):] / a.max()
-    return _c[name]
+OUT_SR = 32000
+OUT = os.path.join(HERE, "..", "..", "docs", "sfx", "text")
+G2, D3, G3, Bb3, C4, D4, F4, G4 = 43, 50, 55, 58, 60, 62, 65, 67
 
 
-def play(name, semis, sec, bend=0.0, bsec=0.05, start=0.0):
-    """素材を読む。bend：はじめを何半音ずらし、bsec 秒でもとの高さへ動かすか（「ポコッ」のしくみ）"""
-    x = raw(name)[int(start * SR):]
-    n = int(sec * SR)
-    t = np.arange(n) / SR
-    r = 2 ** ((semis + bend * np.exp(-t / (bsec / 3))) / 12)
-    pos = np.cumsum(r) - r[0]
-    pos = pos[pos < len(x) - 1]
-    return np.interp(pos, np.arange(len(x)), x)
+def tone(name, semis, sec, tail, lpf=3000, a=3, start=0.0):
+    """素材を高さを変えて読み、tail 秒で消す"""
+    x = S(name, semis, lpf, start, None)[: int(sec * SR)]
+    e = np.exp(-4.6 * np.arange(len(x)) / SR / tail)
+    k = int(a * SR / 1000)
+    e[:k] *= np.sin(np.linspace(0, np.pi / 2, k)) ** 2
+    return fade(x * e[:, None], 0, 30)
 
 
-def note(s, m, sec, tail, a=4, cut=2500, bend=0.0, bsec=0.05):
-    """s の素材を、高さ m（MIDI）で鳴らす"""
-    return shape(lp(play(s[0], m - s[1], sec, bend, bsec), cut), a, tail)
+def tick(name="FX Perc 049", semis=0, f=1800, tail=0.05):
+    """当たり。指先くらいの、短い打音"""
+    return tone(name, semis, 0.12, tail, f, 1.5)
 
 
-def lp(x, f, o=2):
-    return sosfilt(butter(o, f, "low", fs=SR, output="sos"), x)
+def touch(g=0.05, f0=1400, f1=5200, ms=22):
+    """指がふれる音。息のような、ごく薄い輪郭（ピッとした高い音にはしない）"""
+    x = bp(S("Noize Hit 01  C", 5, None, 0.05, 0.2), f0, f1)[: int(0.12 * SR)]
+    return fade(norm(x) * np.exp(-np.arange(len(x)) / SR / (ms / 1000))[:, None], 1.5, 40) * g
 
 
-def hp(x, f, o=2):
-    return sosfilt(butter(o, f, "high", fs=SR, output="sos"), x)
+def wide(x, ms=9, g=0.5):
+    """左右に少し広げる（片側だけ、ほんの少し遅らせる）"""
+    n = int(ms * SR / 1000)
+    y = pad(x, ms / 1000 + 0.01)
+    d = np.zeros_like(y)
+    d[n:] = lp(y, 1600)[:-n]
+    y[:, 0] += d[:, 1] * g
+    y[:, 1] -= d[:, 0] * g
+    return y
 
 
-def bp(x, f0, f1):
-    return sosfilt(butter(2, [f0, f1], "band", fs=SR, output="sos"), x)
-
-
-def shape(x, a_ms, tail):
-    """当たりを丸める（a_ms）・tail 秒で消える"""
-    n = len(x)
-    e = np.exp(-4.2 * np.arange(n) / SR / tail)
-    a = int(a_ms * SR / 1000)
-    e[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
-    r = min(n, int(0.012 * SR))
-    e[-r:] *= np.linspace(1, 0, r)
-    return x * e
-
-
-def breath(name, sec, f0, f1, peak=0.6, start=0.0, semis=0):
-    """風やノイズの素材を、ひと息ぶん。peak：いちばん大きくなる所（0〜1）"""
-    x = bp(play(name, semis, sec, start=start), f0, f1)
-    t = np.linspace(0, 1, len(x))
-    e = np.where(t < peak, (t / peak) ** 1.6, np.cos((t - peak) / (1 - peak) * np.pi / 2) ** 2)
-    x = x * e
+def norm(x):
     return x / max(1e-9, np.abs(x).max())
 
 
-def room(x, sec, wet, damp=2200):
-    r = np.random.default_rng(5)
-    n = int(sec * SR)
-    h = lp(r.standard_normal(n), damp) * np.exp(-6.9 * np.arange(n) / n)
-    h /= np.sqrt((h ** 2).sum())
-    y = np.concatenate([x, np.zeros(n)])
-    y = y + hp(fftconvolve(y, h)[: len(y)], 200) * wet
-    y[-2000:] *= np.linspace(1, 0, 2000)
-    return y
+def inhale(x, sec, dark=2600):
+    """響きを逆回しにした、短い吸いこみ"""
+    r = reverb(x, 1.0, 0.8, 3000)[::-1]
+    return norm(fade(lp(r[-int(sec * SR):], dark), int(sec * 850), 2))
 
 
-def mix(*xs):
-    """(音, 秒, 大きさ) を重ねる"""
-    y = np.zeros(max(int(t * SR) + len(x) for x, t, _ in xs))
-    for x, t, g in xs:
-        i = int(t * SR)
-        y[i: i + len(x)] += x / max(1e-9, np.abs(x).max()) * g
-    return y
-
-
-def out(name, x, db):
-    """低すぎる所を削り（スマホで鳴らない）、いちばん大きい 60ms の平均を db にそろえる"""
-    x = hp(x, 150, 3)
-    w = int(0.06 * SR)
-    lvl = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, "same").max())
+def out(name, x, db=-20, room=(0.9, 0.24, 2600), tail=0.75):
+    x = reverb(x, *room)
+    x = hp(x, 90)
+    n = int(tail * SR)
+    x = fade(x[:n], 0, int(tail * 550))  # 響きは、次の台詞にかからないように閉じる
+    mono = x.mean(1)
+    w = int(0.08 * SR)
+    # 小さいスピーカーでも同じくらいに聞こえるよう、150Hz より上の大きさでそろえる
+    m = hp(np.stack([mono, mono], 1), 150)[:, 0]
+    lvl = np.sqrt(np.convolve(m ** 2, np.ones(w) / w, "same").max())
     x = x * 10 ** (db / 20) / lvl
-    # 終わりの静かな所を切る
-    on = np.where(np.abs(x) > 10 ** (-62 / 20))[0]
-    x = x[: on[-1] + 1]
-    x[-600:] *= np.linspace(1, 0, 600)
-    y = resample_poly(x, 320, 441)
-    y = np.tanh(y / 0.7) * 0.7
+    x = np.tanh(x / 0.6) * 0.6
+    y = resample_poly(x, 320, 441, axis=0)
     os.makedirs(OUT, exist_ok=True)
     sf.write(os.path.join(OUT, name + ".wav"), y, OUT_SR, subtype="PCM_16")
-    F = np.abs(np.fft.rfft(y, 1 << 16)) ** 2
+    z = y.mean(1)
+    F = np.abs(np.fft.rfft(z, 1 << 16)) ** 2
     f = np.fft.rfftfreq(1 << 16, 1 / OUT_SR)
     k = OUT_SR // 100
-    e = np.sqrt((y[: len(y) // k * k].reshape(-1, k) ** 2).mean(1))
-    print("%-5s 長さ%4dms 山%3dms 20dB下がるまで%4dms 山%5.1fdB 強い高さ%4.0fHz 重心%4.0fHz 4kHzより上%4.1f%%" % (
-        name, len(y) / OUT_SR * 1000, e.argmax() * 10, np.where(e > e.max() * 0.1)[0][-1] * 10, 20 * np.log10(np.abs(y).max()), f[F.argmax()], (F * f).sum() / F.sum(), 100 * F[f > 4000].sum() / F.sum()))
+    e = np.sqrt((z[: len(z) // k * k].reshape(-1, k) ** 2).mean(1))
+    top = []
+    G = F.copy()
+    for _ in range(3):
+        i = G.argmax()
+        top.append("%.0f" % f[i])
+        G[np.abs(f - f[i]) < f[i] * 0.05] = 0
+    e5 = np.sqrt(np.convolve(z ** 2, np.ones(160) / 160, "same"))
+    print("%-5s 立ち上がり%3dms 山%3dms 10dB%4dms 20dB%4dms 頭%5.1fdB 強い高さ %-14s 重心%4.0f 150Hzより下%3.0f%% 3kHzより上%4.1f%%" % (
+        name, np.argmax(e5 > e5.max() * 0.5) / OUT_SR * 1000, e.argmax() * 10, np.where(e > e.max() * 0.316)[0][-1] * 10, np.where(e > e.max() * 0.1)[0][-1] * 10, 20 * np.log10(np.abs(y).max()),
+        " ".join(top), (F * f).sum() / F.sum(), 100 * F[f < 150].sum() / F.sum(), 100 * F[f > 3000].sum() / F.sum()))
 
 
-B = -18  # 大きさ
-
-# 01 ポポン：2つの丸い音が、軽くのぼる（LINE っぽい）。自分は「シュポッ」
-out("01-s", room(mix((note(C5, Bb4, 0.25, 0.16), 0, 0.8), (note(C5, Eb5, 0.4, 0.3), 0.085, 1)), 0.35, 0.18), B)
-out("01-m", room(mix((breath("120_Atmo_FX_Whoosh 1", 0.1, 500, 3000, 0.8, 0.3), 0, 0.22), (note(C5, Bb4, 0.25, 0.16, 3, 2500, -9, 0.06), 0.045, 1)), 0.25, 0.14), B)
-
-# 02 シュッ、ポン：引っぱって離したときの更新音っぽい
-out("02-s", room(mix((breath("128_Ether_FX_Whoosh 1", 0.16, 500, 3200, 0.75, 0.3), 0, 0.34), (note(C5, G4, 0.3, 0.17, 2, 2600, -12, 0.045), 0.12, 1), (shape(lp(play("FX Perc 025", 0, 0.1), 2200), 1, 0.05), 0.12, 0.4)), 0.25, 0.14), B)
-out("02-m", room(mix((note(C5, Bb4, 0.22, 0.12, 2, 2800, -12, 0.04), 0, 1), (shape(lp(play("FX Perc 025", 2, 0.1), 2400), 1, 0.05), 0, 0.4)), 0.25, 0.14), B)
-
-# 03 ポコッ：泡がはじける。くちびるで鳴らすような、のぼる短い音
-out("03-s", room(note(C5, F4, 0.2, 0.11, 3, 1800, -14, 0.07), 0.2, 0.12), B)
-out("03-m", room(note(C5, C4_ + 12, 0.17, 0.09, 3, 2400, -14, 0.06), 0.2, 0.12), B)
-
-# 04 ぴちょん：水滴。落ちて、少し響く
-out("04-s", room(mix((note(C5, Bb4, 0.12, 0.05, 2, 2600, 8, 0.03), 0, 0.5), (note(C5, Eb5, 0.35, 0.16, 3, 2600, -10, 0.09), 0.055, 1)), 0.9, 0.42), B)
-out("04-m", room(mix((note(C5, C4_ + 12, 0.1, 0.045, 2, 2800, 8, 0.03), 0, 0.5), (note(C5, G5, 0.3, 0.13, 3, 2800, -10, 0.08), 0.05, 1)), 0.8, 0.38), B - 1)
-
-# 05 トゥクン：低い音が2つ、はずむ。胸に来る感じ
-out("05-s", room(mix((note(AS, Eb4, 0.13, 0.08, 4, 1100, -4, 0.03), 0, 0.75), (note(AS, Bb4, 0.35, 0.2, 5, 1300, -5, 0.05), 0.105, 1), (shape(play("FX Perc 095", 0.6, 0.2), 3, 0.14), 0.105, 0.5)), 0.3, 0.16), B)
-out("05-m", room(mix((note(AS, Bb4, 0.12, 0.07, 4, 1500, -4, 0.03), 0, 0.75), (note(AS, Eb5, 0.28, 0.15, 4, 1700, -5, 0.05), 0.09, 1)), 0.3, 0.16), B)
-
-# 06 コトッ：木の駒を置く。音程はほとんどなし
-out("06-s", room(mix((shape(lp(play("FX Perc 049", 0, 0.12), 2200), 1.5, 0.06), 0, 1), (shape(lp(play("FX Perc 051", 1, 0.12), 1500), 1.5, 0.07), 0.062, 0.55)), 0.18, 0.16), B)
-out("06-m", room(shape(lp(play("FX Perc 028", 0, 0.12), 2600), 1.5, 0.06), 0.18, 0.16), B)
-
-# 07 ポーン：遠くへ届くソナー。静かに長くのびる
-out("07-s", room(mix((note(TI, Eb4 + 12, 0.9, 0.5, 8, 1300), 0, 1), (note(C5, Eb4, 0.45, 0.35, 10, 900), 0, 0.5)), 1.2, 0.4), B - 1)
-out("07-m", room(mix((note(TI, Bb4, 0.6, 0.32, 6, 1700), 0, 1), (note(C5, Bb4, 0.35, 0.22, 8, 1300), 0, 0.4)), 0.9, 0.3), B - 1)
-
-# 08 ザッ、ポ：無線が開く。本編の師匠の無線に近い
-out("08-s", mix((breath("Noize Hit 01  C", 0.085, 450, 2300, 0.25), 0, 0.8), (note(F5, Eb4 + 12, 0.14, 0.08, 4, 1500), 0.075, 0.9), (breath("Noize Hit 01  C", 0.05, 450, 1900, 0.3, 0.1), 0.17, 0.3)), B)
-out("08-m", mix((note(F5, Bb4, 0.1, 0.06, 4, 1700), 0, 0.9), (breath("Noize Hit 01  C", 0.07, 450, 2300, 0.2, 0.05), 0.06, 0.6)), B)
-
-# 09 タッ、ターン：キーを打って送る。端末っぽい
-out("09-s", room(mix((shape(lp(play("FX Perc 017", 4, 0.08), 3000), 1, 0.035), 0, 0.55), (shape(lp(play("FX Perc 059", -3, 0.12), 2600), 1, 0.06), 0.08, 1), (note(F5, Eb4, 0.14, 0.09, 4, 900), 0.08, 0.45)), 0.16, 0.14), B)
-out("09-m", room(mix((shape(lp(play("FX Perc 024", 5, 0.07), 3400), 1, 0.03), 0, 0.5), (shape(lp(play("FX Perc 025", 0, 0.12), 3000), 1, 0.055), 0.065, 1)), 0.16, 0.14), B)
+# 01 夜のローズ：曲と同じローズを、5度の2音で短く。灯りがひとつ点くくらい
+m = Mix(0.6).add(lp(chord([G3, D4], 92, 0.14, 0.004, 0.32), 5000), 0, 1).add(norm(tick(f=3000)), 0, 0.12).add(touch(0.05), 0, 1)
+out("01-s", m.x)
+m = Mix(0.5).add(lp(chord([Bb3, F4], 84, 0.1, 0.003, 0.24), 5200), 0, 1).add(norm(tick("FX Perc 025", f=3000)), 0, 0.08).add(touch(0.045), 0, 1)
+out("01-m", m.x, tail=0.6)
 
 
-# 10 ゥワッ：声のような、口の開く音。癖になる
-def wah(m, sec, tail, f0, f1):
-    x = play(AS[0], m - AS[1], 0.3)
-    x = np.concatenate([x[: int(0.06 * SR)]] * 1 + [x[int(0.06 * SR):]])
-    n = len(x)
-    y, k, h = np.zeros(n), 0, 220
-    win = np.hanning(h * 2)
-    for i in range(0, n - h * 2, h):
-        t = i / SR
-        f = f0 * (f1 / f0) ** (np.sin(np.pi * min(1, t / sec)) ** 1.2)
-        seg = np.zeros(h * 2 + 600)
-        seg[: h * 2] = x[i: i + h * 2] * win
-        z = bp(seg, f * 0.55, min(f * 1.6, 9000))
-        e = min(len(z), n - i)
-        y[i: i + e] += z[:e]
-    return shape(y, 10, tail)
+# 02 ダブ：短く切った和音が、暗くなりながら2回こだまする（間は、曲の16分）
+def dub(ms, vel, n, f):
+    c = chord(ms, vel, 0.07, 0.0, 0.11)
+    s = sum(tone("VES2 Synth Shot 166 - C", k - 72, 0.2, 0.13, 1800)[: int(0.18 * SR)] for k in ms) / len(ms)
+    c[: len(s)] += norm(s) * np.abs(c).max() * 0.55
+    c = sat(sweep(c, f, f * 0.35, 0.14), 1.5)
+    m = Mix(0.8)
+    for i in range(n):
+        m.add(lp(c, 2800 * 0.5 ** i) if i else c + 0, i * 0.163, 0.42 ** i, p=[0, 0.55, -0.55][i])
+    return m.x
 
 
-out("10-s", room(wah(Bb3, 0.2, 0.26, 330, 1300), 0.22, 0.14), B)
-out("10-m", room(wah(F4, 0.16, 0.2, 450, 1700), 0.22, 0.14), B)
+out("02-s", dub([Bb3 - 12 + 0, G3, Bb3, D4], 104, 3, 5200), room=(0.8, 0.2, 2000), tail=0.85)
+out("02-m", dub([D4, F4], 98, 2, 5600), room=(0.8, 0.18, 2000), tail=0.6)
 
-# 11 コロロッ：3つの音が、すばやく転がる
-out("11-s", room(mix(*[(note(F5, m, 0.2, 0.1, 3, 1900), i * 0.048, g) for i, (m, g) in enumerate([(Eb4 + 0, 0.7), (Bb4, 0.8), (G4 + 0, 1)])]), 0.4, 0.22), B)
-out("11-m", room(mix(*[(note(F5, m, 0.18, 0.09, 3, 2300), i * 0.045, g) for i, (m, g) in enumerate([(G4, 0.7), (Bb4, 0.85), (Eb5, 1)])]), 0.4, 0.22), B)
+# 03 黒い鐘：布をかけた鐘を、低く打つ
+g = lambda st, f0, f1, tail, low=190: hp(sweep(tone("Melodic 140 Calmgong C#", st, 0.9, tail, 6000, 3, 0.026), f0, f1, 0.35), low, 3)
+m = Mix(0.9).add(norm(g(-11.5, 5200, 800, 0.6)), 0, 1).add(norm(lp(tone("Fx Thud", -3, 0.2, 0.1), 420)), 0, 0.3).add(norm(tick(f=2600)), 0, 0.25).add(touch(0.07), 0, 1)
+out("03-s", wide(m.x), room=(1.2, 0.28, 1900), tail=0.9)
+m = Mix(0.6).add(norm(g(-4.5, 5200, 1000, 0.32, 290)), 0, 1).add(norm(tick("FX Perc 025", f=2800)), 0, 0.22).add(touch(0.06), 0, 1)
+out("03-m", wide(m.x), room=(1.0, 0.24, 2100), tail=0.65)
 
-# 12 ドゥン：低い音が、ずんと落ちて止まる。重めで、癖になる
-out("12-s", room(mix((note(AS, Eb4 - 5, 0.3, 0.2, 4, 1000, 14, 0.09), 0, 1), (shape(lp(play("FX Perc 058", 0, 0.2), 900), 2, 0.12), 0, 0.5)), 0.25, 0.14), B + 1)
-out("12-m", room(mix((note(AS, Bb4, 0.22, 0.13, 4, 1700, 12, 0.07), 0, 1), (shape(lp(play("FX Perc 061", 0, 0.12), 1200), 2, 0.07), 0, 0.4)), 0.25, 0.14), B)
+# 04 ライターの蓋：金属の蓋が開く／閉まる。小さく鋭くではなく、重みのある金属
+m = Mix(0.5).add(norm(tick("FX Perc 006", -2, 3600, 0.03)), 0, 0.5).add(norm(tone("090_Glitch_FX_Metal Impact 4", 3, 0.14, 0.09, 5200, 1)), 0.028, 0.8)
+m.add(norm(tone("Fx Ting", -9.6, 0.4, 0.2, 4200, 3)), 0.03, 0.34).add(norm(lp(tick("FX Perc 095", 4), 500)), 0.028, 0.35)
+out("04-s", wide(m.x, 6, 0.35), room=(0.6, 0.22, 2800), tail=0.55)
+m = Mix(0.4).add(norm(tone("090_Glitch_FX_Metal Impact 4", -1, 0.1, 0.055, 4200, 1)), 0, 0.9).add(norm(tick("FX Perc 012", -3, 3200, 0.03)), 0.045, 0.4).add(norm(lp(tick("FX Perc 095", 2), 480)), 0, 0.5)
+out("04-m", wide(m.x, 6, 0.35), room=(0.5, 0.2, 2400), tail=0.4)
+
+# 05 吸って、止まる：ひと息吸いこんで、低い和音で止まる。選ばれた「重ねる」の音の、ごく小さい版
+c = lp(chord([G3, D4], 100, 0.09, 0.0, 0.16), 3600)
+m = Mix(0.6).add(inhale(chord([G3, C4, D4], 90, 0.4), 0.15), 0, 0.5).add(norm(c), 0.15, 1).add(norm(lp(tone("Fx Thud", -4, 0.22, 0.12), 450)), 0.15, 0.4)
+out("05-s", wide(m.x), room=(0.7, 0.2, 2000), tail=0.7)
+c = lp(chord([Bb3, F4], 92, 0.06, 0.0, 0.12), 4000)
+m = Mix(0.4).add(inhale(chord([Bb3, F4], 90, 0.4), 0.08, 3000), 0, 0.4).add(norm(c), 0.08, 1).add(norm(tick(f=1300)), 0.08, 0.2)
+out("05-m", wide(m.x), room=(0.6, 0.17, 2200), tail=0.5)
+
+
+# 06 低い圧：音というより、手に伝わる一押し。飾りなし
+def press(k, sec, drive):
+    t = np.arange(int(sec * SR)) / SR
+    x = tone("VES2 Synth Shot 166 - C", k - 72, sec, sec * 0.5, 2000, 3, 0.05)
+    x = np.concatenate([x, np.zeros((max(0, len(t) - len(x)), 2))])
+    return lp(sat(norm(x) * 1.2, drive), 1800)
+
+
+m = Mix(0.4).add(norm(press(46, 0.2, 2.6)), 0, 1).add(norm(lp(tone("FX Perc 044", 5.6, 0.2, 0.1), 600)), 0, 0.6).add(norm(tick("FX Perc 049", f=3200, tail=0.03)), 0, 0.22)
+out("06-s", m.x, room=(0.4, 0.12, 1500), tail=0.38)
+m = Mix(0.3).add(norm(press(53, 0.13, 2.4)), 0, 1).add(norm(tick("FX Perc 025", f=3600, tail=0.03)), 0, 0.22)
+out("06-m", m.x, room=(0.4, 0.1, 1700), tail=0.3)
+
+
+# 07 ノイズの切れはし：回線の乱れを、短く切って、低い音で受ける
+def shred(name, start, cuts, f0, f1):
+    x = bp(S(name, -7, None, start, 0.4), f0, f1)
+    e = np.zeros(len(x))
+    for a, b, v in cuts:
+        i, j = int(a * SR), int(b * SR)
+        e[i:j] = v
+    k = int(0.0015 * SR)
+    e = np.convolve(e, np.hanning(k) / np.hanning(k).sum(), "same")
+    return norm(x * e[:, None])
+
+
+m = Mix(0.5).add(shred("Multi Glitch 02  C", 0.4, [(0, 0.022, 1), (0.034, 0.046, 0.6), (0.07, 0.1, 0.85)], 350, 4200), 0, 0.6, p=-0.25)
+m.add(norm(lp(rhodes(G3, 96, 0.09, 0.2), 3200)), 0.07, 0.9).add(norm(lp(tone("Fx Thud", -3, 0.2, 0.1), 450)), 0.07, 0.35)
+out("07-s", m.x, room=(0.6, 0.18, 2200), tail=0.5)
+m = Mix(0.4).add(norm(lp(rhodes(D4, 90, 0.05, 0.13), 3600)), 0, 0.9).add(shred("Multi Glitch 02  C", 0.55, [(0, 0.018, 0.8), (0.03, 0.05, 1), (0.062, 0.07, 0.5)], 400, 4500), 0.03, 0.5, p=0.25)
+out("07-m", m.x, room=(0.5, 0.15, 2300), tail=0.4)
+
+# 08 コントラバス：指で1本はじく。夜のジャズ
+m = Mix(0.7).add(sat(norm(bass(G2, 92, 0.3)) * 1.1, 1.9), 0, 1).add(norm(tick(f=1200)), 0, 0.08)
+out("08-s", lp(m.x, 5000), room=(0.8, 0.2, 2000), tail=0.7)
+m = Mix(0.5).add(sat(norm(bass(D3, 80, 0.15)) * 1.1, 1.9), 0, 1)
+out("08-m", lp(m.x, 5000), room=(0.8, 0.18, 2200), tail=0.5)
+
+# 09 暗いピアノ：布を挟んだピアノの、低い5度。部屋が鳴る
+m = Mix(0.8).add(lp(piano(G3 - 12, 60, 0.4), 3000), 0, 0.7).add(lp(piano(D4 - 12 + 12, 58, 0.35), 3400), 0.006, 0.8).add(norm(tick(f=1000)), 0, 0.05)
+out("09-s", wide(m.x, 7, 0.3), room=(1.3, 0.32, 1900), tail=0.95)
+m = Mix(0.6).add(lp(piano(F4, 56, 0.2), 3600), 0, 1)
+out("09-m", wide(m.x, 7, 0.3), room=(1.1, 0.26, 2100), tail=0.65)
+
+# 10 遠いソナー：2オクターブ以上落として、暗い水の中で鳴らす
+so = lambda k, sec, tail, f: tone("140_9mm_FX_Sonar_Gm", k - 91.2, sec, tail, f, 5, 0.022)
+m = Mix(0.9).add(norm(so(Bb3, 0.8, 0.42, 2200)), 0, 1).add(norm(lp(rhodes(Bb3 - 12, 80, 0.2, 0.3), 1500)), 0, 0.4).add(norm(tick(f=2200)), 0, 0.12)
+out("10-s", wide(m.x, 11), room=(1.5, 0.36, 1500), tail=0.95)
+m = Mix(0.6).add(norm(so(F4, 0.4, 0.22, 2600)), 0, 1).add(norm(tick("FX Perc 025", f=2600)), 0, 0.12)
+out("10-m", wide(m.x, 11), room=(1.2, 0.28, 1700), tail=0.6)
