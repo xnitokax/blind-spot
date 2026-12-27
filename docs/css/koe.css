@@ -156,16 +156,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #tray { display: none; }
 
 /* 会話：写しは声（大きな字）、師匠は緑のチャット、自分は右 */
-#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
+#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding-top: 34px; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
 #deck.wait #talk { display: flex; }
 .m { flex: none; transition: opacity .4s; }
 #talk::-webkit-scrollbar { display: none; }
 #talk > :first-child { margin-top: auto; }
 .m.past { opacity: .62; }
-.m.old { opacity: .4; }
 #talk:hover .m, #talk:active .m { opacity: 1; }
-#talk hr { flex: none; width: 100%; border: 0; border-top: 1px solid rgba(255,122,31,.28); margin: 6px 0; }
-#talk hr:first-child { display: none; }
 .m .w { display: block; font-size: 11px; line-height: 1.5; margin-bottom: 2px; }
 .m p { margin: 0; line-break: strict; overflow-wrap: anywhere; }
 .m p span, #line span, #lay span { display: inline-block; white-space: pre; }
@@ -357,13 +354,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   /* 話のあいだは、左を全部会話に使う */
   #app:has(#deck.wait) #tray { opacity: 0; pointer-events: none; }
   #deck { right: auto; width: var(--left); bottom: 40px; }
-  /* 選ぶあいだも、記録と札のあいだに会話を残す（振り返れる） */
-  #deck.exam, #deck.asking { top: calc(66px + var(--tray) + 10px); display: flex; flex-direction: column; justify-content: flex-end; }
-  #deck.exam #talk, #deck.asking #talk { display: flex; flex: 1 1 0; height: auto; min-height: 0; margin-bottom: 16px; }
-  #deck.exam #talk .m, #deck.asking #talk .m { opacity: .5; }
-  #deck.exam #talk:hover .m, #deck.asking #talk:hover .m { opacity: 1; }
-  #deck.exam #panel, #deck.asking #panel, #deck.exam #hands, #deck.asking #hands { flex: none; }
-  #deck.exam #talk, #deck.asking #talk { order: 0; } #deck > #panel { order: 1; } #deck > #opts, #deck > #hands { order: 2; }
+  /* 言い分の札は、スマホと同じ形（一文ずつ）。幅も前のまま（2026/12/28 nitoka「前の方が好きだった」） */
+  #panel, #hands, #opts { max-width: 540px; }
   #open { right: 50%; bottom: 90px; height: 128px; }
   #open b { font-size: 44px; }
   #frame { left: 52%; right: 9%; bottom: 9%; top: 84px; }
@@ -372,22 +364,12 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .m.you p { font-size: 23px; }
   .m.shisho p, .m.me p { font-size: 17px; }
   .m.shisho, .m.me { max-width: 76%; }
-  #talk { gap: 14px; -webkit-mask: linear-gradient(transparent 0, #000 90px); mask: linear-gradient(transparent 0, #000 90px); }
+  #talk { gap: 14px; padding-top: 90px; -webkit-mask: linear-gradient(transparent 0, #000 90px); mask: linear-gradient(transparent 0, #000 90px); }
   .diving #talk { height: calc(var(--talk) - 92px); }
   #about { padding: 9px 16px 11px; margin-bottom: 14px; }
   #about small, #about i { font-size: 12px; }
   #about b { font-size: 19px; }
   #line { font-size: 24px; }
-  /* 言い分は、全部を縦に並べる */
-  #deck.exam #panel .pb { display: none; }
-  #deck.exam #panel { padding: 14px 0 16px 18px; }
-  #deck.exam #panel .ph { padding: 0 20px 8px 0; font-size: 14px; }
-  #deck.exam #rail { display: grid; gap: 4px; padding: 0; }
-  #rail button { width: auto; height: auto; min-height: clamp(44px, 7vh, 66px); padding: 6px 20px 6px 16px; display: flex; align-items: center; font-size: 17px; font-weight: 700; line-height: 1.5; color: #9d8c80; }
-  #rail button::after { inset: 0 auto 0 0; width: 3px; transform: none; }
-  #rail button span { display: block; word-break: auto-phrase; text-wrap: pretty; }
-  #rail button:hover { color: var(--ink); }
-  #rail button.on { font-size: clamp(18px, 1.3vw, 25px); color: #fff; background: linear-gradient(to right, rgba(255,122,31,.24), transparent 85%); }
   #app:has(#paper.on) #talk { height: calc(var(--talk) - 240px); } /* 電話の再現の紙と、会話が重ならないように */
   #pAsk { font-size: 17px; margin: 0 0 12px; }
   #hands { margin-top: 16px; }
@@ -426,5 +408,3 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   .m, .m p b, .m.you.loud p { animation-duration: .01s !important; }
 }
 
-/* 背の低いパソコンの画面では、選ぶあいだの会話は出さない（右上の「会話」で読める） */
-@media (min-width: 900px) and (max-height: 780px) { #deck.exam #talk { visibility: hidden; } }

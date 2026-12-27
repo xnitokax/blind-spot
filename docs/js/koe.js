@@ -153,16 +153,11 @@ var KOE = (() => {
   const deck = $("deck");
   new ResizeObserver(() => ($("talk").scrollTop = 1e9)).observe($("talk")); // 箱の大きさが変わったら、いちばん下へ
   const mode = m => {
-    // 会話は、幕のあいだは残しておく（上へ動かせば振り返れる）。別の話が始まったら、仕切りを入れて前のぶんは薄く
-    if (m === "wait" && !deck.classList.contains("wait")) {
-      const box = $("talk");
-      for (const x of box.children) x.classList.add("old");
-      if (box.children.length) box.append(Object.assign(document.createElement("hr"), { className: "old" }));
-    }
+    // 会話は、いまの話題のぶんだけ。話題の中は全部さかのぼれて、次の話題になったら前のは消す（2026/12/28 nitoka「その時の話題だけ遡れればいいんだって」）
+    if (m === "wait" && !deck.classList.contains("wait")) $("talk").innerHTML = "";
     for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m);
     $("frame").classList.toggle("tight", m === "exam" || m === "asking");
     if (m === "exam" || m === "asking" || m === "choosing") about();
-    $("talk").scrollTop = 1e9; // パソコンでは、選ぶあいだも上に会話が残る
   };
   // いま、何の話をしているか：会話の上に、言い分（問い）を出しておく
   function about(tag, text, sub) {
@@ -184,7 +179,7 @@ var KOE = (() => {
     for (const { segment: w } of seg.segment(text)) {
       const last = out[out.length - 1], stick = /^[ぁ-んー]+$/.test(w) || /^[、。，．,.？！?!」』）…]+$/.test(w);
       if (last != null && !end && stick && (last + w).length <= 11) out[out.length - 1] += w;
-      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万]|センチ)/.test(w)) || w === "様")) out[out.length - 1] += w; // 「5／階」と折れないように
+      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万]|センチ)/.test(w)) || /^[様会]$/.test(w))) out[out.length - 1] += w; // 「5／階」と折れないように
       else if (last != null && /^[、。，．,.？！?!」』）…]+$/.test(w)) out[out.length - 1] += w;
       else out.push(w);
       end = /[、。？！　 ]$/.test(out[out.length - 1]);
@@ -230,6 +225,7 @@ var KOE = (() => {
       }
       p.append(s);
     }
+    halt();
     box.scrollTop = 1e9; // 文字の場所は先に空いているので、並び終わるまで動かない
     // 師匠と自分の吹き出しは、送られたときに1回鳴る
     if (v === "shisho" || v === "me") SND.send(v === "shisho" ? "s" : "m", !/[^、。,.\s…！？!?─]/.test(text));
@@ -258,7 +254,7 @@ var KOE = (() => {
   // 写しを取り出す：音が駆けあがるあいだに、足もとから描かれて、「とーん」で立つ。話し始めるのは、そのあと
   //   title があれば、言い分の題も、いっしょに落ちる
   //   線も写しも、音と同じに加速する（2026/12/27 nitoka「等速はださい。音が加速度的な感じだから、加速度的に頼むわ」）
-  const rush = t => (Math.exp(4.6 * t) - 1) / (Math.exp(4.6) - 1); // 半分の時間で1割、9割の時間で6割
+  const rush = t => (Math.exp(9 * t) - 1) / (Math.exp(9) - 1); // 半分の時間でも1%、9割の時間で4割。最後の一瞬で走りきる（2026/12/28 nitoka「もっともっと加速度的でいい」）
   async function wake(title) {
     S.awake = true;
     S.opened = S.act;
@@ -269,7 +265,7 @@ var KOE = (() => {
     SND.play("extract");
     SLICE.dim(1, FAST ? 1 : 500);
     SLICE.show(FAST ? 1 : 2000, rush);
-    const line = el.querySelector("i"), run = Array.from({ length: 41 }, (_, i) => rush(i / 40));
+    const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
     const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : 2000, fill: "both" });
     await hold(2000);
     a.cancel();
@@ -304,10 +300,29 @@ var KOE = (() => {
     await new Promise(ok => (tapped = ok));
     tapped = null;
   }
+  // ---------------- 会話をさかのぼる ----------------
+  //   どこでホイールを回しても・3D の上を指でなぞっても、なめらかに動く（2026/12/28 nitoka「スムーズに戻れない、戻れる時と戻れないときがある」）
+  let gliding = 0, glideTo = 0;
+  const edge = () => $("talk").scrollHeight - $("talk").clientHeight, back = () => edge() - $("talk").scrollTop;
+  const halt = () => { cancelAnimationFrame(gliding); gliding = 0; };
+  const jump = () => { halt(); $("talk").scrollTop = edge(); };
+  function glide(to, ms = 220) {
+    halt();
+    const box = $("talk"), from = box.scrollTop, t0 = performance.now();
+    glideTo = Math.max(0, Math.min(edge(), to));
+    const f = now => {
+      const t = Math.min(1, Math.max(0, now - t0) / ms);
+      box.scrollTop = from + (glideTo - from) * (1 - (1 - t) ** 3);
+      gliding = t < 1 ? requestAnimationFrame(f) : 0;
+    };
+    gliding = requestAnimationFrame(f);
+  }
+  const nudge = d => glide((gliding ? glideTo : $("talk").scrollTop) + d);
+  const canBack = () => S && deck.classList.contains("wait") && !F && !$("logs").classList.contains("on");
   // さわったら：出ている途中なら全部出す。出終わっていたら次へ
   function tap() {
-    const box = $("talk");
-    if (box.scrollHeight - box.scrollTop - box.clientHeight > 24) return box.scrollTo({ top: 1e9, behavior: "smooth" }); // 振り返っていたら、まず今の台詞へ戻る
+    // さかのぼっていたら、まず今の台詞へ戻る。戻る途中でもう一度さわったら、すぐ戻りきる
+    if (back() > 24) return gliding && glideTo >= edge() ? jump() : glide(edge(), 280);
     if (!tapped) return;
     if (typing && typing()) { typing = null; return; }
     const f = tapped;
@@ -476,7 +491,6 @@ var KOE = (() => {
     if (S.opened !== S.act) await wake(t.title);
     else await titled(t.title);
     for (const l of t.lines) await say("安:" + l.t);
-    for (const m of [...$("talk").querySelectorAll(".m")].slice(-t.lines.length)) m.remove(); // 言い分は札に並ぶので、会話のほうからは外す
     await run(t.after);
     VO.warm(t.lines.flatMap(l => l.dive).filter(x => x.startsWith?.("安:")).map(x => x.slice(2)));
     let i = 0;
@@ -864,6 +878,12 @@ var KOE = (() => {
     document.querySelectorAll("#boot .acts button").forEach(b => (b.onclick = () => once(+b.dataset.a)));
     $("eGo").onclick = () => location.reload();
     $("talk").addEventListener("click", tap);
+    addEventListener("wheel", e => {
+      if (!canBack() || e.ctrlKey) return;
+      if ($("talk").contains(e.target)) return halt(); // 会話の上では、ブラウザの動きにまかせる
+      nudge(e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? $("talk").clientHeight : 1));
+    }, { passive: true });
+    $("talk").addEventListener("touchstart", halt, { passive: true });
     $("bPrev").onclick = () => S?.go?.(-1);
     $("bNext").onclick = () => S?.go?.(1);
     deskEvents();
@@ -871,9 +891,17 @@ var KOE = (() => {
     // 写し：さわると次へ、横に動かすと回る
     let p = null;
     const st = $("stage");
-    st.addEventListener("pointerdown", e => { p = { x: e.clientX, x0: e.clientX, moved: false }; st.setPointerCapture(e.pointerId); });
-    st.addEventListener("pointermove", e => { if (!p) return; if (Math.abs(e.clientX - p.x0) > 8) p.moved = true; if (p.moved) SLICE.spin(e.clientX - p.x); p.x = e.clientX; });
-    const up = e => { if (!p) return; SLICE.spin(0, true); if (!p.moved && e.type === "pointerup") tap(); p = null; };
+    // 指で縦に動かしたら、会話をさかのぼる
+    st.addEventListener("pointerdown", e => { halt(); p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, v: 0, way: "" }; st.setPointerCapture(e.pointerId); });
+    st.addEventListener("pointermove", e => {
+      if (!p) return;
+      const dx = Math.abs(e.clientX - p.x0), dy = Math.abs(e.clientY - p.y0);
+      if (!p.way && Math.max(dx, dy) > 8) p.way = dy > dx && e.pointerType !== "mouse" && canBack() ? "talk" : "spin";
+      if (p.way === "spin") SLICE.spin(e.clientX - p.x);
+      if (p.way === "talk") { $("talk").scrollTop -= e.clientY - p.y; p.v = p.v * 0.6 + 0.4 * (e.clientY - p.y) / Math.max(1, e.timeStamp - p.t); }
+      p.x = e.clientX; p.y = e.clientY; p.t = e.timeStamp;
+    });
+    const up = e => { if (!p) return; SLICE.spin(0, true); if (!p.way && e.type === "pointerup") tap(); if (p.way === "talk" && Math.abs(p.v) > 0.1) glide($("talk").scrollTop - p.v * 260, 600); p = null; };
     st.addEventListener("pointerup", up);
     st.addEventListener("pointercancel", up);
     // 一文を横にはらうと、前・次の言い分
@@ -883,6 +911,7 @@ var KOE = (() => {
     addEventListener("keydown", e => {
       if (e.target.closest?.("button") && (e.key === "Enter" || e.key === " ")) return;
       if (e.key === "Enter" || e.key === " ") tap();
+      if (canBack() && (e.key === "ArrowUp" || e.key === "ArrowDown")) nudge(e.key === "ArrowUp" ? -140 : 140);
       if (e.key === "ArrowRight") S?.go?.(1);
       if (e.key === "ArrowLeft") S?.go?.(-1);
       if (e.key === "Escape") { closeFiles(null); $("logs").classList.remove("on"); }
