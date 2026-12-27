@@ -156,9 +156,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #tray { display: none; }
 
 /* 会話：写しは声（大きな字）、師匠は緑のチャット、自分は右 */
-#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #4b382c transparent; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
+#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
 #deck.wait #talk { display: flex; }
 .m { flex: none; transition: opacity .4s; }
+#talk::-webkit-scrollbar { display: none; }
 #talk > :first-child { margin-top: auto; }
 .m.past { opacity: .62; }
 .m.old { opacity: .4; }
@@ -174,7 +175,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .m.you .w { color: var(--o); font-weight: 700; }
 .m.you p { font-size: 20px; font-weight: 700; line-height: 1.6; text-shadow: 0 0 14px #000; }
 .m.you.loud p { font-size: 26px; font-weight: 800; color: #fff; animation: quake .45s steps(6); }
-@keyframes quake { 0% { transform: translate(-7px, 3px); } 25% { transform: translate(6px, -4px); } 50% { transform: translate(-4px, -2px); } 75% { transform: translate(3px, 2px); } }
+@keyframes quake { 0% { transform: translate(-7px, -3px); } 25% { transform: translate(6px, -4px); } 50% { transform: translate(-4px, -2px); } 75% { transform: translate(3px, -1px); } }
 .m.shisho { align-self: flex-start; max-width: 88%; animation: pop .3s var(--ease) both; transform-origin: 0 100%; }
 .m.shisho .w { color: var(--g); opacity: .8; }
 .m.shisho p { background: #0d1f19; border: 1px solid rgba(61,255,168,.34); color: #dcfff0; border-radius: 13px 13px 13px 3px; padding: 7px 13px; font-size: 16px; }
@@ -182,7 +183,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .m.me .w { text-align: right; color: var(--o2); }
 .m.me p { background: rgba(255,122,31,.15); border: 1px solid rgba(255,122,31,.42); border-radius: 13px 13px 3px 13px; padding: 7px 13px; font-size: 16px; }
 .m.note p { font-size: 14px; color: var(--mid); text-align: center; }
-@keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+@keyframes pop { from { opacity: 0; transform: scale(.9); } } /* 下へずらさない（箱からはみ出して、一瞬スクロールバーが出ていた。2026/12/28 nitoka） */
 #nextmark { position: absolute; right: 2px; bottom: -9px; color: var(--o); font-size: 13px; line-height: 1; display: none; pointer-events: none; }
 #deck.wait #nextmark { display: block; animation: nod 1s steps(2) infinite; }
 @keyframes nod { 50% { transform: translateY(4px); } }
