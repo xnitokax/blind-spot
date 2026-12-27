@@ -2,126 +2,64 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <title>BLIND//SPOT ── 三部の試作</title>
-    <!-- 三部の写しの尋問を、一話ぶん遊べる試作（中身は叩き台：設定メモ.md「安藤の一話」）
-         3D の写しは 3d/stage.js（元は tools/3d/stage.src.js）、しくみは js/trial.js、台本は js/trial-ando.js、自由入力は js/ask.js -->
+    <meta name="theme-color" content="#0b0a0a" />
+    <title>BLIND//SPOT 三部の試作</title>
+    <!-- 三部の試作・2つ目（2026/12/27 作り直し）。安藤の一話を、一幕から四幕まで遊べる
+         写し：3d/slice.js（元は tools/3d/slice.src.js）　しくみ：js/koe.js　台本：js/koe-ando.js　見た目：css/koe.css
+         前の試作は trial-old.html -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=BIZ+UDGothic:wght@400;700&family=Dela+Gothic+One&family=DotGothic16&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/trial.css?v=202612260757" />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&family=M+PLUS+1+Code:wght@200;400;500&family=Yomogi&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/koe.css?v=202612270736" />
   </head>
   <body>
     <div id="app">
-      <!-- 背景 -->
-      <div id="bg"><span class="bg-word">BLIND//SPOT</span></div>
-      <!-- 写し（3D）。スライドで回る -->
       <div id="stage"></div>
-      <div id="vignette"></div>
-      <div class="swipe-hint" id="swipeHint">◀ SWIPE ▶</div>
-      <div id="frame"><i></i><i></i><i></i><i></i><span class="fr-tag" id="frTag">SUBJECT</span></div>
-      <div id="stress"><span>緊張</span><div class="st-bar"><i id="stressBar"></i></div><b id="stressN">12</b></div>
-
-      <!-- 上の帯 -->
-      <header id="hud">
-        <div class="addr"><i class="led"></i><span>mind://</span><b id="addrCode">──</b></div>
-        <div class="trace" id="traceBox"><span class="eye">◉</span><span>視線</span><div class="meter"><i id="trace"></i></div><b id="traceN">0%</b></div>
-        <button id="bVoice" type="button" class="ico voice" aria-label="写しの声">声</button>
-        <button id="bSound" type="button" class="ico" aria-label="音">♪</button>
-        <button id="bLog" type="button" class="ico" aria-label="これまでの会話">≡</button>
+      <div id="veil"></div>
+      <header id="top" class="hide">
+        <span class="who"><i>mind://</i>安藤 樹里</span>
+        <div id="gaze"><span>視線</span><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <button id="bLog" type="button">会話</button>
+        <button id="bSnd" type="button">音</button>
       </header>
-      <nav id="minds"></nav>
-
-      <!-- 名札 -->
-      <div id="plate">
-        <div class="pl-code" id="plCode"></div>
-        <div class="pl-name" id="plName"></div>
-        <div class="pl-sync"><span>一致率</span><b id="plSync"></b></div>
-        <div class="pl-human" id="plHuman"><span>RES</span><i></i><i></i><i></i><i></i></div>
-      </div>
-
-      <!-- 先読み（頭の上に浮かぶ） -->
-      <div id="predict"><span class="pr-tag">PREDICT</span><span class="pr-text" id="prText"></span></div>
-
-      <!-- 演出 -->
-      <div id="fx">
-        <div id="flash"></div>
-        <div id="cutin">
-          <div class="ci-dim"></div>
-          <div class="ci-black"></div>
-          <div class="band"><span class="ci-who" id="ciWho">YOU</span><b id="ciName"></b><span class="ci-cmd">&gt; overlay --evidence</span></div>
-          <div class="ci-word">OVERLAY</div>
+      <div id="lies"></div>
+      <section id="deck" class="hide">
+        <div id="rail"></div>
+        <div id="text"><div id="who"></div><p id="line"></p><i id="nextmark"></i></div>
+        <div id="opts"></div>
+        <div id="hands">
+          <button id="hDive" type="button">潜る</button>
+          <button id="hShow" type="button">重ねる</button>
+          <button id="hHint" type="button">師匠</button>
         </div>
-        <div id="stamp"><i class="st-burst"></i><div><b id="stampMain"></b><span id="stampSub"></span></div></div>
-        <div id="toasts"></div>
-      </div>
-
-      <!-- 下の操作 -->
-      <section id="panel">
-        <div id="testimony">
-          <div class="ts-head"><span class="ts-tag">OUTPUT</span><b id="tsTitle"></b><span id="tsNeed"></span><span id="tsCount"></span><button id="tsAgain" type="button" aria-label="証言をもう一度聞く">↻ もう一度</button></div>
-          <div class="ts-body">
-            <button id="prev" type="button" class="nav" aria-label="前の一文">‹</button>
-            <p id="tsLine"></p>
-            <button id="next" type="button" class="nav" aria-label="次の一文">›</button>
-          </div>
-          <div class="ts-dots" id="tsDots"></div>
-        </div>
-
-        <div id="dialog">
-          <div class="dl-who" id="dlWho"></div>
-          <p class="dl-text" id="dlText"></p>
-          <i class="dl-next" id="dlNext">▼</i>
-        </div>
-
-        <div id="actions">
-          <button id="aPress" type="button" class="act press"><span><strong>潜る</strong><small>DIVE</small></span></button>
-          <button id="aShow" type="button" class="act show"><span><strong>重ねる</strong><small>OVERLAY</small></span></button>
-          <button id="aRec" type="button" class="act sub"><span><strong>記録</strong><small>FILES</small></span><em id="recN">0</em></button>
-          <button id="aMemo" type="button" class="act sub"><span><strong>メモ</strong><small>NOTES</small></span><em id="memoN">0</em></button>
-        </div>
-        <div id="chips"></div>
-        <form id="prompt" autocomplete="off">
-          <label for="q" id="ps1">you&gt;</label>
-          <input id="q" placeholder="写しに聞く（自由に打てる）" enterkeyhint="send" />
-          <button type="submit" aria-label="聞く">↵</button>
-        </form>
       </section>
-
-      <!-- 記録・メモ -->
-      <div id="sheet">
-        <div class="sh-in">
-          <div class="sh-head"><b id="shTitle"></b><div class="sh-tabs" id="shTabs"></div><button type="button" id="shClose" class="ico">×</button></div>
-          <div id="tray"><div class="slot" data-i="0"></div><span>＋</span><div class="slot" data-i="1"></div></div>
-          <div class="sh-body" id="shBody"></div>
-          <div class="sh-foot" id="shFoot"></div>
-        </div>
-      </div>
-
-      <!-- これまでの会話 -->
-      <div id="backlog"><div class="bl-in"><div class="sh-head"><b>これまでの会話</b><button type="button" id="blClose" class="ico">×</button></div><div class="bl-body" id="blBody"></div></div></div>
-
-      <!-- 最初の画面 -->
-      <div id="boot">
-        <div class="bt-in">
-          <div class="bt-logo">BLIND<i>//</i><br />SPOT</div>
-          <div class="bt-sub">三部 試作 ── 安藤の一話</div>
-          <pre class="bt-log" id="btLog"></pre>
-          <button type="button" id="btGo">接続する</button>
-          <div class="bt-note">タップで接続（音が出ます）</div>
-          <div class="bt-credit" id="btCredit"></div>
-        </div>
-      </div>
+      <div id="lay"><p class="li"></p><p class="ev"></p><div class="bar"></div></div>
+      <section id="files">
+        <div id="fHead"><div id="fQ"></div><button id="fX" type="button">閉じる</button></div>
+        <div id="fTabs"></div>
+        <div id="desk"><div id="turn"></div></div>
+        <div id="fFoot"><div id="fSrc"></div><button id="fGo" type="button"></button></div>
+      </section>
+      <section id="logs"><div class="lh"><span>会話</span><button id="lX" type="button">閉じる</button></div><div class="lb" id="lB"></div></section>
+      <div id="caught"><p>見返された。<br />回線を切られる。</p><button id="cGo" type="button">つなぎ直す</button></div>
+      <div id="card"><i></i><b></b></div>
+      <section id="end"><ol id="eL"></ol><p>試作はここまで。</p><button id="eGo" type="button">はじめに戻る</button></section>
+      <section id="boot">
+        <h1>BLIND<br /><em>//</em>SPOT</h1>
+        <div class="sub">三部の試作　安藤 樹里</div>
+        <button class="go" id="bGo" type="button">接続する</button>
+        <div class="acts"><button type="button" data-a="0">一幕から</button><button type="button" data-a="1">二幕</button><button type="button" data-a="2">三幕</button><button type="button" data-a="3">四幕</button></div>
+        <div class="credit">音が出ます。ローズの音：jRhodes3c（Jeffrey Learman）</div>
+      </section>
     </div>
-    <script src="3d/stage.js?v=202612260757"></script>
-    <script src="js/ask.js?v=202612260757"></script>
-    <script src="voice/trial/index.js?v=202612260757"></script>
-    <script src="js/bgm.js?v=202612260757"></script>
-    <script src="js/sfx-list.js?v=202612260757"></script>
-    <script src="js/sfx.js?v=202612260757"></script>
-    <script src="js/trial.js?v=202612260757"></script>
-    <script src="js/trial-ando.js?v=202612260757"></script>
-    <script>TRIAL.boot(TRIAL_ANDO);</script>
+    <script src="3d/slice.js?v=202612270736"></script>
+    <script src="js/bgm.js?v=202612270736"></script>
+    <script src="js/sfx-list.js?v=202612270736"></script>
+    <script src="js/sfx.js?v=202612270736"></script>
+    <script src="js/koe-ando.js?v=202612270736"></script>
+    <script src="js/koe.js?v=202612270736"></script>
+    <script>KOE.boot(KOE_ANDO);</script>
   </body>
 </html>
