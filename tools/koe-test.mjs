@@ -41,7 +41,7 @@ const res = await p.evaluate(async ({ from, all }) => {
     if ($("#line").scrollWidth > $("#line").clientWidth + 1) out.wrap++;
     if ($("#files").classList.contains("on")) { if (!$("#fTabs").children[1]) $("#fGo").click(); continue; }
     if ($("#caught").classList.contains("on")) { $("#cGo").click(); out.caught = 1; continue; }
-    if (vis("wait")) { $("#text").click(); continue; }
+    if (vis("wait")) { $("#talk").click(); continue; }
     const line = $("#line").getAttribute("aria-label");
     const step = flat.find(([k, t]) => (k === "test" ? vis("exam") && t.lines.some(l => l.t === line) : (k === "point" ? vis("asking") : vis("choosing")) && t.q === line));
     if (!step) continue;

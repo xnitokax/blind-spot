@@ -35,6 +35,7 @@ const P = {
   uDim: { value: 1 },
   uGlow: { value: new THREE.Vector2(0.5, 0.6) },
   uPx: { value: new THREE.Vector2(1, 1) },
+  uBand: { value: 0.2 }, // うしろの斜めの帯の濃さ（鮮明になるほど濃い）
 };
 const st = { frozen: 0, camZ: 5.1, camZGoal: 5.1, lookY: 1.27, lookYGoal: 1.27, bow: 0, bowGoal: 0, shake: 0, shakeGoal: 0, stare: 0, stareGoal: 0, yaw: 0, vel: 0, drag: false, last: 0, vx: 0, vy: 0, back: null, calm: "idle_neutral" };
 let renderer, scene, camera, root, mixer, model, target, post, postCam, el;
@@ -103,7 +104,7 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 const POST = `
-  uniform sampler2D tMap; uniform float uTime, uShear, uSeed, uDim; uniform vec2 uGlow, uPx;
+  uniform sampler2D tMap; uniform float uTime, uShear, uSeed, uDim; uniform vec2 uGlow, uPx; uniform float uBand;
   varying vec2 vUv;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   void main() {
@@ -127,6 +128,14 @@ const POST = `
     // 背景：ほとんど黒。写しのうしろに、ごく薄い暖かい光
     vec2 b = (vUv - uGlow) * vec2(uPx.y / uPx.x, 1.0);
     vec3 bg = vec3(0.030, 0.027, 0.026) + vec3(0.062, 0.027, 0.009) * exp(-dot(b, b) * 7.0);
+    // うしろを斜めに横切る帯と、細い斜線
+    vec2 q = (vUv - uGlow) * vec2(uPx.y / uPx.x, 1.0);
+    float along = q.x * 0.99 + q.y * 0.14, acr = q.y - q.x * 0.14 + 0.03, aa = uPx.y * 1.2;
+    float fade_ = smoothstep(0.95, 0.1, abs(along));
+    float band = smoothstep(0.105 + aa, 0.105, abs(acr)) + (smoothstep(aa * 1.6, aa * 0.6, abs(abs(acr) - 0.118)));
+    float hatch = 0.55 + 0.45 * step(0.5, fract((q.x + q.y * 0.5) * 34.0 - uTime * 0.12));
+    bg += vec3(0.62, 0.20, 0.035) * band * hatch * fade_ * uBand;
+    bg += vec3(0.05, 0.02, 0.007) * smoothstep(0.93, 1.0, fract((q.x + q.y * 0.47) * 15.0)) * (0.4 + 0.6 * vUv.y);
     c = bg * (1.0 - a.a) + c;
     c *= uDim;
     c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
@@ -180,6 +189,18 @@ async function init(container) {
     if (o.isBone && /Neck$/.test(o.name)) neck = o;
     if (o.isBone && /Spine2$/.test(o.name)) spine = o;
   });
+  // 写しのまわりを、ゆっくり昇る光の粒
+  const cnt = 130, pos = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) { const a = Math.random() * 6.283, d = 0.35 + Math.random() * 0.75; pos.set([Math.cos(a) * d, Math.random() * 1.5, Math.sin(a) * d], i * 3); }
+  const pg = new THREE.BufferGeometry();
+  pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(pg, new THREE.ShaderMaterial({
+    uniforms: { uTime: U.uTime, uPr: { value: renderer.getPixelRatio() } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime, uPr; varying float vA; void main(){ vec3 p = position; p.y = 0.45 + mod(p.y + uTime * (0.03 + 0.05 * fract(position.x * 91.7)), 1.5); vA = smoothstep(0.45, 0.8, p.y) * smoothstep(1.95, 1.5, p.y) * (0.35 + 0.65 * fract(position.z * 57.3)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); gl_PointSize = uPr * (1.4 + 2.0 * fract(position.x * 33.1)); }`,
+    fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(vec3(1.0, 0.5, 0.16), vA); }`,
+  }));
+  pts.frustumCulled = false;
+  scene.add(pts);
   mixer = new THREE.AnimationMixer(model);
   resize();
   await play(st.calm, 0);
@@ -225,6 +246,7 @@ const show = (ms = 2200) => tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms);
 const top = v => { tw.top = (tw.top || 0) + 1; U.uTop.value = v; };
 const hide = (ms = 2600) => tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms);
 function res(r) {
+  P.uBand.value = 0.16 + 0.34 * r;
   U.uA.value = U.uB.value = r;
 }
 const freeze = ms => (st.frozen = performance.now() + ms);
@@ -240,6 +262,7 @@ async function cut(r, big = 1) {
   await new Promise(k => setTimeout(k, 420));
   U.uSweep.value = 0.55;
   U.uB.value = r;
+  tween("band", v => (P.uBand.value = v), 1, 0.16 + 0.34 * r, 1300);
   U.uEdge.value = 1;
   await tween("sweep", v => (U.uSweep.value = v), 0.55, 1.95, 1500);
   U.uA.value = r;
@@ -269,6 +292,13 @@ function stare() {
   U.uWave.value = 0.5;
   tween("wave", v => (U.uWave.value = v), 0.5, 0, 1200);
   setTimeout(() => { st.stareGoal = 0; zoom(false); }, 1500);
+}
+// びくっとする：横に一瞬ずれて、線が乱れる
+function jolt() {
+  P.uSeed.value = Math.random() * 90 + 1;
+  tween("shear", v => (P.uShear.value = v), 0.13, 0, 420);
+  U.uWave.value = 0.55;
+  tween("wave", v => (U.uWave.value = v), 0.55, 0, 900);
 }
 function spin(dx, end) {
   st.last = performance.now();
@@ -320,4 +350,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { init, show, hide, top, res, freeze, cut, mood, stare, zoom, spin, view, dim, get wave() { return U.uWave.value; } };
+window.SLICE = { init, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; } };

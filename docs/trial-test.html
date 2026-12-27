@@ -4,38 +4,50 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#0b0a0a" />
+    <meta name="theme-color" content="#0b0908" />
     <title>BLIND//SPOT 三部の試作</title>
     <!-- 三部の試作・2つ目（2026/12/27 作り直し）。安藤の一話を、一幕から四幕まで遊べる
          写し：3d/slice.js（元は tools/3d/slice.src.js）　しくみ：js/koe.js　台本：js/koe-ando.js　見た目：css/koe.css
          前の試作は trial-old.html -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&family=M+PLUS+1+Code:wght@200;400;500&family=Yomogi&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/koe.css?v=202612270736" />
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&family=M+PLUS+1+Code:wght@400;500;700;800&family=Yomogi&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/koe.css?v=202612270823" />
   </head>
   <body>
     <div id="app">
       <div id="stage"></div>
       <div id="veil"></div>
+      <div id="frame" class="hide"><i></i><i></i><i></i><i></i></div>
       <header id="top" class="hide">
-        <span class="who"><i>mind://</i>安藤 樹里</span>
-        <div id="gaze"><span>視線</span><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <button id="bLog" type="button">会話</button>
+        <span class="addr">mind://<b id="tCode"></b></span>
+        <div id="link" aria-label="回線"><span>回線</span><i></i><i></i><i></i><i></i><i></i></div>
+        <button id="bVo" type="button">声</button>
         <button id="bSnd" type="button">音</button>
+        <button id="bLog" type="button">会話</button>
       </header>
       <div id="lies"></div>
+      <div id="pre"><small>先読み<b id="pP"></b></small><span id="pT"></span></div>
+      <div id="pin"><small>保留</small><b></b></div>
+      <div id="paper"><div class="real"><small>本物のメモ</small><b></b></div><div class="mine"><small>いま書いた字</small><b></b></div></div>
+      <div id="plate" class="hide"><span class="tag" id="plRole"></span><h2 id="plName"></h2><div class="seg" id="plSeg"></div></div>
       <section id="deck" class="hide">
-        <div id="rail"></div>
-        <div id="text"><div id="who"></div><p id="line"></p><i id="nextmark"></i></div>
+        <div id="panel">
+          <div class="ph"><span id="pTag">言い分</span><span id="pTitle"></span><span id="pN"></span></div>
+          <div class="pb"><button id="bPrev" class="nav" type="button" aria-label="前の言い分">‹</button><p id="line"></p><button id="bNext" class="nav" type="button" aria-label="次の言い分">›</button></div>
+          <div id="rail"></div>
+        </div>
+        <div id="talk"></div>
+        <i id="nextmark">▼</i>
         <div id="opts"></div>
         <div id="hands">
-          <button id="hDive" type="button">潜る</button>
-          <button id="hShow" type="button">重ねる</button>
-          <button id="hHint" type="button">師匠</button>
+          <button id="hDive" type="button"><span>潜る<small>問いつめる</small></span></button>
+          <button id="hShow" type="button"><span>重ねる<small>証拠をぶつける</small></span></button>
+          <button id="hHint" type="button"><span>師匠<small>相談する</small></span></button>
         </div>
       </section>
-      <div id="lay"><p class="li"></p><p class="ev"></p><div class="bar"></div></div>
+      <div id="cut"><div class="bk"></div><div class="band"><small></small><b></b></div><p class="to"></p></div>
+      <div id="lay"><div class="slash"></div><p class="li a"></p><p class="li b"></p><div class="bar"></div></div>
       <section id="files">
         <div id="fHead"><div id="fQ"></div><button id="fX" type="button">閉じる</button></div>
         <div id="fTabs"></div>
@@ -43,23 +55,24 @@
         <div id="fFoot"><div id="fSrc"></div><button id="fGo" type="button"></button></div>
       </section>
       <section id="logs"><div class="lh"><span>会話</span><button id="lX" type="button">閉じる</button></div><div class="lb" id="lB"></div></section>
-      <div id="caught"><p>見返された。<br />回線を切られる。</p><button id="cGo" type="button">つなぎ直す</button></div>
+      <div id="caught"><p>回線が、切れた。</p><button id="cGo" type="button">つなぎ直す</button></div>
       <div id="card"><i></i><b></b></div>
       <section id="end"><ol id="eL"></ol><p>試作はここまで。</p><button id="eGo" type="button">はじめに戻る</button></section>
       <section id="boot">
-        <h1>BLIND<br /><em>//</em>SPOT</h1>
+        <div class="logo"><h1>BLIND<br /><em>//</em>SPOT</h1></div>
         <div class="sub">三部の試作　安藤 樹里</div>
         <button class="go" id="bGo" type="button">接続する</button>
         <div class="acts"><button type="button" data-a="0">一幕から</button><button type="button" data-a="1">二幕</button><button type="button" data-a="2">三幕</button><button type="button" data-a="3">四幕</button></div>
-        <div class="credit">音が出ます。ローズの音：jRhodes3c（Jeffrey Learman）</div>
+        <div class="credit" id="bCr"></div>
       </section>
     </div>
-    <script src="3d/slice.js?v=202612270736"></script>
-    <script src="js/bgm.js?v=202612270736"></script>
-    <script src="js/sfx-list.js?v=202612270736"></script>
-    <script src="js/sfx.js?v=202612270736"></script>
-    <script src="js/koe-ando.js?v=202612270736"></script>
-    <script src="js/koe.js?v=202612270736"></script>
+    <script src="3d/slice.js?v=202612270823"></script>
+    <script src="js/bgm.js?v=202612270823"></script>
+    <script src="js/sfx-list.js?v=202612270823"></script>
+    <script src="js/sfx.js?v=202612270823"></script>
+    <script src="voice/koe/index.js?v=202612270823"></script>
+    <script src="js/koe-ando.js?v=202612270823"></script>
+    <script src="js/koe.js?v=202612270823"></script>
     <script>KOE.boot(KOE_ANDO);</script>
   </body>
 </html>

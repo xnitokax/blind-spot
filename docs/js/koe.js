@@ -7,7 +7,11 @@
 //    合うと、言い分が線で消され、写しが描き直されて鮮明になる。写しは次の言い分を作り直す（逆転裁判の学び.md の2）
 //      消された言い分は、画面に積もっていく。最後に、本当だったものだけ線が外れる
 //      （「BREAK」の字・崩した数・緊張の目盛り・自由入力は、なくした）
-//    外すと、写しに見返される（視線）。6つで回線を切られ、同じところからつなぎ直す
+//    先読み：写しは「次に重ねてくる記録」を当てにきている。当たっている記録では、崩せない。外れた所（予測の外）を突く
+//    外すと、写しに見返されて、回線が1本細くなる。5本なくなると切れて、同じところからつなぎ直す
+//      （前は「視線」の目盛り。2026/12/27 nitoka「視線もよく分からん」で、電波の強さの形に変えた）
+//    写しは声と大きな字、師匠は緑のチャット（本編の safehouse と同じ。声はなし：同日 nitoka「師匠はチャットでやり取りしてるからいらんかな」）
+//    重ねるときに、証拠のどこかを選ぶしくみは絶対採用（同日 nitoka「システムの選択システムは絶対採用。」「重ねるって文字じゃなくて、証拠のどこを選ぶのかって話ね」）
 //    「師匠」＝つぶやき。1・2回目は独り言、3回目から本当のヒント（2026/12/10 nitoka）
 // =========================================================
 var KOE = (() => {
@@ -22,7 +26,7 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, bus, player, files, synth, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    let ac, master, bus, player, files, synth, bare, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.62; // 曲は、効果音より後ろに
     return {
       start(stage) {
@@ -30,11 +34,18 @@ var KOE = (() => {
         try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
         master = ac.createGain();
         master.gain.value = on ? 1 : 0;
-        master.connect(ac.destination);
+        // 声・曲・効果音が重なっても、割れないように
+        const lim = ac.createDynamicsCompressor();
+        lim.threshold.value = -5;
+        lim.knee.value = 3;
+        lim.ratio.value = 14;
+        lim.attack.value = 0.002;
+        lim.release.value = 0.12;
+        master.connect(lim).connect(ac.destination);
         bus = ac.createGain();
         bus.gain.value = LEVEL;
         bus.connect(master);
-        player = BGM.create(ac, bus, "layers");
+        player = BGM.create(ac, bus, D.song);
         player.setStage?.(stage * 3);
         files = SFX.player(ac, master);
         files.preload();
@@ -43,15 +54,74 @@ var KOE = (() => {
       play(k) { if (ac && on) files.play(SFX.fileOf(k)) || synth[k]?.(); },
       stage(x) { player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
       music(v, sec = 0.9) { vol = v; if (ac) bus.gain.setTargetAtTime(LEVEL * v, ac.currentTime, sec); },
+      // 最後：飾りが取れて、同じ節がピアノ一本になる
+      async bare(url) {
+        if (!ac) return;
+        const b = await fetch(url).then(r => r.arrayBuffer()).then(a => ac.decodeAudioData(a)).catch(() => null);
+        if (!b) return;
+        bare = ac.createBufferSource();
+        bare.buffer = b;
+        bare.loop = true;
+        bare.connect(master);
+        bare.start();
+      },
+      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); }, // 写しが話すあいだ、曲を少し下げる
+      get ac() { return ac; },
+      get out() { return master; },
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
       toggle() { on = !on; localStorage.setItem("uzu-muted", on ? "0" : "1"); if (ac) master.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.1); return on; },
       get on() { return on; },
     };
   })();
 
+  // ---------------- 写しの声（VOICEVOX で前もって作った音。tools/voice/koe.mjs） ----------------
+  //   言い分が消えるたびに、棒読み → 人の話し方になり、こもった音も晴れていく
+  const VO = (() => {
+    const list = new Set(window.KOE_VOICE?.list || []), bufs = new Map();
+    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0;
+    const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
+    const key = text => `${hash(text)}_${S.lies}`;
+    const load = k => {
+      if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => null));
+      return bufs.get(k);
+    };
+    const stop = () => { turn++; if (now) { try { now.stop(); } catch {} now = null; SND.duck(1); } };
+    return {
+      get on() { return on; },
+      // これから言いそうな台詞を、先に読んでおく
+      warm(texts) { if (SND.ac && on && !FAST) for (const t of texts) { const k = key(t); if (list.has(k)) load(k); } },
+      async play(text) {
+        stop();
+        const k = key(text), id = turn, ac = SND.ac;
+        if (!ac || !on || !SND.on || FAST || !list.has(k)) return;
+        const b = await load(k);
+        if (!b || id !== turn) return;
+        const src = ac.createBufferSource(), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(), g = ac.createGain(), t = S.lies / S.total;
+        src.buffer = b;
+        lo.type = "lowpass";
+        lo.frequency.value = 2300 * Math.pow(5.2, t);
+        hi.type = "highpass";
+        hi.frequency.value = 380 - 300 * t;
+        g.gain.value = 0.68 - 0.08 * t;
+        src.connect(lo).connect(hi).connect(g).connect(SND.out);
+        src.start();
+        now = src;
+        SND.duck(0.6);
+        src.onended = () => { if (now === src) { now = null; SND.duck(1); } };
+      },
+      stop,
+      toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) stop(); return on; },
+    };
+  })();
+
   // ---------------- 一文を出す ----------------
   const deck = $("deck");
-  const mode = m => { for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m); };
+  const mode = m => {
+    if (m === "wait" && !deck.classList.contains("wait")) $("talk").innerHTML = "";
+    for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m);
+    $("frame").classList.toggle("tight", m === "exam" || m === "asking");
+    if (m !== "exam" && m !== "asking" && !S?.showPre) predict(null);
+  };
   let typing = null, tapped = null;
   // 言葉の途中で折り返さないように、ひとかたまりごとに分ける
   const seg = window.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
@@ -73,32 +143,47 @@ var KOE = (() => {
     el.innerHTML = "";
     for (const w of phrases(text)) { const s = document.createElement("span"); s.textContent = w; el.append(s); }
   }
-  function put(voice, who, text) {
-    $("text").dataset.v = voice;
-    $("who").textContent = who;
-    const p = $("line");
-    p.setAttribute("aria-label", text);
-    p.textContent = "";
-    const step = FAST ? 0 : voice === "you" ? 34 : 24;
+  // 札の一文（言い分・問い）
+  function put(tag, title, text) {
+    $("pTag").textContent = tag;
+    $("pTitle").textContent = title || "";
+    $("line").setAttribute("aria-label", text);
+    words($("line"), text);
+  }
+  // 会話を一つ足す。前の会話は、薄くなって上へ送られる
+  function bubble(v, who, text) {
+    const m = document.createElement("div"), w = document.createElement("span"), p = document.createElement("p");
+    m.className = "m " + v + (v === "you" && /！/.test(text) ? " loud" : "");
+    w.className = "w";
+    w.textContent = who;
+    if (who) m.append(w);
+    m.append(p);
+    return [m, p];
+  }
+  function talk(v, who, text) {
+    const [m, p] = bubble(v, who, text), box = $("talk");
+    for (const x of box.children) x.classList.add("past");
+    while (box.children.length > 4) box.firstChild.remove();
+    box.append(m);
+    const step = FAST ? 0 : v === "you" ? 38 : 20;
     let t = 0;
     for (const w of phrases(text)) {
-      const box = document.createElement("span");
+      const s = document.createElement("span");
       for (const ch of w) {
         const b = document.createElement("b");
         b.textContent = ch;
         b.style.animationDelay = t + "ms";
-        box.append(b);
+        s.append(b);
         t += /[、。,.？！?!]/.test(ch) ? step * 5 : ch === "…" ? step * 4 : step;
       }
-      p.append(box);
+      p.append(s);
     }
-    const end = performance.now() + t + 120;
+    const end = performance.now() + t + 60;
     typing = () => {
       if (performance.now() >= end) return false;
       p.querySelectorAll("b").forEach(b => { b.style.animation = "none"; b.style.opacity = 1; });
       return true;
     };
-    return t;
   }
   function parse(raw) {
     const k = raw[0], [v, w] = VOICE[k], body = raw.slice(2).replace(/\{handle\}/g, handle());
@@ -108,7 +193,9 @@ var KOE = (() => {
     const { v, who, text } = parse(raw);
     S.log.push([v, who, text]);
     mode("wait");
-    put(v, who, text);
+    talk(v, who, text);
+    v === "you" ? VO.play(raw.slice(2)) : VO.stop();
+    if (v === "you" && /！/.test(text)) SLICE.jolt();
     await new Promise(ok => (tapped = ok));
     tapped = null;
   }
@@ -134,7 +221,7 @@ var KOE = (() => {
   const resOf = n => 0.06 + 0.94 * Math.pow(n / S.total, 1.1);
   function stackLie(text, still) {
     const p = document.createElement("p"), s = document.createElement("span");
-    s.textContent = text;
+    for (const w of phrases(text)) { const u = document.createElement("u"); u.textContent = w; s.append(u); }
     p.append(s);
     p.dataset.t = text;
     if (still) p.style.animation = "none";
@@ -144,54 +231,98 @@ var KOE = (() => {
   }
   const anim = (el, kf, ms, easing = "ease", delay = 0) => el.animate(kf, { duration: FAST ? 1 : ms, delay: FAST ? 0 : delay, easing, fill: "both" }).finished;
   async function strike(text) {
-    const lay = $("lay"), li = lay.querySelector(".li"), ev = lay.querySelector(".ev"), bar = lay.querySelector(".bar");
+    const lay = $("lay"), [a, b] = lay.querySelectorAll(".li"), bar = lay.querySelector(".bar"), slash = lay.querySelector(".slash");
+    const deg = -Math.atan2(28, Math.min(innerWidth - 36, 900)) * 57.3;
     deck.classList.add("hide");
-    ev.textContent = "";
-    words(li, text);
+    $("plate").classList.add("hide");
+    VO.stop();
+    words(a, text);
+    words(b, text);
     lay.classList.add("on");
     SND.hush(2500);
     SND.play("break"); // 1.0秒で、いちばん大きく鳴る（逆回しで吸いこんで、落ちる）
     SLICE.freeze(FAST ? 1 : 1500);
-    SLICE.dim(0.55, FAST ? 1 : 800);
-    anim(li, [{ opacity: 0, letterSpacing: ".12em" }, { opacity: 1, letterSpacing: "0em" }], 700, "cubic-bezier(.2,.7,.1,1)");
-    await anim(bar, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 1000, "cubic-bezier(.7,0,.9,.4)");
+    SLICE.dim(0.5, FAST ? 1 : 800);
+    for (const x of [a, b]) anim(x, [{ opacity: 0, transform: "scale(1.12)" }, { opacity: 1, transform: "none" }], 700, "cubic-bezier(.2,.7,.1,1)");
+    bar.style.rotate = slash.style.rotate = deg + "deg";
+    await anim(bar, [{ scale: "0 1" }, { scale: "1 1" }], 1000, "cubic-bezier(.8,0,.9,.4)");
+    // 線に沿って、斜めに切れて、ずれて落ちる
     const r = resOf(++S.lies);
     SLICE.dim(1, FAST ? 1 : 200);
     const done = SLICE.cut(r, S.lies === S.total ? 1.25 : 1);
     SLICE.mood(S.lies === S.total ? "final" : S.cry ? "cry" : "hurt");
     SND.stage(S.lies / S.total);
     setTimeout(() => SND.play("human"), FAST ? 1 : 250);
-    anim(li, [{ transform: "scaleY(1)", opacity: 1 }, { transform: "scaleY(0)", opacity: 1 }], 190, "cubic-bezier(.6,0,1,.6)");
-    anim(bar, [{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-34vh)" }], 900, "cubic-bezier(.3,0,.2,1)", 260);
+    anim(slash, [{ scale: "1 .02", opacity: 1 }, { scale: "1 1", opacity: 0.9, offset: 0.25 }, { scale: "1 0", opacity: 0.9 }], 420, "cubic-bezier(.2,.8,.2,1)");
+    anim(a, [{ transform: "none", opacity: 1 }, { transform: "translate(-26px,-12px)", opacity: 1, offset: 0.35 }, { transform: "translate(-70px,-46px)", opacity: 0 }], 900, "cubic-bezier(.1,.8,.3,1)");
+    anim(b, [{ transform: "none", opacity: 1 }, { transform: "translate(26px,14px)", opacity: 1, offset: 0.35 }, { transform: "translate(70px,90px) rotate(4deg)", opacity: 0 }], 900, "cubic-bezier(.1,.8,.3,1)");
+    anim(bar, [{ opacity: 1 }, { opacity: 0 }], 500, "ease", 260);
     await wait(900);
     stackLie(text);
+    plate(true);
+    $("plate").classList.remove("hide");
     if (!FAST) await done; else await wait(30);
     lay.classList.remove("on");
-    for (const x of [li, ev, bar]) x.getAnimations().forEach(a => a.cancel());
+    for (const x of [a, b, bar, slash]) x.getAnimations().forEach(y => y.cancel());
     deck.classList.remove("hide");
   }
-  // 記録を、言い分に重ねる
-  async function overlay(evText, liText) {
-    const lay = $("lay"), li = lay.querySelector(".li"), ev = lay.querySelector(".ev"), bar = lay.querySelector(".bar");
+  // 名札：言い分が一つ消えるごとに、目盛りが一つ点く
+  function plate(fresh) {
+    $("plSeg").innerHTML = "";
+    for (let i = 0; i < S.total; i++) {
+      const x = document.createElement("i");
+      x.className = i < S.lies ? "on" + (fresh && i === S.lies - 1 ? " new" : "") : "";
+      $("plSeg").append(x);
+    }
+  }
+  // 記録を、言い分に重ねる：斜めの帯で切りこむ（2026/12/22 nitoka「あの突きつけるのカットインとかよかった」）
+  //   当たると、先読みが「予測の外」に変わる。先読みされていた記録だと「予測どおり」
+  async function overlay(act, liText, good) {
+    const el = $("cut"), band = el.querySelector(".band"), to = el.querySelector(".to"), guess = S.guess && S.guess === act.f;
     deck.classList.add("hide");
-    words(li, liText || "");
-    words(ev, evText);
-    bar.style.opacity = 0;
-    lay.classList.add("on");
+    band.querySelector("small").textContent = handle();
+    words(band.querySelector("b"), act.text);
+    words(to, liText || "");
+    el.classList.add("on");
     SND.play("show");
-    SLICE.dim(0.42, FAST ? 1 : 400);
-    SLICE.zoom(true, 0.84);
-    anim(li, [{ opacity: 0 }, { opacity: 1 }], 300);
-    if (liText) anim(li, [{ transform: "translateY(0)", opacity: 1 }, { transform: "translateY(38px)", opacity: 0.32 }], 420, "cubic-bezier(.2,.7,.1,1)", 560);
-    await anim(ev, [{ transform: "translateY(-120px)", opacity: 0 }, { transform: "translateY(-34px)", opacity: 1 }], 640, "cubic-bezier(.6,0,.1,1)");
-    await wait(700);
-    await anim(lay, [{ opacity: 1 }, { opacity: 0 }], 260);
-    lay.classList.remove("on");
-    bar.style.opacity = "";
-    for (const x of [lay, li, ev]) x.getAnimations().forEach(a => a.cancel());
+    SLICE.freeze(FAST ? 1 : 900);
+    SLICE.zoom(true, 0.8);
+    anim(el.querySelector(".bk"), [{ opacity: 0 }, { opacity: 1 }], 160);
+    if (liText) anim(to, [{ opacity: 0, transform: "translateX(40px)" }, { opacity: 1, transform: "none" }], 420, "cubic-bezier(.1,.8,.1,1)", 220);
+    await anim(band, [{ translate: "-110% 0" }, { translate: "0 0" }], 300, "cubic-bezier(.1,.9,.2,1)");
+    await wait(850);
+    if (S.guess) {
+      const pre = $("pre");
+      pre.classList.add("on", good ? "out" : guess ? "same" : "x");
+      if (good) { $("pT").textContent = "予測の外"; SND.play("blind"); SLICE.jolt(); }
+      else if (guess) $("pT").textContent = "予測どおり";
+      if (good || guess) el.style.zIndex = 3;
+    }
+    const w = wait(S.guess && (good || guess) ? 800 : 0);
+    await anim(band, good ? [{ scale: "1 1" }, { scale: "1 .01" }] : [{ translate: "0 0" }, { translate: "110% 0" }], 260, "cubic-bezier(.7,0,.9,.3)");
+    el.classList.remove("on");
+    el.style.zIndex = "";
+    for (const x of [band, to, el.querySelector(".bk")]) x.getAnimations().forEach(y => y.cancel());
+    await w;
+    predict(null);
     SLICE.zoom(false);
-    SLICE.dim(1, FAST ? 1 : 500);
     deck.classList.remove("hide");
+  }
+  // 先読み：写しが当てにきている次の一手。正解の記録は、出さない（＝いつも予測の外）
+  function predict(t, line = 0) {
+    const pre = $("pre");
+    pre.className = "";
+    S.guess = null;
+    if (!t) return;
+    const bad = new Set(t.ans.map(a => a.f)), near = Object.keys(t.near || {}).map(k => k.split("|"));
+    const own = near.filter(k => k.length === 3 && +k[0] === line).map(k => k[1]), rest = near.map(k => (k.length === 3 ? k[1] : k[0]));
+    const c = [...new Set([...own, ...rest, ...S.files])].filter(f => S.files.includes(f) && !bad.has(f));
+    if (!c.length) return;
+    S.guess = c[line % c.length];
+    const [hi, lo] = D.sync, n = hi + (lo - hi) * (S.lies / S.total) - ((line * 7) % 5);
+    $("pP").textContent = Math.round(n) + "%";
+    $("pT").textContent = D.files[S.guess].name;
+    pre.classList.add("on");
   }
   // 本当だったと分かる：線が外れる
   async function truth(text) {
@@ -203,26 +334,31 @@ var KOE = (() => {
     await wait(2600);
   }
 
-  // ---------------- 視線 ----------------
-  function gaze(n) {
-    S.gaze = n;
-    document.querySelectorAll("#gaze i").forEach((x, i) => x.classList.toggle("on", i < n));
+  // ---------------- 回線（外すと1本ずつ細くなる） ----------------
+  const LINK = 5;
+  function link(n, hit) {
+    S.link = n;
+    const box = $("link");
+    box.classList.toggle("low", n <= 2);
+    box.classList.toggle("hit", !!hit);
+    box.querySelectorAll("i").forEach((x, i) => { x.classList.toggle("off", i >= n); x.classList.toggle("gone", !!hit && i === n); });
   }
   async function miss(list) {
     SND.play("miss");
     SLICE.stare();
-    gaze(S.gaze + 1);
-    if (S.gaze >= 6) {
+    link(S.link - 1, true);
+    if (S.link <= 0) {
       SND.music(0, 0.1);
-      await wait(1100);
+      await wait(900);
       $("caught").classList.add("on");
       await new Promise(ok => ($("cGo").onclick = ok));
       $("caught").classList.remove("on");
       SND.music(1);
       SND.play("extract");
-      gaze(0);
-      return run(["師:……つなぎ直した。当てずっぽうは、写しにも分かるらしい。"]);
+      link(LINK);
+      return run(D.relink);
     }
+    if (!S.warned) { S.warned = true; return run(D.firstMiss); }
     const pool = list || D.miss;
     await run(pool[S.missN++ % pool.length]);
   }
@@ -240,13 +376,17 @@ var KOE = (() => {
   }
   async function test(t) {
     SND.play("extract");
+    VO.warm(t.lines.map(l => l.t));
     for (const l of t.lines) await say("安:" + l.t);
+    S.cur = t;
     await run(t.after);
+    S.showPre = false;
+    VO.warm(t.lines.flatMap(l => l.dive).filter(x => x.startsWith?.("安:")).map(x => x.slice(2)));
     let i = 0;
     const seen = new Set();
     for (;;) {
       const act = await new Promise(ok => {
-        const draw = (quiet) => {
+        const draw = () => {
           mode("exam");
           seen.add(i);
           const rail = $("rail");
@@ -259,15 +399,16 @@ var KOE = (() => {
             b.onclick = () => go(k);
             rail.append(b);
           });
-          put("you", "", t.lines[i].t);
-          if (quiet) typing();
+          put("言い分", t.title, t.lines[i].t);
+          $("pN").textContent = `${i + 1} / ${t.lines.length}`;
+          predict(t, i);
         };
-        const go = k => { i = (k + t.lines.length) % t.lines.length; draw(true); };
+        const go = k => { i = (k + t.lines.length) % t.lines.length; draw(); };
         S.go = d => go(i + d);
         $("hDive").onclick = () => ok("dive");
         $("hShow").onclick = async () => { const p = await openFiles(t.lines[i].t); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
-        draw(true);
+        draw();
       });
       S.go = null;
       if (act === "hint") { await hint(t); continue; }
@@ -279,8 +420,9 @@ var KOE = (() => {
         SLICE.zoom(false);
         continue;
       }
-      await overlay(act.text, t.lines[i].t);
-      if (hit(t.ans, act, i)) { mode("wait"); return run(t.then); }
+      const good = hit(t.ans, act, i);
+      await overlay(act, t.lines[i].t, good);
+      if (good) { mode("wait"); return run(t.then); }
       const n = nearOf(t.near, act, i);
       n ? await run(n) : await miss(t.miss);
     }
@@ -289,13 +431,15 @@ var KOE = (() => {
     for (;;) {
       const act = await new Promise(ok => {
         mode("asking");
-        put("ask", "", t.q);
+        put("問い", "", t.q);
+        predict(t, 0);
         $("hShow").onclick = async () => { const p = await openFiles(t.q); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
       });
       if (act === "hint") { await hint(t); continue; }
-      await overlay(act.text);
-      if (hit(t.ans, act)) { mode("wait"); return run(t.then); }
+      const good = hit(t.ans, act);
+      await overlay(act, t.q, good);
+      if (good) { mode("wait"); return run(t.then); }
       const n = nearOf(t.near, act);
       n ? await run(n) : await miss(t.miss);
     }
@@ -305,7 +449,8 @@ var KOE = (() => {
     for (;;) {
       const o = await new Promise(ok => {
         mode("choosing");
-        put("ask", "", t.q);
+        put(t.tag || "問い", "", t.q);
+        if (t.paper) paper(t.paper);
         const box = $("opts");
         box.innerHTML = "";
         t.opts.forEach((x, k) => {
@@ -330,10 +475,47 @@ var KOE = (() => {
       if (o === "hint") { await hint(t); continue; }
       used.add(o);
       if (o.flag) S.flags.add(o.flag);
+      if (t.paper) await write(o.write, !!o.ok, o.t);
+      if (o.pin) pin(o.pin);
       if (o.say) await run(o.say);
+      if (t.paper && o.ok) setTimeout(() => $("paper").classList.remove("on"), 1200);
       if (o.ok) return run(t.then);
       if (o.cost) await miss([[]]);
     }
+  }
+
+  // 電話の再現：言ったとおりに、守衛のメモが一字ずつ書かれる。本物の一行と同じになるか
+  function paper(real) {
+    $("paper").querySelector(".real b").textContent = real;
+    $("paper").classList.add("on");
+  }
+  async function write(text, ok, said) {
+    const el = $("paper"), b = el.querySelector(".mine b");
+    mode("wait");
+    S.log.push(["me", handle(), said]);
+    talk("me", handle(), said);
+    el.classList.remove("ok", "ng");
+    b.textContent = "";
+    await wait(500);
+    for (const ch of text) { b.textContent += ch; await wait(ch === "　" ? 200 : 75); }
+    await wait(350);
+    el.classList.add(ok ? "ok" : "ng");
+    SND.play(ok ? "show" : "press");
+    await wait(650);
+  }
+  // 当てた読みを、「保留」で残しておく
+  function pin(text) {
+    $("pin").querySelector("b").textContent = text;
+    $("pin").className = "on";
+    SND.play("add");
+  }
+  async function pinHit() {
+    deck.classList.add("hide");
+    $("pin").classList.add("hit");
+    SND.play("human");
+    SLICE.jolt();
+    await wait(1700);
+    deck.classList.remove("hide");
   }
 
   // ---------------- 記録 ----------------
@@ -341,13 +523,14 @@ var KOE = (() => {
   function openFiles(q, only) {
     return new Promise(ok => {
       F = { f: only || (S.files.includes(S.lastFile) ? S.lastFile : S.files[0]), rot: 0, pick: null, ok, view: !!only };
-      $("fQ").textContent = only ? "" : q;
+      words($("fQ"), only ? "" : q);
       $("fTabs").innerHTML = "";
       for (const id of only ? [only] : S.files) {
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = D.files[id].name;
         b.dataset.id = id;
+        if (!only && id === S.guess) b.classList.add("guess");
         b.onclick = () => { F.f = id; F.rot = 0; F.pick = null; drawFile(); b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); };
         $("fTabs").append(b);
       }
@@ -383,7 +566,7 @@ var KOE = (() => {
     const g = $("fGo");
     if (F.view) { g.textContent = "閉じる"; g.className = "ok"; return; }
     g.className = F.pick ? "ok" : "";
-    g.innerHTML = F.pick ? `重ねる　<span></span>` : "重ねる字にふれる";
+    g.innerHTML = F.pick ? `重ねる　<span></span>` : "重ねるところにふれる";
     if (F.pick) g.querySelector("span").textContent = `「${F.pick.text}」`;
   }
   function pickAt(x, y) {
@@ -445,25 +628,33 @@ var KOE = (() => {
       if (s.point) await point(s.point);
       if (s.choose) await choose(s.choose);
       if (s.truth) await truth(s.truth);
-      if (s.leave) { deck.classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
+      if (s.predict && S.cur) { predict(S.cur, 1); $("pre").classList.add("on"); S.showPre = true; }
+      if (s.pinHit) await pinHit();
+      if (s.bare) SND.bare(s.bare);
+      if (s.leave) { deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
       if (s.doc) { if (!s.file) SND.play("add"); await openFiles("", s.doc); }
     }
   }
   async function card(no, mid) {
     deck.classList.add("hide");
+    VO.stop();
+    mode("wait");
+    $("talk").innerHTML = "";
     $("card").querySelector("b").textContent = no;
     $("card").classList.add("on");
-    await wait(1000);
+    SND.play("press");
+    await wait(900);
     mid?.();
-    await wait(1100);
+    await wait(800);
     $("card").classList.remove("on");
-    await wait(600);
+    await wait(450);
     deck.classList.remove("hide");
   }
   async function play(from) {
-    S = { log: [], files: [...D.have], lies: 0, truth: new Set(), flags: new Set(), hints: new Map(), sub: {}, gaze: 0, missN: 0, lastFile: D.have[0], cry: false, total: 0 };
+    S = { log: [], files: [...D.have], lies: 0, truth: new Set(), flags: new Set(), hints: new Map(), sub: {}, link: LINK, missN: 0, warned: from > 0, guess: null, lastFile: D.have[0], cry: false, total: 0 };
     S.total = total();
     $("lies").innerHTML = "";
+    $("pin").className = $("paper").className = "";
     // 途中の幕から：それまでに消した言い分と、手に入れた記録をそろえる
     walk(D.acts.slice(0, from).flatMap(a => a.steps), s => {
       if (s.lie) { S.lies++; stackLie(s.lie, true); }
@@ -473,25 +664,27 @@ var KOE = (() => {
     SND.start(S.lies / S.total);
     SND.stage(S.lies / S.total);
     SND.music(1);
-    gaze(0);
+    link(LINK);
+    plate();
     $("boot").style.opacity = 0;
     $("boot").style.pointerEvents = "none";
     await wait(700);
     $("boot").style.display = "none";
     for (let a = from; a < D.acts.length; a++) {
-      gaze(0);
+      link(LINK);
       S.act = a;
       await card(D.acts[a].no, a === from ? setup : null);
       if (a === from) {
-        $("top").classList.remove("hide");
+        for (const x of ["top", "plate", "frame"]) $(x).classList.remove("hide");
         SND.play("extract");
         SLICE.show(FAST ? 1 : 2400);
         await wait(1500);
       }
       await run(D.acts[a].steps);
     }
-    $("top").classList.add("hide");
+    for (const x of ["top", "plate", "frame", "pin"]) $(x).classList.add("hide");
     deck.classList.add("hide");
+    VO.stop();
     $("eL").innerHTML = "";
     for (const p of $("lies").children) {
       const li = document.createElement("li"), sp = document.createElement("span");
@@ -507,11 +700,15 @@ var KOE = (() => {
   // ---------------- 画面の組み立て ----------------
   function place() {
     const w = innerWidth, h = innerHeight;
-    if (w >= 900) SLICE.view(0.2, -0.02, 3.9);
-    else SLICE.view(w < 600 ? 0.13 : 0, h < 720 ? 0.13 : 0.115, h < 720 ? 5 : 4.7);
+    if (w >= 900) SLICE.view(0.215, -0.02, 3.9);
+    else SLICE.view(w < 600 ? 0.15 : 0, h < 720 ? 0.145 : 0.13, h < 720 ? 5.1 : 4.8);
   }
   function boot(data) {
     D = data;
+    $("tCode").textContent = D.code;
+    $("plRole").textContent = D.role;
+    $("plName").textContent = D.name;
+    $("bCr").textContent = `音が出ます。写しの声：${window.KOE_VOICE?.credit || "なし"}　${BGM.creditOf(D.song)}`;
     place();
     addEventListener("resize", () => { place(); F && layFile(); });
     SLICE.res(0.2);
@@ -524,7 +721,9 @@ var KOE = (() => {
     $("bGo").onclick = () => once(0);
     document.querySelectorAll("#boot .acts button").forEach(b => (b.onclick = () => once(+b.dataset.a)));
     $("eGo").onclick = () => location.reload();
-    $("text").addEventListener("click", tap);
+    $("talk").addEventListener("click", tap);
+    $("bPrev").onclick = () => S?.go?.(-1);
+    $("bNext").onclick = () => S?.go?.(1);
     deskEvents();
     // 写し：さわると次へ、横に動かすと回る
     let p = null;
@@ -536,8 +735,8 @@ var KOE = (() => {
     st.addEventListener("pointercancel", up);
     // 一文を横にはらうと、前・次の言い分
     let sx = null;
-    $("text").addEventListener("touchstart", e => (sx = e.touches[0].clientX), { passive: true });
-    $("text").addEventListener("touchend", e => { if (sx == null || !S?.go) return; const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 40) S.go(d < 0 ? 1 : -1); sx = null; });
+    $("panel").addEventListener("touchstart", e => (sx = e.touches[0].clientX), { passive: true });
+    $("panel").addEventListener("touchend", e => { if (sx == null || !S?.go) return; const d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 40) S.go(d < 0 ? 1 : -1); sx = null; });
     addEventListener("keydown", e => {
       if (e.target.closest?.("button") && (e.key === "Enter" || e.key === " ")) return;
       if (e.key === "Enter" || e.key === " ") tap();
@@ -545,17 +744,16 @@ var KOE = (() => {
       if (e.key === "ArrowLeft") S?.go?.(-1);
       if (e.key === "Escape") { closeFiles(null); $("logs").classList.remove("on"); }
     });
-    const snd = () => { $("bSnd").textContent = SND.on ? "音" : "無音"; };
+    const snd = () => { $("bSnd").classList.toggle("off", !SND.on); $("bVo").classList.toggle("off", !VO.on); };
     snd();
     $("bSnd").onclick = () => { SND.toggle(); snd(); };
+    $("bVo").onclick = () => { VO.toggle(); snd(); };
     $("bLog").onclick = () => {
       $("lB").innerHTML = "";
       for (const [v, w, t] of S.log) {
-        const d = document.createElement("div"), n = document.createElement("small");
-        d.className = v;
-        n.textContent = w;
-        d.append(n, t);
-        $("lB").append(d);
+        const [m, p] = bubble(v, w, t);
+        p.textContent = t;
+        $("lB").append(m);
       }
       $("logs").classList.add("on");
       $("lB").scrollTop = 1e9;

@@ -70,6 +70,22 @@ var BGM = (() => {
       loopSec: 159.99986,
       leadSec: 0.01812,
     },
+    // 2026/12/27 安藤 樹里の曲（tools/beat/ando.py。オリジナル）。Sky Lady の曲は、チュートリアルの人の話で使う
+    //   nitoka「ピンクの裏に力強さ、出世欲と、お母さんみたいな愛がある感じかな？」「このきゃらを君がどう思うのか、それに合うように作って」
+    //   言い分が消えるたびに、甘くて余裕 → 強がって進む太鼓 → 駆け上がるピアノ → サックス。最後は bare（ピアノ一本の子守唄）だけになる
+    ando: {
+      name: "安藤 樹里の曲",
+      desc: "甘くて余裕のあるローズとビブラフォン → 強がるビート → 駆け上がるピアノ → テナーサックス。全部同じ節からできていて、最後は飾りが取れて、ピアノ一本の子守唄になる",
+      bpm: 92,
+      level: 0.62,
+      layers: ["bgm/ando-base.mp3?v=1", "bgm/ando-drums.mp3?v=1", "bgm/ando-climb.mp3?v=1", "bgm/ando-lead.mp3?v=1"],
+      baseGain: [1.2, 1.12, 1.05, 1],
+      stageNames: ["甘くて余裕", "＋太鼓（うっすら）", "太鼓（しっかり）", "＋駆け上がるピアノ（うっすら）", "駆け上がるピアノ（しっかり）", "＋サックス（うっすら）", "サックス（しっかり。全部そろう）"],
+      introSec: 13.04348,
+      loopSec: 146.08696,
+      leadSec: 0.00048,
+      credit: "ローズの音：jRhodes3c（Jeffrey Learman）",
+    },
     // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
     //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
     // 2026/12/25 nitoka の歌から読んだ節を入れた（かんの後＝ローズ、キラーフレーズの終わり＝ド・ド♯・ド。tools/beat/hum_after_kan.py）
