@@ -106,6 +106,7 @@ window.SFX = (() => {
         cur = [];
       },
       load,
+      get busy() { return cur.length > 0; },
     };
   }
 

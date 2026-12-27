@@ -2,18 +2,18 @@
 //  koe：三部の試作・2つ目を動かす（docs/trial-test.html。台本は js/koe-ando.js）
 //    2026/12/27 nitoka「試作を作ってみて」「BREAKってシステムすらいっしんしていいかな」「いろいろ読んだんでしょ？それを参考して」
 //  しくみ
-//    写しの言い分を一文ずつ読む。「潜る」＝その一文を問いつめる　「突く」＝記録の中の一か所を、その一文にぶつける
+//    写しの言い分を一文ずつ読む。「潜る」＝その一文を問いつめる　「暴く」＝記録の中の一か所を、その一文にぶつける
 //      記録は、どの紙の・どの字かまで選ぶ。紙は指で回せる
 //    合うと、言い分が線で消され、写しが描き直されて鮮明になる。写しは次の言い分を作り直す（逆転裁判の学び.md の2）
 //      消された言い分は、画面に積もっていく。最後に、本当だったものだけ線が外れる
 //      （「BREAK」の字・崩した数・緊張の目盛り・自由入力は、なくした）
-//      「突く」は、前の「重ねる」（同日 nitoka「重ねるって言葉あんまりしっくり来てないんだよね、なんかいいのあれば」→ Claude の案。感想待ち）
-//    潜る・相談する・突くあいだは、どの言い分の話かを、会話の上に出しておく（同日 nitoka「何に対して聞いてるのかをしっかり出した方が良い」）
+//      「暴く」は、前の「重ねる」（同日 nitoka「重ねるって言葉あんまりしっくり来てないんだよね、なんかいいのあれば」→ 仮の「突く」をへて、同日「暴くかなぁ。案の中だと」）
+//    潜る・相談する・暴くあいだは、どの言い分の話かを、会話の上に出しておく（同日 nitoka「何に対して聞いてるのかをしっかり出した方が良い」）
 //    （先読みは、なくした。同日 nitoka「先読みの話消そうか。意味ないもんね」）
 //    外すと、写しに見返されて、回線が1本細くなる。5本なくなると切れて、同じところからつなぎ直す
 //      （前は「視線」の目盛り。2026/12/27 nitoka「視線もよく分からん」で、電波の強さの形に変えた）
 //    写しは声と大きな字、師匠は緑のチャット（本編の safehouse と同じ。声はなし：同日 nitoka「師匠はチャットでやり取りしてるからいらんかな」）
-//    突くときに、証拠のどこかを選ぶしくみは絶対採用（同日 nitoka「システムの選択システムは絶対採用。」「重ねるって文字じゃなくて、証拠のどこを選ぶのかって話ね」）
+//    暴くときに、証拠のどこかを選ぶしくみは絶対採用（同日 nitoka「システムの選択システムは絶対採用。」「重ねるって文字じゃなくて、証拠のどこを選ぶのかって話ね」）
 //    「師匠」＝つぶやき。相談した場所（言い分・問い）ごとにちがう（2026/12/27 nitoka）。1・2回目は独り言、3回目から本当のヒント（2026/12/10 nitoka）
 // =========================================================
 var KOE = (() => {
@@ -28,10 +28,10 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, bus, player, files, synth, text, bare, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    let ac, master, bus, player, files, synth, text, bare, bareG, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.44; // 曲は、効果音より後ろに
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { press: [0.3, 0.9], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
     return {
       start(stage) {
         if (ac) return;
@@ -68,6 +68,7 @@ var KOE = (() => {
       // いまの効果音が落ちる（声なら、鳴り終わりかける）まで、あと何ミリ秒か
       left(voice) { return FAST ? 0 : Math.max(0, busy[voice ? 1 : 0] - performance.now()); },
       fade(sec = 0.35) { busy = [0, 0]; files?.fade(sec); },
+      get ringing() { return !!files?.busy; },
       send(who, quiet) { if (ac && on && !FAST) text.send(who, quiet); },
       stage(x) { player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
       music(v, sec = 0.9) { vol = v; if (ac) bus.gain.setTargetAtTime(LEVEL * v, ac.currentTime, sec); },
@@ -81,10 +82,11 @@ var KOE = (() => {
         bare.loop = true;
         const bg = ac.createGain();
         bg.gain.value = 0.72;
+        bareG = bg;
         bare.connect(bg).connect(master);
         bare.start();
       },
-      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); }, // 写しが話すあいだ、曲を少し下げる
+      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.34 : 0.72, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
       get out() { return master; },
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
@@ -124,11 +126,13 @@ var KOE = (() => {
         hi.frequency.value = 380 - 300 * t;
         g.gain.value = 0.68 - 0.08 * t;
         src.connect(lo).connect(hi).connect(g).connect(SND.out);
+        // 前の効果音がまだ鳴っていたら、引かせてから話し始める（2026/12/28 録って測ったら、声の頭 0.2 秒に重なっていた）
+        const gap = SND.ringing ? 0.17 : 0;
         SND.fade();
-        src.start();
+        src.start(ac.currentTime + gap);
         window.KOE_LOG?.push([performance.now(), "声", text]);
         now = src;
-        from = ac.currentTime;
+        from = ac.currentTime + gap;
         SND.duck(0.6);
         src.onended = () => { if (now === src) { now = null; SND.duck(1); } };
       },
@@ -136,7 +140,7 @@ var KOE = (() => {
       // いま鳴っている声の大きさ（0〜1）。写しの口を動かす
       level() {
         if (!now) return 0;
-        const d = now.buffer.getChannelData(0), r = now.buffer.sampleRate, i = Math.floor((SND.ac.currentTime - from) * r);
+        const d = now.buffer.getChannelData(0), r = now.buffer.sampleRate, i = Math.max(0, Math.floor((SND.ac.currentTime - from) * r));
         let v = 0;
         for (let k = 0; k < 900; k += 3) v += (d[i + k] || 0) ** 2;
         return Math.min(1, Math.sqrt(v / 300) * 6);
@@ -180,7 +184,7 @@ var KOE = (() => {
     for (const { segment: w } of seg.segment(text)) {
       const last = out[out.length - 1], stick = /^[ぁ-んー]+$/.test(w) || /^[、。，．,.？！?!」』）…]+$/.test(w);
       if (last != null && !end && stick && (last + w).length <= 11) out[out.length - 1] += w;
-      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万]|センチ)/.test(w)))) out[out.length - 1] += w; // 「5／階」と折れないように
+      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万]|センチ)/.test(w)) || w === "様")) out[out.length - 1] += w; // 「5／階」と折れないように
       else if (last != null && /^[、。，．,.？！?!」』）…]+$/.test(w)) out[out.length - 1] += w;
       else out.push(w);
       end = /[、。？！　 ]$/.test(out[out.length - 1]);
@@ -520,7 +524,7 @@ var KOE = (() => {
       const good = hit(t.ans, act, i);
       await overlay(act, line.t, good);
       if (good) { mode("wait"); return run(t.then); }
-      about("突いた言い分", line.t, act.text);
+      about("疑った言い分", line.t, act.text);
       const n = nearOf(t.near, act, i);
       n ? await run(n) : await miss(t.miss);
     }
@@ -614,6 +618,7 @@ var KOE = (() => {
     SLICE.jolt();
     await wait(1100);
     deck.classList.remove("hide");
+    setTimeout(() => ($("pin").className = ""), FAST ? 60 : 4000); // 役目が終わったら、しまう
   }
 
   // ---------------- 記録 ----------------
@@ -654,7 +659,7 @@ var KOE = (() => {
       m.innerHTML = paperOf(id, D.files[id].find || 0);
       n.textContent = D.files[id].name;
       b.append(m, n);
-      // 突けるときは、その記録を開いて選べる。話の途中なら、見るだけ
+      // 暴けるときは、その記録を開いて選べる。話の途中なら、見るだけ
       b.onclick = () => {
         if (F || deck.classList.contains("hide")) return;
         if (deck.classList.contains("exam") || deck.classList.contains("asking")) { S.lastFile = id; $("hShow").click(); } else openFiles("", id);
@@ -696,7 +701,7 @@ var KOE = (() => {
     const g = $("fGo");
     if (F.view) { g.textContent = "閉じる"; g.className = "ok"; return; }
     g.className = F.pick ? "ok" : "";
-    g.innerHTML = F.pick ? `突く　<span></span>` : "突くところにふれる";
+    g.innerHTML = F.pick ? `<span></span>で、暴く` : "証拠になるところにふれる";
     if (F.pick) g.querySelector("span").textContent = `「${F.pick.text}」`;
   }
   function pickAt(x, y) {

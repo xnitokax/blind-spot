@@ -456,6 +456,13 @@ function loop(now) {
     if (now - st.last > 2600) st.yaw = lerp(Math.atan2(Math.sin(st.yaw), Math.cos(st.yaw)), 0, 1 - Math.pow(0.3, dt));
   }
   root.rotation.y = st.yaw - 0.32 + Math.sin(U.uTime.value * 0.17) * 0.06;
+  // 動きで横へ流れても、頭が画面の外へ出ないように、体ごと戻す
+  const me = bodies.find(b => b.model.visible);
+  if (me) {
+    me.head.updateWorldMatrix(true, false);
+    const x = me.head.getWorldPosition(v3).x - root.position.x;
+    root.position.x = lerp(root.position.x, Math.max(-0.05, Math.min(0.1, x)) - x, 1 - Math.pow(0.05, dt));
+  }
   st.camZ = lerp(st.camZ, st.camZGoal, 1 - Math.pow(0.16, dt));
   st.lookY = lerp(st.lookY, st.lookYGoal, 1 - Math.pow(0.16, dt));
   camera.position.set(Math.sin(U.uTime.value * 0.11) * 0.12, 1.42, st.camZ);

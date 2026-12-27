@@ -92,7 +92,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #lies p span u { text-decoration: none; display: inline-block; }
 #lies p.true span { background-size: 0 1.5px; color: var(--ink); }
 #lies p { display: none; }
-#lies p.true { display: block; font-size: 18px; font-weight: 700; }
+#lies { width: auto; }
+#lies p.true { display: block; font-size: 18px; font-weight: 700; white-space: nowrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 
 /* 下 */
@@ -186,7 +187,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #deck.wait #nextmark { display: block; animation: nod 1s steps(2) infinite; }
 @keyframes nod { 50% { transform: translateY(4px); } }
 
-/* 突く：証拠が、斜めの帯で切りこんでくる。当たると白く光る（.hit） */
+/* 暴く：証拠が、斜めの帯で切りこんでくる。当たると白く光る（.hit） */
 /* 言い分の始まり：音が駆けあがるあいだに線がのび、「とーん」で題が落ちる（koe.js の wake） */
 #open { position: absolute; z-index: 6; left: 0; right: 0; bottom: calc(var(--sb) + 116px); height: 104px; display: none; flex-direction: column; justify-content: center; padding: 0 var(--pad) 0 calc(var(--pad) + 8px); pointer-events: none; }
 #open.on { display: flex; }
@@ -386,12 +387,12 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #rail button span { display: block; word-break: auto-phrase; text-wrap: pretty; }
   #rail button:hover { color: var(--ink); }
   #rail button.on { font-size: clamp(18px, 1.3vw, 25px); color: #fff; background: linear-gradient(to right, rgba(255,122,31,.24), transparent 85%); }
-  #app:has(#paper.on) #talk { height: calc(var(--talk) - 190px); } /* 電話の再現の紙と、会話が重ならないように */
+  #app:has(#paper.on) #talk { height: calc(var(--talk) - 240px); } /* 電話の再現の紙と、会話が重ならないように */
   #pAsk { font-size: 17px; margin: 0 0 12px; }
   #hands { margin-top: 16px; }
   #hands button { min-height: 72px; font-size: 24px; }
   #hands button small { font-size: 12px; }
-  #lies { left: 53.5%; width: 340px; top: 108px; }
+  #lies { left: 53.5%; top: 92px; }
   #lies p.true { font-size: 24px; }
   #plate h2 { width: fit-content; background: linear-gradient(to right, rgba(11,9,8,.8) 70%, transparent); padding-right: 26px; }
   #pin { left: 53.5%; bottom: calc(9% + 140px); max-width: 200px; }
