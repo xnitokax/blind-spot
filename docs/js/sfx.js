@@ -152,7 +152,8 @@ window.SFX = (() => {
         s.buffer = b;
         // 本物の物音は毎回少し違う。同じ音の繰り返しに聞こえないよう、ほんの少しだけ揺らす
         s.playbackRate.value = 0.965 + Math.random() * 0.07;
-        g.gain.value = (quiet ? 0.5 : 1) * (0.88 + Math.random() * 0.12);
+        // 0.5：2026/12/27 nitoka「後、小さめでいい！！」で半分（-6dB）にした
+        g.gain.value = 0.5 * (quiet ? 0.5 : 1) * (0.88 + Math.random() * 0.12);
         s.connect(g).connect(out);
         s.start();
       },
