@@ -4,7 +4,7 @@
 NIBU.push({
   id: "kami", no: 2, kind: "復元", name: "細切れの紙",
   lead: "シュレッダーの中の紙を、指で動かして並べ直す。字を読むか、紙の傷を読むか。",
-  get: ["neji", "yakan", "memo"],
+  get: ["neji", "yakan", "jihan", "memo"],
   async run(root, nb) {
     const { el, wait, say, got, SND, FAST } = nb, W = 330;
     const DOC = { ...KOE_DOCS, memo: KOE_ANDO.files.memo };
@@ -124,21 +124,23 @@ NIBU.push({
     cap.textContent = "指で動かして、並べ直す";
     await table(["neji"], 7, { h: 268 });
     await say(["我:つながった。……ねじ、12本。", "師:経費で、はねられた紙だな。はねた側が、紙まで切ったのか。", "我:2,160円なのに。", "師:2,160円だからだろ。大きい額は、だれも切らない。"]);
-    await got("neji");
+    const SRC = { src: "総務の複合機。シュレッダーが、切る前に一本ずつ撮っていた写真。つなぎ直したもの。" };
+    await got("neji", { ...SRC, cls: "" });
     SND.stage(0.35);
     spot = "b";
     await say(["師:次。……2枚、混ざってるな。", "我:これ、傷がついてますよね。斜めに。", "師:刃が、欠けてる。紙を通すたびに、同じ傷がつく。", "我:じゃあ、字が読めなくても。", "師:並べられる。……説明書を読まない会社の、いい所だ。"]);
     cap.textContent = "上と下で、紙1枚ずつ";
     await table(["yakan", "jihan"], 6, { h: 262 });
     await say(["我:夜間作業の届と、自販機の記録です。", "師:おしるこ、150円。……切って隠すほどのものか、これ。", "我:9月ですからね。", "師:本人が切ったのか。"]);
-    await got("yakan");
+    await got("yakan", SRC);
+    await got("jihan", SRC);
     SND.stage(0.7);
     spot = "c";
     await say(["師:最後だ。守衛室のメモ。……手書きだぞ。", "我:師匠。これ、上下がさかさのが、混ざってます。", "師:さわれば、回せる。", "我:でも、字が……どっちも、さかさです。", "師:昼の受付と、夜の守衛が、机をはさんで一枚に書いてる。半分は、さかさなのが正しい。", "我:……どっちが、上なんですか。", "師:それを、俺に聞くか。"]);
     cap.textContent = "さわると、上下が返る";
     await table(["memo"], 8, { flip: true, h: 432 });
     await say(["我:できた……！", "師:「ねむい　あと4時間」。……こいつは、これも残すのか。", "我:守衛さん、毎晩これ書いてるんですね。", "師:だれも読まないと思って書いた字が、いちばん本当のことを言う。"]);
-    await got("memo", { doc: KOE_ANDO.files.memo });
+    await got("memo", { ...SRC, doc: KOE_ANDO.files.memo });
     await say(["師:帰るぞ。", "我:あの、これ、元に戻さなくていいんですか。", "師:細切れにか？", "我:…………", "師:そのままでいい。次に見るのは、どうせ、俺たちみたいなやつだけだ。"]);
   },
 });

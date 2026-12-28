@@ -60,7 +60,7 @@ export async function play(p, o) {
     KOE.go(o.c || 0, o.a || 0);
     const t0 = performance.now();
     let said = 0, last = performance.now(), sig = "";
-    const stopAt = () => KOE.state?.done || (o.only && KOE.state && (KOE.state.c !== (o.c || 0)));
+    const stopAt = () => KOE.state?.done || (o.only && KOE.state && (KOE.state.c !== (o.c || 0) || (o.one && KOE.state.act != null && KOE.state.act !== (o.a || 0))));
     while (!stopAt()) {
       await sleep(8);
       if (KOE.data !== D && KOE.state) { D = KOE.data; S = KOE.state; collect(); out.chapters.push(D.pick || D.name); }
@@ -74,19 +74,19 @@ export async function play(p, o) {
       if (has("#files", "on")) { if ($("#fGo").textContent === "閉じる") { if (!seen.has($("#turn").textContent)) { seen.add($("#turn").textContent); await snap("doc"); } $("#fGo").click(); } continue; }
       if (has("#caught", "on")) { await snap("caught"); $("#cGo").click(); out.caught = 1; continue; }
       if (has("#end", "on")) { await snap("end"); out.verdict.push(D.name + " " + $("#eV").textContent + "：" + [...document.querySelectorAll("#eL li")].map(x => (x.className ? "○" : "×") + x.textContent).join(" ")); $("#eGo").click(); await sleep(60); if (o.only) break; continue; }
-      if (has("#fin", "on")) { await snap("fin"); const n = $("#fin b").textContent; out.ends.push(n); (out.ends.length < (o.ends || 1) ? $("#nAgain") : $("#nTop")).click(); await sleep(60); continue; }
+      if (has("#fin", "on")) { await snap("fin"); const n = $("#fin b").textContent; out.ends.push(n); if (o.slow) return { ...out, log }; (out.ends.length < (o.ends || 1) ? $("#nAgain") : $("#nTop")).click(); await sleep(60); continue; }
       if (has("#term", "on")) { if (has("#term", "done")) { const x = $("#term").textContent; if (!seen.has(x)) { seen.add(x); log.push("［画面］" + $("#term > div").innerText.replace(/\n+/g, " / ")); await snap("term"); } } $("#term").click(); continue; }
       if (vis("wait")) {
         if (!$("#talk .m")) continue;
         if (o.slow) { // 読み終わるころ・声が終わるころに、次へ
           const i = KOE_LOG.findLastIndex(x => x[1] === "文字"), T = KOE_LOG[i];
-          if (!T || o._done === T) continue;
+          if (!T || (o._done === T && performance.now() - o._at < 1500)) continue;
           const you = T[2] === "you";
           let end = T[0] + T[3].length * (you ? 45 : 26) + 450;
           const v = KOE_LOG.slice(i).find(x => x[1] === "声");
           if (v) { const st = ST.findLast(q => Math.abs(q[0] - v[0]) < 40); if (st) end = Math.max(end, st[0] + st[1] * 1000 + 250); } else if (you && performance.now() - T[0] < 900) continue;
           if (performance.now() < end) continue;
-          o._done = T;
+          o._done = T; o._at = performance.now();
           KOE_LOG.push([performance.now(), "送る", ""]);
         }
         check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
@@ -117,7 +117,9 @@ export async function play(p, o) {
         } else {
           const [, l, f, s] = a;
           if (!KOE.state.files.includes(f)) { out.bad.push(`near の記録がまだ無い ${f}`); continue; }
-          if (k === "test") rail(t.lines[l ?? 0].t);
+          // 言い分の番号がない返事は、正解にならない言い分にぶつけて確かめる
+          const hit = i => [...(t.ans || []), ...(t._each || []).flatMap(e => e.ans.map(x => ({ l: [e.l], ...x })))].some(x => x.f === f && (!x.s || !s || x.s.includes(s)) && (!x.l || x.l.includes(i)));
+          if (k === "test") rail(t.lines[l ?? Math.max(0, t.lines.findIndex((_, i) => !hit(i)))].t);
           await show(f, s); out.near++;
         }
         await sleep(30);

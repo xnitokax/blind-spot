@@ -9,10 +9,10 @@ NIBU.push({
     const { el, wait, say, got, SND } = nb, have = new Set();
     // 部屋のカメラ：壁の落書き・工具のかたち・スイッチ
     const wr = (x, y, n, gone) => `<g transform="translate(${x} ${y})">${gone ? `<path d="M0 8c0-6 5-10 10-9l-2 7 4 4 7-2c1 6-4 11-10 10L9 62a6 6 0 0 1-9 0Z" fill="none" stroke="#7f9488" stroke-width="1.4" stroke-dasharray="3 3"/>` : `<path d="M0 8c0-6 5-10 10-9l-2 7 4 4 7-2c1 6-4 11-10 10L9 62a6 6 0 0 1-9 0Z" fill="#8ea398"/>`}<text x="1" y="82" font-size="11" fill="#9fb3a8">${n}</text></g>`;
-    const CAM = `<svg viewBox="0 0 390 470" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="lampG" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#d9efe2" stop-opacity=".5"/><stop offset="1" stop-color="#d9efe2" stop-opacity="0"/></radialGradient></defs>
-      <rect width="390" height="470" fill="#26312c"/><path d="M0 350 390 350 390 470 0 470Z" fill="#1a2320"/><path d="M0 350H390" stroke="#3d4b44" stroke-width="3"/>
-      <g opacity=".5" stroke="#2f3c36"><path d="M0 60H390M0 120H390M0 180H390M0 240H390M0 300H390"/></g>
-      <path d="M196 0V34" stroke="#0c100e" stroke-width="3"/><path d="M178 34h36l10 18h-56Z" fill="#12181a"/><circle cx="196" cy="58" r="9" fill="#f0fff6" class="bulb"/><path d="M196 52 20 470H372Z" fill="url(#lampG)" class="beam"/>
+    const CAM = `<svg viewBox="0 0 390 500" preserveAspectRatio="xMidYMid meet"><defs><radialGradient id="lampG" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#d9efe2" stop-opacity=".5"/><stop offset="1" stop-color="#d9efe2" stop-opacity="0"/></radialGradient></defs>
+      <rect x="-900" y="-700" width="2200" height="1060" fill="#26312c"/><path d="M-900 350H1300V1200H-900Z" fill="#1a2320"/><path d="M-900 350H1300" stroke="#3d4b44" stroke-width="3"/>
+      <g opacity=".5" stroke="#2f3c36"><path d="M-900 0H1300M-900 60H1300M-900 120H1300M-900 180H1300M-900 240H1300M-900 300H1300"/></g>
+      <path d="M196 -700V34" stroke="#0c100e" stroke-width="3"/><path d="M178 34h36l10 18h-56Z" fill="#12181a"/><circle cx="196" cy="58" r="9" fill="#f0fff6" class="bulb"/><path d="M196 52 -4 520H396Z" fill="url(#lampG)" class="beam"/>
       <g font-family="Yomogi, 'Klee One', cursive" fill="#dbe9e1"><text x="26" y="98" font-size="17">パスワード　毎月、かえる</text><path d="M26 106H224" stroke="#dbe9e1" stroke-width="1" opacity=".5"/>
         <g font-size="20"><text x="34" y="136">5月　3105</text><text x="34" y="164">6月　3006</text><text x="34" y="192">7月　3107</text><text x="34" y="220">8月　3108</text><text x="34" y="248">9月</text></g>
         <path d="M84 234q14-7 26 0t26 1M82 243q18-6 34 0t22-2M88 250q12-4 26 0" stroke="#7c8d84" stroke-width="7" opacity=".32" fill="none" stroke-linecap="round"/>
@@ -20,8 +20,12 @@ NIBU.push({
       <rect x="236" y="164" width="140" height="112" fill="#1d2723" stroke="#3d4b44"/>${wr(250, 178, "10")}${wr(282, 178, "12")}${wr(314, 178, "13", true)}${wr(346, 178, "14")}
       <g><path d="M30 352V300H214V352M46 352V430M198 352V430" stroke="#55645c" stroke-width="7" fill="none"/><rect x="24" y="292" width="196" height="10" fill="#6a7a71"/><rect x="60" y="262" width="66" height="30" rx="3" fill="#33423b"/><path d="M78 262v-9h30v9" stroke="#33423b" stroke-width="5" fill="none"/><rect x="150" y="272" width="16" height="20" rx="2" fill="#7d8f85"/><path d="M166 277q8 0 8 6t-8 6" stroke="#7d8f85" stroke-width="3" fill="none"/></g>
       <g stroke="#4d5c54" stroke-width="6" fill="none"><path d="M262 440 296 300M340 440 306 300M270 408H332M278 374H324M286 340H316"/></g>
-      <g class="sw" tabindex="0" role="button" aria-label="電気のスイッチ"><rect x="340" y="306" width="40" height="96" fill="transparent"/><rect x="350" y="322" width="22" height="34" rx="3" fill="#c9d8cf"/><rect x="356" y="329" width="10" height="20" rx="2" fill="#5c6b63"/><text x="313" y="376" font-size="10.5" fill="#c9d8cf" font-family="Yomogi, cursive">人がいなくなったら</text><text x="348" y="391" font-size="10.5" fill="#c9d8cf" font-family="Yomogi, cursive">消す</text></g></svg>`;
-    root.innerHTML = `<div class="pc"><div class="wall"></div><div class="login"><p class="who"><i>設</i><b>山口 史郎</b><small>総務部　設備係</small></p><div class="pin"><i></i><i></i><i></i><i></i></div><div class="keys"></div></div><p class="note">紙に書くなと<br>言われたので、<br>壁に書きました。<em>山口</em></p><div class="desk hide"></div><div class="win"><header><b></b><button type="button" aria-label="閉じる">×</button></header><div class="body"></div></div><div class="toast"></div><div class="cam"><header>設備係の部屋　カメラ<button type="button">閉じる</button></header>${CAM}</div><button type="button" class="tocam">部屋の<br>カメラ</button></div>`;
+      <g class="sw" tabindex="0" role="button" aria-label="電気のスイッチ"><rect x="340" y="306" width="40" height="96" fill="transparent"/><rect x="350" y="322" width="22" height="34" rx="3" fill="#c9d8cf"/><rect x="356" y="329" width="10" height="20" rx="2" fill="#5c6b63"/><text x="288" y="376" font-size="10.5" fill="#c9d8cf" font-family="Yomogi, cursive">人がいなくなったら</text><text x="346" y="391" font-size="10.5" fill="#c9d8cf" font-family="Yomogi, cursive">消す</text></g></svg>`;
+    // 壁紙：自分のビル（12階建て。灯りの消し忘れが、2つ）
+    let w = "";
+    for (let f = 0; f < 12; f++) for (let i = 0; i < 9; i++) w += `<rect x="${66 + i * 22}" y="${70 + f * 26}" width="13" height="15" fill="${(f === 2 && i === 6) || (f === 8 && i === 1) ? "#ffe0a0" : "#223743"}"/>`;
+    const BLDG = `<svg viewBox="0 0 320 420" preserveAspectRatio="xMidYMax meet"><path d="M52 420V54H268V420Z" fill="#17262f"/><path d="M52 54H268" stroke="#34505e" stroke-width="2"/>${w}<g stroke="#34505e" stroke-width="2" fill="none"><path d="M268 80h26v26h-26M294 106v26h-26M268 132h26v26h-26M294 158v26h-26M268 184h26v26h-26M294 210v26h-26M268 236h26v26h-26M294 262v26h-26M268 288h26v26h-26M294 314v26h-26M268 340h26v26h-26M294 366v54"/></g></svg>`;
+    root.innerHTML = `<div class="pc lock"><div class="wall">${BLDG}</div><div class="login"><p class="who"><i>設</i><b>山口 史郎</b><small>総務部　設備係</small></p><div class="pin"><i></i><i></i><i></i><i></i></div><div class="keys"></div></div><p class="note">紙に書くなと<br>言われたので、<br>壁に書きました。<em>山口</em></p><div class="desk hide"></div><div class="win"><header><b></b><button type="button" aria-label="閉じる">×</button></header><div class="body"></div></div><div class="toast"></div><div class="cam"><header>設備係の部屋　カメラ<button type="button">閉じる</button></header>${CAM}</div><button type="button" class="tocam">部屋の<br>カメラ</button></div>`;
     const q = s => root.querySelector(s), keys = q(".keys"), pin = q(".pin"), win = q(".win"), cam = q(".cam");
     q(".tocam").onclick = () => { cam.classList.add("on"); SND.tick(420, 0.05); };
     q(".cam header button").onclick = () => { cam.classList.remove("on"); SND.tick(360, 0.05); };
@@ -36,11 +40,13 @@ NIBU.push({
     const left = () => (!have.has("kogu") ? "工具ノート" : !have.has("neji") ? "経費" : !have.has("tenken") ? "点検" : "ごみ箱");
 
     // ───────── 入口
+    let press = () => {};
+    for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "消"]) { const b = el("button", k ? "" : "no", k); b.type = "button"; b.disabled = !k; b.onclick = () => press(k); keys.append(b); }
     await say(["師:設備係の、山口のパソコンだ。このビルの鍵も、電球も、階段も、こいつが一人で見てる。", "我:入口に、番号が要ります。4桁です。", "師:画面のふちに、紙が貼ってあるぞ。", "我:「紙に書くなと言われたので、壁に書きました」。", "師:……総務が、泣いてるだろうな。"]);
     let typed = "", tries = 0;
     await new Promise(ok => {
       const show = () => [...pin.children].forEach((x, i) => { x.textContent = typed[i] || ""; });
-      const press = async k => {
+      press = async k => {
         if (k === "消") { typed = typed.slice(0, -1); SND.tick(260, 0.05); return show(); }
         if (typed.length >= 4) return;
         typed += k; SND.tick(340 + k * 12, 0.05); show();
@@ -53,12 +59,11 @@ NIBU.push({
         await say({ 3109: ["師:9月に、31日はない。……こいつは、そういうのに、うるさいと思うぞ。"], 3108: ["師:それは8月だ。毎月かえるやつだぞ。先月のままなわけがない。"], "0930": ["師:日付だと思ったのは、いい。……順番が、ちがう。"], 9030: ["師:日付だと思ったのは、いい。……順番が、ちがう。"], 3010: ["師:まだ、9月だ。"], "0264": ["師:それは、階段の段数だ。"], 1234: ["師:お前の自転車の鍵じゃないんだ。"], "0000": ["師:やる気を出せ。"] }[t] || [["師:適当に押すな。画面が減る。"], ["師:壁に、手本が4つもある。並べて見ろ。"], ["師:4桁を、2つずつに分けて読んでみろ。"]][Math.min(tries - 1, 2)]);
         if (!nb.line) { nb.full(); await say(["師:回線が切れた。……つなぎ直した。落ち着いて押せ。"]); }
       };
-      for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "消"]) { const b = el("button", k ? "" : "no", k); b.type = "button"; b.disabled = !k; b.onclick = () => press(k); keys.append(b); }
       nb.type = async s => { for (const c of s) await press(c); }; // テスト用
     });
     SND.stage(0.25);
     spot = "desk";
-    q(".login").classList.add("hide"); q(".note").classList.add("hide"); cam.classList.remove("on");
+    q(".login").classList.add("hide"); q(".pc").classList.remove("lock"); q(".note").classList.add("hide"); cam.classList.remove("on");
     const desk = q(".desk");
     desk.classList.remove("hide");
     // ───────── 机の上

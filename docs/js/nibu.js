@@ -119,6 +119,7 @@ var NIBU = [];
     }
     if (g !== gen) return dead();
     $("nApp").classList.remove("saying");
+    box().scrollTop = 1e6; // 相談のボタンの分だけ幅がせまくなるので、下をそろえ直す
   }
   const go = () => { if (!tapped) return; if (typing?.()) return; tapped(); };
 
@@ -141,12 +142,12 @@ var NIBU = [];
   async function got(id, opt = {}) {
     const g = gen, d = KOE_DOCS[id] || opt.doc, c = $("nGot");
     $("nGName").textContent = d.name;
-    $("nGSrc").textContent = d.src;
+    $("nGSrc").textContent = opt.src || d.src;
     const turn = $("nGDoc");
     let sub = 0;
     const draw = () => {
       turn.innerHTML = "";
-      const x = el("div", "doc " + (d.cls || ""), typeof d.html === "function" ? d.html(sub) : d.html);
+      const x = el("div", "doc " + (opt.cls ?? d.cls ?? ""), typeof d.html === "function" ? d.html(sub) : d.html);
       turn.append(x);
       x.querySelectorAll("[data-k]").forEach(b => (b.onclick = e => { e.stopPropagation(); sub = +b.dataset.k; draw(); }));
       const r = turn.parentElement.getBoundingClientRect(), k = Math.min(1.25, (r.width - 20) / 330, (r.height - 16) / x.offsetHeight);
@@ -155,7 +156,7 @@ var NIBU = [];
     c.classList.add("on");
     draw();
     SND.play("add");
-    nb.have.push(id);
+    nb.have.push(d.name);
     await new Promise(ok => ($("nGGo").onclick = ok));
     c.classList.remove("on");
     if (g !== gen) return dead();
@@ -182,6 +183,7 @@ var NIBU = [];
   };
 
   // ---------------- 一覧 ----------------
+  const docName = k => (KOE_DOCS[k] || KOE_ANDO.files[k]).name;
   const done = () => JSON.parse(localStorage.getItem("nibu-done") || "[]");
   function list() {
     gen++;
@@ -194,7 +196,7 @@ var NIBU = [];
     const l = $("nList");
     l.innerHTML = "";
     for (const n of NIBU) {
-      const b = el("button", done().includes(n.id) ? "did" : "", `<i>${n.no}</i><span><small>${n.kind}</small><b></b><em>${n.lead}</em><u>${n.get.map(g => KOE_DOCS[g]?.name || g).join("・")}</u></span>`);
+      const b = el("button", done().includes(n.id) ? "did" : "", `<i>${n.no}</i><span><small>${n.kind}</small><b></b><em>${n.lead}</em><u>${n.get.map(docName).join("・")}</u></span>`);
       b.type = "button";
       b.querySelector("b").textContent = n.name;
       b.onclick = () => play(n);
@@ -223,7 +225,7 @@ var NIBU = [];
     nb.hints(null);
     $("nEnd").classList.add("on");
     $("nEName").textContent = n.name;
-    $("nEGet").textContent = n.get.map(k => KOE_DOCS[k]?.name || k).join("・");
+    $("nEGet").innerHTML = nb.have.map(x => `<span>${x}</span>`).join("");
     nb.finished = n.id;
   }
   $("nBack").onclick = list;
