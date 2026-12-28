@@ -274,8 +274,7 @@ var KOE = (() => {
       }
       p.append(s);
     }
-    halt();
-    box.scrollTop = 1e9; // 文字の場所は先に空いているので、並び終わるまで動かない
+    follow(); // 文字の場所は先に空いているので、並び終わるまで動かない
     // 師匠と自分の吹き出しは、送られたときに1回鳴る
     if (v === "shisho" || v === "me") SND.send(v === "shisho" ? "s" : "m", !/[^、。,.\s…！？!?─]/.test(text));
     window.KOE_LOG?.push([performance.now(), "文字", v, text]);
@@ -355,6 +354,20 @@ var KOE = (() => {
   const edge = () => $("talk").scrollHeight - $("talk").clientHeight, back = () => edge() - $("talk").scrollTop;
   const halt = () => { cancelAnimationFrame(gliding); gliding = 0; };
   const jump = () => { halt(); $("talk").scrollTop = edge(); };
+  // 新しい台詞を、いちばん下に出す。スマホで指の動きと重なって下まで行かないことがあるので、少しのあいだ確かめ続ける
+  //   （2026/12/28 nitoka の画面で、次の吹き出しが下に隠れていた）。自分でさかのぼり始めたら、やめる
+  let chase = 0;
+  function follow() {
+    const id = ++chase, end = performance.now() + 700;
+    jump();
+    const f = () => {
+      if (id !== chase || gliding) return;
+      if (back() > 1) $("talk").scrollTop = edge();
+      if (performance.now() < end) requestAnimationFrame(f);
+    };
+    requestAnimationFrame(f);
+  }
+  for (const e of ["wheel", "touchmove"]) addEventListener(e, () => chase++, { passive: true });
   function glide(to, ms = 220) {
     halt();
     const box = $("talk"), from = box.scrollTop, t0 = performance.now();
