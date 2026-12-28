@@ -47,7 +47,8 @@ for k in sys.argv[1:]:
             q=E[4](a-200,a+int(.5*sr)); rows.setdefault('吹き出し '+l[2]+('…だけ' if not l[3].strip('…。,. ') else ''),[]).append((mdb(q),q.argmax()*max(1,int(.05*sr)//4)/sr if len(q) else 0,db(np.sqrt(np.mean(E[1](a,a+int(.4*sr))**2)))))
             vv=mdb(E[2](a,a+int(.25*sr)))
             if vv>-32: print('  声の途中で吹き出しの音',l[3][:20],round(vv,1))
-    A=np.array([v[:4] for v in V]); print(f'  声{len(V)}本 中ほど{np.median(A[:,0]):.1f} 幅{A[:,0].min():.1f}〜{A[:,0].max():.1f} 曲との差 中ほど{np.median(A[:,0]-A[:,1]):.1f} 最小{(A[:,0]-A[:,1]).min():.1f}'); lo=min(V); print('  いちばん小さい声',round(lo[0],1),lo[4])
+    if V:
+        A=np.array([v[:4] for v in V]); print(f'  声{len(V)}本 中ほど{np.median(A[:,0]):.1f} 幅{A[:,0].min():.1f}〜{A[:,0].max():.1f} 曲との差 中ほど{np.median(A[:,0]-A[:,1]):.1f} 最小{(A[:,0]-A[:,1]).min():.1f}'); lo=min(V); print('  いちばん小さい声',round(lo[0],1),lo[4])
     q=np.maximum.reduce([E[c](0,len(M)) for c in range(1,5)]); st=max(1,int(.05*sr)//4)/sr; r=0
     for i,s in enumerate(q<10**(-58/20)):
         r=r+1 if s else 0
