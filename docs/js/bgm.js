@@ -86,6 +86,58 @@ var BGM = (() => {
       leadSec: 0.00048,
       credit: "ローズの音：jRhodes3c（Jeffrey Learman）",
     },
+    // 2026/12/28 ほかの人の曲（tools/beat/hito.py。オリジナル。中身は Claude の叩き台）
+    //   山口：8分の6の、遅い仕事歌（ギターのように弾いたハープ → 木の太鼓 → ローズと木琴 → 古いピアノ）
+    yama: {
+      name: "山口 史郎の曲",
+      desc: "遅い仕事歌。ギターのように短く弾いたハープ → 木をたたく音とこする音 → ローズと木琴 → 古いピアノが歌う。最後は、ギターだけになる",
+      bpm: 57,
+      level: 0.62,
+      layers: ["bgm/yama-base.mp3?v=1", "bgm/yama-drums.mp3?v=1", "bgm/yama-climb.mp3?v=1", "bgm/yama-lead.mp3?v=1"],
+      baseGain: [1.2, 1.12, 1.05, 1],
+      introSec: 12.63158,
+      loopSec: 134.73684,
+      leadSec: 0.00188,
+      credit: "ローズの音：jRhodes3c（Jeffrey Learman）",
+    },
+    //   四人目：同じ節が、少し遅れて、もう一度鳴る（時刻がずれている、の形）
+    shiori: {
+      name: "しおりの曲",
+      desc: "指ピアノとローズ → 心臓の音 → 時計の音と、三こま遅れてついてくる同じ節 → ピアノ。時刻がずれている、という話の形をそのまま曲にした",
+      bpm: 84,
+      level: 0.62,
+      layers: ["bgm/shiori-base.mp3?v=1", "bgm/shiori-drums.mp3?v=1", "bgm/shiori-climb.mp3?v=1", "bgm/shiori-lead.mp3?v=1"],
+      baseGain: [1.2, 1.12, 1.05, 1],
+      introSec: 14.28571,
+      loopSec: 114.28571,
+      leadSec: 0.00166,
+      credit: "ローズの音：jRhodes3c（Jeffrey Learman）",
+    },
+    //   最後：32こまで一回りするはずの拍子から、1こまだけ抜けている（31）
+    saigo: {
+      name: "最後の曲（31）",
+      desc: "一回りが、32こまではなく31こま。いつも1こまぶん早く、次が来る（あの夜、31分が抜けていたように）。冷たいエレピと低音 → 太鼓 → 木琴とピアノ → 鉄琴・サックス・鐘",
+      bpm: 99,
+      level: 0.62,
+      layers: ["bgm/saigo-base.mp3?v=1", "bgm/saigo-drums.mp3?v=1", "bgm/saigo-climb.mp3?v=1", "bgm/saigo-lead.mp3?v=1"],
+      baseGain: [1.2, 1.12, 1.05, 1],
+      introSec: 14.09091,
+      loopSec: 150.30303,
+      leadSec: 0.0005,
+    },
+    // 二部の試作（docs/part2-test.html）で鳴る曲
+    shinobi: {
+      name: "二部の試作：しのび足",
+      desc: "低い弦が、ずっと小さく歩いている。進むほど、太鼓 → ローズ → 鉄琴が増える",
+      bpm: 104,
+      level: 0.62,
+      layers: ["bgm/shinobi-base.mp3?v=1", "bgm/shinobi-drums.mp3?v=1", "bgm/shinobi-climb.mp3?v=1", "bgm/shinobi-lead.mp3?v=1"],
+      baseGain: [1.15, 1.1, 1.05, 1],
+      introSec: 11.53846,
+      loopSec: 92.30769,
+      leadSec: 0.0005,
+      credit: "ローズの音：jRhodes3c（Jeffrey Learman）",
+    },
     // 2026/12/24 完成版（長い版。tools/beat/skylady_long.py → Studio One → tools/beat/finish.mjs --loop 66 --straight）
     //   nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
     // 2026/12/25 nitoka の歌から読んだ節を入れた（かんの後＝ローズ、キラーフレーズの終わり＝ド・ド♯・ド。tools/beat/hum_after_kan.py）

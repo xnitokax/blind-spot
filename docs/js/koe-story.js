@@ -13,6 +13,8 @@ var KOE_STORY = {
     依: { name: "しおり", cls: "real", human: 1, vv: { name: "WhiteCUL", styles: { calm: 23, happy: 24, sad: 25, angry: 23, nervous: 26 } } },
     千: { name: "案内", cls: "ai", human: 0.22, vv: { name: "玄野武宏", styles: { calm: 11, angry: 11, nervous: 11, sad: 11 }, flat: true } },
   },
+  // 声にするときだけ、読みを直す字（みんなに）
+  read: { "録っ": "とっ", "0時": "れいじ", "何でも": "なんでも", "何ですか": "なんですか", "何の音": "なんの音", "恨んでる人": "うらんでるひと", "警察の方": "警察のかた", "人がいなくなったら": "ひとがいなくなったら", "人が亡くなって": "ひとが亡くなって", "高層雲": "こうそううん", "万件": "まんけん" },
   relink: ["師:……つなぎ直した。"],
   miss: [["師:……今のは、聞かなかったことにする。"]],
   chapters: [KOE_HAJIMARI, KOE_MOCHI, KOE_ANDO, KOE_YAMA, KOE_KYUKEI, KOE_SHIORI, KOE_SAIGO, KOE_SENRI],

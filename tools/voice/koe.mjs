@@ -1,11 +1,13 @@
-// 三部の試作・2つ目（koe）の、写しの声を VOICEVOX で前もって作る
+// 三部の声を、VOICEVOX で前もって作る（章・登場人物は docs/js/koe-story.js の並びから読む）
 //   2026/12/22 nitoka「どんどん感情がのるように」「声も段階的に人間っぽく抑揚つけたりできる？」、2026/12/27 nitoka「音声はどうなったの？」
 //   エンジン：docker run -d -p 50021:50021 --name vv voicevox/voicevox_engine:cpu-latest（止まっていたら docker start vv）
-//   使い方：node tools/voice/koe.mjs [--kana]（--kana は、読みだけを並べて確かめる）
-//     → docs/voice/koe/<文の番号>_<消えた言い分の数>.mp3 と、一覧 docs/voice/koe/index.js（KOE_VOICE）
-//     作ってあるものは作り直さない。台詞を変えたら、もう一度動かす。声・話し方を変えたら docs/voice/koe を消してから
-//   話し方：言い分が消えた数（0〜8）で、抑揚なしの棒読み → 人の話し方へ少しずつ。大声・泣きは感情の型
-//   声は台本の vv（name・styles）。クレジットは「VOICEVOX:名前」を画面に出す
+//   使い方：node tools/voice/koe.mjs [--kana [章の番号]]（--kana は、読みだけを並べて確かめる）
+//     → docs/voice/koe/<番号>.mp3 と、一覧 docs/voice/koe/index.js（KOE_VOICE）
+//     作ってあるものは作り直さない。台詞を変えたら、もう一度動かす。声・話し方を変えたら docs/voice/koe の、その人のぶんを消してから
+//   番号の付け方（koe.js の VO.key と同じ）
+//     安：文_消えた言い分の数／ほかの「その章の写し」：行_r写しの段（0〜8）／それ以外の人：行_g
+//   話し方：段が低いうちは抑揚なしの棒読み → 人の話し方へ少しずつ。最後の章（望月）は逆に、段が下がって棒読みへ戻る
+//   声は koe-story.js の cast の vv（name・styles・read）。クレジットは「VOICEVOX:名前」を画面に出す
 import fs from "fs";
 import vm from "vm";
 import { execFileSync } from "child_process";
@@ -14,8 +16,9 @@ const API = "http://localhost:50021", OUT = "docs/voice/koe";
 fs.mkdirSync(OUT, { recursive: true });
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync("docs/js/koe-ando.js", "utf8") + "\nthis.D = KOE_ANDO;", ctx);
-const D = ctx.D, vv = D.vv;
+const files = fs.readFileSync("docs/trial-test.html", "utf8").match(/js\/koe-[a-z]+\.js/g);
+vm.runInContext(files.map(f => fs.readFileSync("docs/" + f, "utf8")).join("\n") + "\nthis.ST = KOE_STORY;", ctx);
+const ST = ctx.ST, CAST = ST.cast;
 
 // koe.js と同じ番号の作り方（FNV-1a）
 const hash = s => {
@@ -24,66 +27,94 @@ const hash = s => {
   return h.toString(36);
 };
 
-// ---------------- 台本を頭から進めて、写しの台詞と、その時の「消えた数」を集める ----------------
-const want = new Map(); // 番号_数 → { text, n, cry }
-let n = 0, cry = false, total = 0;
-const add = (text, k = n, c = cry) => /[\p{L}\p{N}]/u.test(text.replace(/っ/g, "")) && want.set(`${hash(text)}_${k}`, { text, n: k, cry: c });
-function walk(steps) {
-  for (const s of steps || []) {
-    if (typeof s === "string") { if (s.startsWith("安:")) add(s.slice(2)); continue; }
-    if (s.lie) { n++; total++; }
-    if (s.mood) cry = s.mood === "cry";
-    if (s.if) walk(s.then);
-    const t = s.test || s.point || s.choose;
-    if (!t) continue;
-    for (const l of t.lines || []) { add(l.t); }
-    walk(t.after);
-    for (const l of t.lines || []) walk(l.dive);
-    for (const v of Object.values(t.near || {})) walk([].concat(v));
-    for (const h of t.hint || []) walk([].concat(h));
-    for (const o of t.opts || []) walk(o.say);
-    [...D.miss, D.firstMiss].forEach(m => walk(m));
-    walk(t.miss);
-    walk(t.then);
-  }
+// ---------------- 台本を頭から進めて、声のある台詞と、その時の段を集める ----------------
+const want = new Map(); // 番号 → { who, text, t（人らしさ 0〜1）, cry, end, ch }
+for (const [ch, D] of ST.chapters.entries()) {
+  let n = 0, cry = false, vo = null, total = 0;
+  const each = (steps, f) => { for (const s of steps || []) { if (typeof s !== "object") continue; f(s); for (const k of ["test", "point", "choose"]) if (s[k]) { each(s[k].after, f); for (const e of s[k].each || []) each(e.then, f); each(s[k].then, f); } if (s.if) each(s.then, f); } };
+  for (const a of D.acts) each(a.steps, s => s.lie && total++);
+  const res = k => (D.look ? D.look[Math.min(k, D.look.length - 1)] : (k / (total || 1)) * 8);
+  const add = (raw, ns) => {
+    const who = raw[0], c = CAST[who], text = raw.slice(2);
+    if (raw[1] !== ":" || !c?.vv || /[{}]/.test(text) || !/[\p{L}\p{N}]/u.test(text.replace(/っ/g, ""))) return;
+    for (const k of ns) {
+      const main = who === D.who, r = vo ?? Math.round(res(k));
+      const key = who === "安" ? `${hash(text)}_${k}` : `${hash(raw)}_${main ? "r" + r : "g"}`;
+      const t = c.vv.flat ? 0.1 : who === "安" ? k / (total || 1) : main ? r / 8 : 1;
+      if (!want.has(key)) want.set(key, { who, text, t, cry, end: main && k >= total && total > 0 && !D.cold, ch });
+    }
+  };
+  const walk = (steps, ns) => {
+    for (const s of steps || []) {
+      if (typeof s === "string") { add(s, ns || [n]); continue; }
+      if (s.lie) n++;
+      if (s.mood) cry = s.mood === "cry";
+      if (s.voice !== undefined) vo = s.voice;
+      if (s.if || s.not) { walk(s.then, ns); walk(s.else, ns); }
+      const t = s.test || s.point || s.choose;
+      if (!t) continue;
+      const n0 = n;
+      for (const l of t.lines || []) add(D.who + ":" + l.t, [n]);
+      walk(t.after);
+      for (const e of t.each || []) walk(e.then);
+      // 潜る・外す・相談は、いくつ消えたところでも起こる
+      const at = Array.from({ length: n - n0 + 1 }, (_, i) => n0 + i).filter(k => k < n || k === n0);
+      for (const l of t.lines || []) { add(D.who + ":" + l.t, at); walk(l.dive, at); }
+      for (const v of Object.values(t.near || {})) walk([].concat(v), at);
+      for (const h of t.hint || []) walk([].concat(h), at);
+      for (const o of t.opts || []) { walk(o.say, at); walk(o.then); }
+      for (const m of [...(D.miss || ST.miss), D.firstMiss, D.relink || ST.relink]) walk(m, at);
+      walk(t.miss, at);
+      walk(t.then);
+      walk(t.again);
+    }
+  };
+  for (const a of D.acts) { vo = null; walk(a.steps); }
 }
-for (const a of D.acts) walk(a.steps);
 
 // ---------------- 話し方 ----------------
 const lerp = (a, b, t) => a + (b - a) * t;
-function manner({ text, n, cry }) {
-  const t = n / total, loud = /！/.test(text);
+function manner({ who, text, t, cry, end }) {
+  const flat = CAST[who].vv.flat, loud = /！/.test(text);
   const p = { intonation: lerp(0, 1.12, Math.pow(t, 0.7)), speed: lerp(1.08, 0.97, t), pause: lerp(0.5, 1.15, t), pitch: 0, style: "calm" };
-  if (loud && n >= 5) Object.assign(p, { style: "angry", intonation: 1.25, speed: 1.06, pause: 0.6 });
+  if (flat) Object.assign(p, { intonation: 0.12, speed: 0.98, pause: 0.7 });
+  else if (loud && t >= 0.62) Object.assign(p, { style: "angry", intonation: 1.25, speed: 1.06, pause: 0.6 });
   else if (cry) Object.assign(p, { style: "nervous", intonation: 0.95, speed: 0.92, pause: 1.25 });
-  else if (n >= total) Object.assign(p, { style: "sad", intonation: 0.95, speed: 0.9, pause: 1.35 });
+  else if (end) Object.assign(p, { style: "sad", intonation: 0.95, speed: 0.9, pause: 1.35 });
   if (/こんな、感じ/.test(text)) Object.assign(p, { pitch: 0.05, intonation: 0.35, speed: 0.9 });
   return p;
 }
 // 声にする前の字：読みまちがえるところだけ直す（画面の字は変えない）
-const read = s => Object.entries(vv.read || {}).reduce((x, [a, b]) => x.replaceAll(a, b), s.replace(/[「」]/g, "").replace(/……+/g, "、").replace(/^、+/, "").replace(/^は？/, "ハァ？"));
+const read = (who, s) => Object.entries({ ...ST.read, ...CAST[who].vv.read }).reduce((x, [a, b]) => x.replaceAll(a, b), s.replace(/[「」『』]/g, "").replace(/……+/g, "、").replace(/^、+/, "").replace(/^は？/, "ハァ？"));
 
 async function post(p, params, body) {
   const r = await fetch(`${API}${p}?${new URLSearchParams(params)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : "" });
   if (!r.ok) throw new Error(`${p} ${r.status} ${await r.text()}`);
   return p === "/synthesis" ? Buffer.from(await r.arrayBuffer()) : r.json();
 }
-const jobs = [...want.entries()], kanaOnly = process.argv.includes("--kana"), seen = new Set();
+const ki = process.argv.indexOf("--kana"), kanaOnly = ki > 0, only = kanaOnly && process.argv[ki + 1] != null ? +process.argv[ki + 1] : null;
+const jobs = [...want.entries()].filter(([, w]) => only == null || w.ch === only), seen = new Set();
+if (process.argv.includes("--count")) {
+  const c = {};
+  for (const [k, w] of want) { (c[w.who] ||= [0, 0])[0]++; if (!fs.existsSync(`${OUT}/${k}.mp3`)) c[w.who][1]++; }
+  console.log("人ごとの［全部, まだ］", JSON.stringify(c));
+  process.exit();
+}
 let made = 0;
-async function worker(id) {
+async function worker() {
   for (;;) {
     const j = jobs.shift();
     if (!j) return;
-    const [key, w] = j, file = `${OUT}/${key}.mp3`;
+    const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
     if (!kanaOnly && fs.existsSync(file)) continue;
     if (kanaOnly && seen.has(w.text)) continue;
     seen.add(w.text);
-    const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.text), speaker });
-    if (kanaOnly) { console.log(`${w.text}\n    ${q.kana.replace(/['_]/g, "")}`); continue; }
-    Object.assign(q, { intonationScale: m.intonation, speedScale: m.speed, pitchScale: m.pitch, pauseLengthScale: m.pause, prePhonemeLength: 0.04, postPhonemeLength: 0.18 });
+    const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });
+    if (kanaOnly) { console.log(`${w.who} ${w.text}\n    ${q.kana.replace(/['_]/g, "")}`); continue; }
+    Object.assign(q, { intonationScale: m.intonation, speedScale: m.speed * (vv.speed || 1), pitchScale: m.pitch, pauseLengthScale: m.pause, prePhonemeLength: 0.04, postPhonemeLength: 0.18 });
     const wav = await post("/synthesis", { speaker }, q);
     // 大きさは、大声だけ少し大きく。ほかはそろえる
-    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "pipe:0", "-af", `loudnorm=I=${m.style === "angry" ? -15 : -18}:TP=-1.5`, "-ac", "1", "-ar", "24000", "-b:a", "48k", file], { input: wav });
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "pipe:0", "-af", `loudnorm=I=${m.style === "angry" && /！/.test(w.text) ? -15 : -18}:TP=-1.5`, "-ac", "1", "-ar", "24000", "-b:a", "48k", file], { input: wav });
     made++;
   }
 }
@@ -91,6 +122,7 @@ await Promise.all([1, 2, 3].map(worker));
 if (!kanaOnly) {
   const keep = new Set([...want.keys()].map(k => k + ".mp3"));
   for (const f of fs.readdirSync(OUT)) if (f.endsWith(".mp3") && !keep.has(f)) fs.unlinkSync(`${OUT}/${f}`);
-  fs.writeFileSync(`${OUT}/index.js`, `// 写しの声の一覧（tools/voice/koe.mjs が書き出す。手で直さない）\nvar KOE_VOICE = ${JSON.stringify({ credit: `VOICEVOX:${vv.name}`, list: [...want.keys()] })};\n`);
+  const names = [...new Set([...want.values()].map(w => CAST[w.who].vv.name))];
+  fs.writeFileSync(`${OUT}/index.js`, `// 写しの声の一覧（tools/voice/koe.mjs が書き出す。手で直さない）\nvar KOE_VOICE = ${JSON.stringify({ credit: names.map(n => "VOICEVOX:" + n).join("、"), list: [...want.keys()] })};\n`);
 }
 console.log(`台詞 ${want.size}・作った ${made}`);

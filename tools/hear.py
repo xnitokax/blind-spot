@@ -1,4 +1,4 @@
-# tools/hear.mjs で録った音を測る：声と曲の差・声の頭に残る効果音・大きさのばらつき・割れ・長い無音。使い方：python3 tools/hear.py [幕…]
+# tools/hear.mjs で録った音を測る：声と曲の差・声の頭に残る効果音・大きさのばらつき・割れ・長い無音。使い方：python3 tools/hear.py 章-幕 …（例 1-0 3-2）
 import os
 import json,sys,tempfile,numpy as np
 from scipy.signal import lfilter
@@ -12,7 +12,7 @@ def kw(x,sr): # だいたい耳の感じ方に合わせる（K 特性）
 db=lambda v: 20*np.log10(max(v,1e-6))
 rows={}
 def env(v,sr,w=.05): n=max(1,int(w*sr)); c=np.concatenate([[0],np.cumsum(v**2)]); return lambda a,b: (lambda i: np.sqrt((c[i+n]-c[i])/n))(np.arange(max(0,a),min(len(v)-n,max(a+1,b-n)),max(1,n//4)))
-for k in (sys.argv[1:] or '0123'):
+for k in sys.argv[1:]:
     if not os.path.exists(S+f'A_{k}.json'): continue  # 録っていない幕は飛ばす
     J=json.load(open(S+f'A_{k}.json')); sr=J['sr']/2; raw=np.fromfile(S+f'A_{k}.pcm','<i2').reshape(-1,8192,5)/32767*2
     n=min(len(raw),len(J['at'])); a0=J['at'][0]; X=np.zeros((int((J['at'][n-1]-a0)*sr)+9000,5)); miss=0
@@ -26,7 +26,7 @@ for k in (sys.argv[1:] or '0123'):
         if len(z) and z[0]>10: d.append(z[0]/sr-.2)
     off=np.median(d); at=lambda x:int((x-a0+off)*sr)
     M=X[:,0]; mdb=lambda a:db(a.max()) if len(a) else -120
-    print(f'=== {int(k)+1}幕 {len(M)/sr:.0f}秒 落ちた{lost/sr:.1f}秒 ずれ{off*1000:.0f}ms(ばらつき{np.std(d)*1000:.0f}) ピーク{db(np.abs(M).max()):.1f} -5超{np.mean(np.abs(M)>.562)*100:.3f}%')
+    print(f'=== {k} {len(M)/sr:.0f}秒 落ちた{lost/sr:.1f}秒 ずれ{off*1000:.0f}ms(ばらつき{np.std(d)*1000:.0f}) ピーク{db(np.abs(M).max()):.1f} -5超{np.mean(np.abs(M)>.562)*100:.3f}%')
     V=[]
     for l in L:
         a=at(l[9])

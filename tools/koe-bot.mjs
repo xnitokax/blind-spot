@@ -3,13 +3,13 @@ import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 export async function open(w, h, scale = 1) {
-  const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
   const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale }), errs = [];
   p.on("pageerror", e => errs.push(e.message));
   p.on("response", r => r.status() >= 400 && !/voice\//.test(r.url()) && errs.push(`${r.status()} ${r.url().replace(/.*\/docs\//, "")}`));
   return { b, p, errs };
 }
-// o：c 章・a 幕・only その章（幕）だけ・style 遊び方・every 何行ごとに写すか・ends 結末をいくつ見るか・limit 秒
+// o：c 章・a 幕・only その章（幕）だけ・style 遊び方・every 何行ごとに写すか・ends 結末をいくつ見るか・limit 秒・slow 人の速さ（声と字が終わるまで待つ。音を録るとき）
 export async function play(p, o) {
   return p.evaluate(async o => {
     const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -67,7 +67,8 @@ export async function play(p, o) {
       if (!D) continue;
       const now = `${KOE.state.log.length}|${$("#deck").className}|${$("#term").textContent.length}|${$("#line").textContent}|${$("#files").className}|${$("#end").className}|${$("#card").className}`;
       if (now !== sig) { sig = now; last = performance.now(); }
-      if (performance.now() - last > 15000) throw new Error(`止まった：${D.pick} ${sig.slice(0, 160)}`);
+      if (performance.now() - last > (o.slow ? 45000 : 15000)) throw new Error(`止まった：${D.pick} ${sig.slice(0, 160)}`);
+      if (performance.now() - t0 > (o.limit || 280) * 1000 && o.slow) return { ...out, cut: true, sec: Math.round((performance.now() - t0) / 1000), log };
       if (performance.now() - t0 > (o.limit || 280) * 1000) throw new Error("時間切れ：" + $("#line").textContent);
       if ($("#line").scrollWidth > $("#line").clientWidth + 1) out.wrap++;
       if (has("#files", "on")) { if ($("#fGo").textContent === "閉じる") { if (!seen.has($("#turn").textContent)) { seen.add($("#turn").textContent); await snap("doc"); } $("#fGo").click(); } continue; }
@@ -75,12 +76,25 @@ export async function play(p, o) {
       if (has("#end", "on")) { await snap("end"); out.verdict.push(D.name + " " + $("#eV").textContent + "：" + [...document.querySelectorAll("#eL li")].map(x => (x.className ? "○" : "×") + x.textContent).join(" ")); $("#eGo").click(); await sleep(60); if (o.only) break; continue; }
       if (has("#fin", "on")) { await snap("fin"); const n = $("#fin b").textContent; out.ends.push(n); (out.ends.length < (o.ends || 1) ? $("#nAgain") : $("#nTop")).click(); await sleep(60); continue; }
       if (has("#term", "on")) { if (has("#term", "done")) { const x = $("#term").textContent; if (!seen.has(x)) { seen.add(x); log.push("［画面］" + $("#term > div").innerText.replace(/\n+/g, " / ")); await snap("term"); } } $("#term").click(); continue; }
-      if (vis("wait")) { if (!$("#talk .m")) continue; check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
+      if (vis("wait")) {
+        if (!$("#talk .m")) continue;
+        if (o.slow) { // 読み終わるころ・声が終わるころに、次へ
+          const i = KOE_LOG.findLastIndex(x => x[1] === "文字"), T = KOE_LOG[i];
+          if (!T || o._done === T) continue;
+          const you = T[2] === "you";
+          let end = T[0] + T[3].length * (you ? 45 : 26) + 450;
+          const v = KOE_LOG.slice(i).find(x => x[1] === "声");
+          if (v) { const st = ST.findLast(q => Math.abs(q[0] - v[0]) < 40); if (st) end = Math.max(end, st[0] + st[1] * 1000 + 250); } else if (you && performance.now() - T[0] < 900) continue;
+          if (performance.now() < end) continue;
+          o._done = T;
+          KOE_LOG.push([performance.now(), "送る", ""]);
+        }
+        check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
       const line = $("#line").getAttribute("aria-label");
       const step = flat.find(([k, t]) => (k === "test" ? vis("exam") && t.lines.some(l => l.t === line) : (k === "point" ? vis("asking") : vis("choosing")) && t.q === line));
       if (!step) continue;
       const [k, t] = step;
-      if (!seen.has(t)) { seen.add(t); await sleep(60); await snap(k); log.push(`〔${k === "test" ? "言い分：" + t.title : t.tag + "：" + t.q}〕`); }
+      if (!seen.has(t)) { seen.add(t); await sleep(o.slow ? 1200 : 60); await snap(k); log.push(`〔${k === "test" ? "言い分：" + t.title : t.tag + "：" + t.q}〕`); }
       if (!tried.has(t)) {
         tried.add(t);
         let todo = [];
