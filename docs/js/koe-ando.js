@@ -1,5 +1,5 @@
 // =========================================================
-//  koe-ando：三部の試作・2つ目「安藤の一話」の台本（docs/trial-test.html で遊ぶ）
+//  koe-ando：三部の二人目「安藤の一話」の台本（docs/trial-test.html で遊ぶ）。声は koe-story.js の cast
 //    筋は 設定メモ.md「安藤の一話・本番の筋」の通しの流れ（13回目）。二幕の理由（常務が寝た）は決まり。四幕の3行は nitoka
 //    台詞・記録の細かい中身は Claude が書いた叩き台。師匠は 師匠の話し方.md で書く
 //  潜る会話：ふざけてよいが、聞かれたことには先に答える。答えてから脱線する（2026/12/28 nitoka「話が破綻してるのはなしよ？」）
@@ -22,10 +22,9 @@
 const NIGHT_TIME = `<svg width="62" height="25" viewBox="0 0 62 25" fill="none" stroke="#2a2826" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.4 4.2C3.6 4.6 2.6 9 2.9 13.2c.3 4.6 2.3 7.6 5 7.3 3.600-.4 4.700-4.600 4.400-8.900C12 7.100 10.500 3.900 7.400 4.200Z"/><path d="M20.200 4.300 20.600 20.700"/><path d="M29.900 9.200v.3M30.100 15.500v.3"/><path d="M47.600 4.300 39.900 4.500 39.700 12.200 47.300 12.700 47.100 20.500 39.400 20.700"/><path d="M57 4.300 57.400 20.700"/></svg>`;
 
 var KOE_ANDO = {
+  who: "安", person: "ando", pick: "二人目　安藤 樹里", verdict: "シロ", // 三部を通しで遊べる形にしたとき（2026/12/28）に足した
   // 写しの名札
   name: "安藤 樹里", code: "S-0417", role: "経営企画部　課長",
-  // 写しの声（仮。まだ nitoka が選んでいない）。read は、声にするときだけ読みを直す字
-  vv: { name: "中部つるぎ", styles: { calm: 94, angry: 95, nervous: 97, sad: 98 }, read: { "後ろの方は": "後ろのかたは", "15:10": "じゅうごじじゅっぷん", "何でも": "なんでも" } },
   song: "ando",
   firstMiss: ["安:……それで、私の何が分かったんです？", "師:見られたな。……右上、回線が一本減ってるだろ。", "師:外すたびに減る。全部なくなったら、つなぎ直しだ。"],
   relink: ["師:……つなぎ直した。当てずっぽうは、写しにも分かるらしい。"],
@@ -85,7 +84,8 @@ var KOE_ANDO = {
         <span class="w b up" style="left:18px;top:236px" data-s="koe" data-x="5F 安藤様　声ひくい">5F 安藤様　声ひくい</span>
         <span class="w b up" style="left:206px;top:236px" data-s="soto" data-x="外"><i class="c" style="font-style:normal;margin:0">外</i></span>
         <span class="w up" style="left:244px;top:238px" data-s="time" data-x="15:10">${NIGHT_TIME}</span>
-        <span class="w b up" style="left:148px;top:318px;font-size:16px" data-s="n1">ねむい あと4時間</span>
+        <span class="w b up" style="left:148px;top:278px;font-size:16px" data-s="n1">ねむい あと4時間</span>
+        <span class="w b up" style="left:30px;top:316px" data-s="yama" data-x="23:21 設備 山口 帰り">23:21　設備 山口　帰り</span>
         <span class="w b up" style="left:30px;top:352px" data-s="n2">23:15　<i class="c" style="font-style:normal">内</i>7F 電気ついてる</span>
         <span class="w b up" style="left:150px;top:392px" data-s="n3">夜勤　長谷部</span>`,
     },
@@ -190,6 +190,7 @@ var KOE_ANDO = {
               "memo|time": ["師:時刻だな。……誰の話かを、先に読め。"],
               "memo|soto": ["師:丸で囲んである。……何だろうな。今は、保留。"],
               "memo|tsunagi": ["師:「つながず」。……何をだ。保留。"],
+              "memo|yama": ["師:設備の山口。……次に話を聞くやつだな。順番は守れ。"],
               memo: ["安:守衛さんの買い物の話ですか？", "師:字の向きが、ばらばらだな。机をはさんで、二人で一枚か。"],
               room: ["安:ほら。ちゃんと予約してあるでしょう。", "師:予約は、いた証拠にならない。いない証拠にも、ならない。"],
               gate: ["安:社員証の記録。朝まで、出ていないでしょう？", "師:ビルからはな。どの部屋にいたかは、書いてない。"],
@@ -555,7 +556,7 @@ var KOE_ANDO = {
 
     // ───────────────────────────── 四幕
     {
-      no: "四", title: "たった一行",
+      no: "四", title: "たった一行", lit: true, // 問いから始まって、写しがなかなか話さないので、はじめから明るく
       steps: [
         "我:……待ってください。",
         "師:何だ。シロだって言ったろ。",

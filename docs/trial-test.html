@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#0b0908" />
-    <title>BLIND//SPOT 三部の試作</title>
-    <!-- 三部の試作・2つ目（2026/12/27 作り直し）。安藤の一話を、一幕から四幕まで遊べる
-         写し：3d/slice.js（元は tools/3d/slice.src.js）　しくみ：js/koe.js　台本：js/koe-ando.js　見た目：css/koe.css
+    <title>BLIND//SPOT 三部（叩き台）</title>
+    <!-- 三部を、はじめから結末まで遊べるページ（2026/12/28 nitoka「一旦完成させる？三部」）。中身は叩き台
+         章の並び：js/koe-story.js　台本：js/koe-*.js　記録：js/koe-docs.js　しくみ：js/koe.js　写し：3d/slice.js　見た目：css/koe.css
          前の試作は trial-old.html -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,7 +17,9 @@
   <body>
     <div id="app">
       <div id="stage"></div>
+      <canvas id="crowd"></canvas>
       <div id="veil"></div>
+      <div id="scene"><div class="face"></div></div>
       <div id="frame" class="hide"><i></i><i></i><i></i><i></i></div>
       <header id="top" class="hide">
         <span class="addr">mind://<b id="tCode"></b></span>
@@ -26,6 +28,7 @@
         <button id="bSnd" type="button">音</button>
         <button id="bLog" type="button">会話</button>
       </header>
+      <div id="clock"><p><small>会社の時計</small><b></b></p><p><small>本当の時刻</small><b></b></p></div>
       <div id="lies"></div>
       <div id="tray" class="hide"><small>手もとの記録</small><div></div></div>
       <div id="pin"><small>保留</small><b></b></div>
@@ -64,22 +67,33 @@
       <section id="logs"><div class="lh"><span>会話</span><button id="lX" type="button">閉じる</button></div><div class="lb" id="lB"></div></section>
       <div id="caught"><p>回線が、切れた。</p><button id="cGo" type="button">つなぎ直す</button></div>
       <div id="card"><small></small><b></b><i></i></div>
-      <section id="end"><ol id="eL"></ol><p>試作はここまで。</p><button id="eGo" type="button">はじめに戻る</button></section>
+      <div id="term"><div></div><i>▼</i></div>
+      <div id="spot"><h1>BLIND<br /><em>//</em>SPOT</h1></div>
+      <section id="end"><ol id="eL"></ol><h2 id="eN"></h2><strong id="eV"></strong><button id="eGo" type="button">次へ</button></section>
+      <section id="fin"><small></small><b></b><p></p><button id="nAgain" type="button">証拠をどうするか、選び直す</button><button id="nTop" type="button" class="sub">はじめに戻る</button></section>
       <section id="boot">
         <div class="logo"><h1>BLIND<br /><em>//</em>SPOT</h1></div>
-        <div class="sub">三部の試作　安藤 樹里</div>
+        <div class="sub">三部　写し</div>
+        <button class="go" id="bCont" type="button" hidden>つづきから<small></small></button>
         <button class="go" id="bGo" type="button">接続する</button>
-        <div class="acts"><button type="button" data-a="0">一幕から</button><button type="button" data-a="1">二幕</button><button type="button" data-a="2">三幕</button><button type="button" data-a="3">四幕</button></div>
+        <button id="bPick" type="button">途中の話から（犯人まで出ます）</button>
         <div class="credit" id="bCr"></div>
       </section>
+      <section id="pick"><div class="lh"><span>どこから</span><button id="pX" type="button">閉じる</button></div><div id="pList"></div></section>
     </div>
     <script src="3d/slice.js?v=202612280316"></script>
     <script src="js/bgm.js?v=202612280316"></script>
     <script src="js/sfx-list.js?v=202612280316"></script>
     <script src="js/sfx.js?v=202612280316"></script>
     <script src="voice/koe/index.js?v=202612280316"></script>
-    <script src="js/koe-ando.js?v=202612280316"></script>
+    <script src="js/koe-docs.js"></script>
+    <script src="js/koe-mochizuki.js"></script>
+    <script src="js/koe-ando.js"></script>
+    <script src="js/koe-yamaguchi.js"></script>
+    <script src="js/koe-shiori.js"></script>
+    <script src="js/koe-last.js"></script>
+    <script src="js/koe-story.js"></script>
     <script src="js/koe.js?v=202612280316"></script>
-    <script>KOE.boot(KOE_ANDO);</script>
+    <script>KOE.boot(KOE_STORY);</script>
   </body>
 </html>

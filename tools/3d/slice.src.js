@@ -4,7 +4,7 @@
 //    写しは、はじめは体を水平に切った「線」だけ。うそを崩すたびに、全身がいっしょに切りかわる
 //    2026/12/27 nitoka「人間に近づいたとき、あんまり３D変わらないよね。がんばりゃ劇的にかえれると思う？」「何段階目だとか、分かるようにできるの？」
 //      → 8段（LOOK）。0〜2 顔のない人形の線 → 3 安藤の形になる（髪・服） → 4・5 顔が分かる → 6 石膏の像 → 7 白黒の写真 → 8 色がつく
-//      安藤の形は docs/3d/ando.glb（ando.py・pack-ando.mjs。MakeHuman の CC0 のデータから作った）
+//      人の形は docs/3d/<だれ>.glb（hito.py・pack.mjs。MakeHuman の CC0 のデータから作った）。person("mochizuki") で入れかえる
 //    呼び出し口：window.SLICE（init・show・hide・res・freeze・cut・mood・stare・zoom・spin・view・voice）
 //      res(n)     … 段 0〜8（すぐ変える。小数なら、あいだの見た目）
 //      cut(n)     … 体が横にずれて割れ、下から上へ線が走って、段 n に描き直される
@@ -209,18 +209,19 @@ async function play(name, fade = 0.8) {
   const c = await clip(name);
   if (current === c) return;
   current = c;
-  for (const b of bodies) {
+  for (const b of bodies) start(b, c, fade);
+}
+function start(b, c, fade) {
     // 腰の高さだけ、体の大きさに合わせる（骨の向きは、どちらの体も同じ）
-    const own = ((b.clips ||= {})[name] ||= (() => {
+    const own = ((b.clips ||= new Map()).get(c)) || b.clips.set(c,  (() => {
       const k = c.clone();
       for (const t of k.tracks) if (t.name.endsWith(".position")) t.values = t.values.map(x => x * b.hip);
       return k;
-    })());
+    })()).get(c);
     const a = b.mixer.clipAction(own);
     a.reset().setEffectiveWeight(1).play();
     if (b.act && b.act !== a) b.act.crossFadeTo(a, fade, false);
     b.act = a;
-  }
 }
 function back(ms) {
   clearTimeout(st.back);
@@ -245,9 +246,8 @@ async function init(container) {
 
   root = new THREE.Group();
   scene.add(root);
-  const [doll, ando] = await Promise.all([load(BASE + "mannequin.glb"), load(BASE + "ando.glb?v=3")]);
-  add(doll.scene, 0, 1.72);
-  add(ando.scene, 1, 1.71);
+  add((await load(BASE + "mannequin.glb")).scene, 0, 1.72);
+  if (st.who) await person(st.who);
   // 写しのまわりを、ゆっくり昇る光の粒
   const cnt = 130, pos = new Float32Array(cnt * 3);
   for (let i = 0; i < cnt; i++) { const a = Math.random() * 6.283, d = 0.35 + Math.random() * 0.75; pos.set([Math.cos(a) * d, Math.random() * 1.5, Math.sin(a) * d], i * 3); }
@@ -264,22 +264,50 @@ async function init(container) {
   await play(st.calm, 0);
   requestAnimationFrame(loop);
 }
-// 体を一つ足す
-//   安藤は、部品（服・髪・顔・目・眉・まつげ）ごとに、模様と、明るさの合わせ方を持つ
-const PART = { suit: { tint: [1.35, 1.3, 1.28], cut: 0.3 }, hair: { tint: [0.3, 0.235, 0.2], cut: 0.42, gloss: 0.34 }, eyes: { cut: 0.5, gloss: 0.9, shine: 420, tint: [1.15, 1.1, 1.06] }, brow: { cut: 0.35, tint: [0.5, 0.4, 0.34], late: 0.5 }, lash: { cut: 0.5, tint: [0.4, 0.35, 0.33], late: 0.5 }, skin: { gloss: 0.1, tint: [1.04, 1, 0.97] } };
+// 人ごと：背の高さと、部品（服・髪・顔・目・眉・まつげ）ごとの、模様と明るさの合わせ方
+const EYES = { cut: 0.5, gloss: 0.9, shine: 420, tint: [1.15, 1.1, 1.06] }, BROW = { cut: 0.35, tint: [0.5, 0.4, 0.34], late: 0.5 }, LASH = { cut: 0.5, tint: [0.4, 0.35, 0.33], late: 0.5 }, SKIN = { gloss: 0.1, tint: [1.04, 1, 0.97] };
+const hairOf = (t, gloss = 0.34) => ({ tint: t, cut: 0.42, gloss });
+const PEOPLE = {
+  ando: { tall: 1.71, suit: { tint: [1.35, 1.3, 1.28], cut: 0.3 }, hair: hairOf([0.3, 0.235, 0.2]) },
+  mochizuki: { tall: 1.74, suit: {}, hair: hairOf([0.21, 0.18, 0.165], 0.22), glass: { gloss: 0.5, shine: 60 }, himo: {} },
+  yamaguchi: { tall: 1.69, suit: {}, hair: hairOf([0.62, 0.6, 0.58], 0.16), brow: { cut: 0.35, tint: [1.1, 1, 0.95], late: 0.5 } },
+  shiori: { tall: 1.64, suit: {}, hair: hairOf([0.2, 0.17, 0.165], 0.4), bang: hairOf([0.2, 0.17, 0.165], 0.4) },
+};
+const models = {};
+// 人の形を入れかえる（先に読んでおくだけなら fetchPerson）
+const fetchPerson = who => (models[who] ||= load(`${BASE}${who}.glb?v=5`));
+async function person(who) {
+  st.who = who;
+  if (!root) return; // まだ始まっていない。init が読む
+  const g = await fetchPerson(who);
+  if (st.who !== who) return;
+  const old = bodies.find(b => b.me);
+  if (old?.name === who) return;
+  if (old) { root.remove(old.model); bodies = bodies.filter(b => b !== old); }
+  PART = { eyes: EYES, brow: BROW, lash: LASH, skin: SKIN, ...PEOPLE[who] };
+  const b = add(g.scene, 1, PEOPLE[who].tall);
+  b.name = who;
+  if (current) start(b, current, 0);
+}
+let PART = {};
 function add(model, me, tall) {
+  model.position.set(0, 0, 0);
   root.add(model);
-  model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model, true), foot = me ? 0 : box.min.y, k = tall / (box.max.y - foot); // 安藤のひざ下は入れていない。足もとは 0
-  model.scale.multiplyScalar(k);
-  model.position.y = -foot * k;
+  // 大きさは、はじめて立つときに一度だけ測る（同じ人がもう一度出るとき、動いたあとの形で測ると狂う）
+  if (!model.userData.fit) {
+    model.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(model, true), foot = me ? 0 : box.min.y, k = tall / (box.max.y - foot); // 人の形は、ひざ下を入れていないことがある。足もとは 0
+    model.scale.multiplyScalar(k);
+    model.userData.fit = -foot * k;
+  }
+  model.position.y = model.userData.fit;
   const b = { model, me, mixer: new THREE.AnimationMixer(model), act: null, hip: 1 };
   const plain = new THREE.ShaderMaterial({ uniforms: { ...U, uMe: { value: me } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
   model.traverse(o => {
     if (o.isSkinnedMesh) {
       o.frustumCulled = false;
       if (me) {
-        const map = o.material.map, q = PART[o.name === "face" ? "skin" : o.name] || {};
+        const map = (o.material.map || o.material.uniforms?.uTex.value), q = PART[o.name === "face" ? "skin" : o.name] || {};
         map.colorSpace = THREE.NoColorSpace;
         map.anisotropy = 4;
         o.material = new THREE.ShaderMaterial({
@@ -289,12 +317,13 @@ function add(model, me, tall) {
         });
       } else o.material = plain;
     }
-    if (o.isBone && /Hips$/.test(o.name) && me) b.hip = o.position.y / 0.998;
+    if (o.isBone && /Hips$/.test(o.name) && me) b.hip = (o.userData.y ??= o.position.y) / 0.998;
     if (o.isBone && /Head$/.test(o.name)) b.head = o;
     if (o.isBone && /Neck$/.test(o.name)) b.neck = o;
     if (o.isBone && /Spine2$/.test(o.name)) b.spine = o;
   });
   bodies.push(b);
+  return b;
 }
 function resize() {
   const w = el.clientWidth || 1, h = el.clientHeight || 1, pr = renderer.getPixelRatio();
@@ -476,4 +505,4 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { voice: null, off: false, init, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; } };
+window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; } };

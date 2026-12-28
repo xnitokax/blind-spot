@@ -329,7 +329,7 @@ var BGM = (() => {
     const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
     if (S.layers) return createLayers(ac, out, S, opts.stage || 0, opts.at || 0);
-    if (S.file) return createFile(ac, out, S);
+    if (S.file) return createFile(ac, out, S, opts.at || 0);
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
     const lp = (freq, q = 0.7) => {
@@ -738,11 +738,11 @@ var BGM = (() => {
 
   // 書き出した曲を輪にして鳴らす
   const bufCache = {};
-  function createFile(ac, out, S) {
+  function createFile(ac, out, S, at = 0) {
     const bus = ac.createGain();
     bus.gain.value = 0.0001;
     bus.connect(out);
-    let src = null, stopped = false;
+    let src = null, stopped = false, t0 = 0;
     const url = new URL(S.file, BASE || location.href).href;
     (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))))
       .then(buf => {
@@ -762,13 +762,16 @@ var BGM = (() => {
           src.loopEnd = src.loopStart + S.loopSec;
         }
         src.connect(bus);
-        src.start();
+        const end = src.loopEnd || buf.duration, len = S.loopSec || buf.duration;
+        t0 = ac.currentTime - at;
+        src.start(0, at < end ? at : end - len + ((at - end) % len));
         bus.gain.setTargetAtTime(S.level, ac.currentTime, 0.4);
       })
       .catch(() => {});
     return {
       name: S.name,
       groove: false,
+      get at() { return src ? Math.max(0, ac.currentTime - t0) : at; }, // 今、曲のどこ（秒）
       setMute() {},
       duck(ms, to = 0.03) {
         const t0 = ac.currentTime;
@@ -893,5 +896,7 @@ var BGM = (() => {
   //   2026/12/24 崩すたびに豪華になる版を入れて、trial-bgm5 にした（前に選んだ曲より、この版を先に鳴らす）
   const PICK_KEY = "trial-bgm5";
   const creditOf = k => (SONGS[k]?.file || SONGS[k]?.layers ? SONGS[k].credit ?? CREDIT : "");
-  return { SONGS, create, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "layers", PICK_KEY };
+  // もう鳴らさない曲のデータを捨てる（何曲も続けて鳴らす画面で、iPhone のメモリがいっぱいにならないように）
+  const forget = k => { for (const f of [SONGS[k]?.file, ...(SONGS[k]?.layers || []), ...(SONGS[k]?.always || [])]) if (f) delete bufCache[new URL(f, BASE || location.href).href]; };
+  return { SONGS, create, forget, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "layers", PICK_KEY };
 })();

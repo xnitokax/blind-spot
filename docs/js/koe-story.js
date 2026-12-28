@@ -1,0 +1,19 @@
+// =========================================================
+//  koe-story：三部の章の並びと、出てくる人（声と、画面での出し方）
+//    2026/12/22 nitoka「最初、３人選んで、小休憩で妹登場。そのままラスボスに行くって感じ。」
+//    声は VOICEVOX（仮。まだ nitoka が選んでいない）。styles … calm・angry・nervous・sad の話し方の番号　read … 声にするときだけ読みを直す字
+//    cls … ai 案内の声／real 本物（写しではない人）／なし＝回線の向こうの写し　human … 声のこもり方（0 こもる〜1 そのまま）
+// =========================================================
+var KOE_STORY = {
+  cast: {
+    望: { name: "望月 透", cls: "guest", vv: { name: "玄野武宏", styles: { calm: 11, happy: 39, angry: 40, sad: 41, nervous: 41 } } },
+    安: { name: "安藤 樹里", cls: "guest", vv: { name: "中部つるぎ", styles: { calm: 94, angry: 95, nervous: 97, sad: 98 }, read: { "後ろの方は": "後ろのかたは", "15:10": "じゅうごじじゅっぷん", "何でも": "なんでも" } } },
+    山: { name: "山口 史郎", cls: "guest", vv: { name: "麒ヶ島宗麟", styles: { calm: 53, angry: 53, nervous: 53, sad: 53 } } },
+    し: { name: "真壁 しおり", cls: "guest", vv: { name: "WhiteCUL", styles: { calm: 23, happy: 24, sad: 25, angry: 23, nervous: 26 } } },
+    依: { name: "しおり", cls: "real", human: 1, vv: { name: "WhiteCUL", styles: { calm: 23, happy: 24, sad: 25, angry: 23, nervous: 26 } } },
+    千: { name: "案内", cls: "ai", human: 0.22, vv: { name: "玄野武宏", styles: { calm: 11, angry: 11, nervous: 11, sad: 11 }, flat: true } },
+  },
+  relink: ["師:……つなぎ直した。"],
+  miss: [["師:……今のは、聞かなかったことにする。"]],
+  chapters: [KOE_HAJIMARI, KOE_MOCHI, KOE_ANDO, KOE_YAMA, KOE_KYUKEI, KOE_SHIORI, KOE_SAIGO, KOE_SENRI],
+};
