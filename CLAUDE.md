@@ -140,8 +140,8 @@
     - 台本は一章ずつ：`koe-mochizuki.js`（はじまりも）・`koe-ando.js`・`koe-yamaguchi.js`・`koe-shiori.js`（小休憩も）・`koe-last.js`（最後と結末）。つなぎと読み方は `koe-story.js`、章をまたぐ記録は `koe-docs.js`。途中まで遊ぶと、つづきから始められる（localStorage）
     - 人形は4人：`docs/3d/*.glb`（作り方は `tools/3d/hito.py` → `tools/3d/pack.mjs`。人ごとの形は中の SHAPE）
     - 曲は `tools/beat/hito.py`（山口・しおり・最後・二部のしのび足。全部 CC0・CC BY の録音だけ）
-    - 声は `node tools/voice/koe.mjs`（先に VOICEVOX を立てる。変えた台詞だけ作り直す）。読みの確かめは `--kana 章`。**最後の望月は、人間 → 機械**（段が逆）
-    - 確かめる道具：`node tools/koe-test.mjs 章 幕 390 844 one`（全部の返事を試す。4つずつ同時に）／`node tools/koe-pass.mjs 遊び方 幅 高さ 何行ごと`（はじめから結末まで）／`node tools/hear.mjs 章 幕 秒` → `python3 tools/hear.py 章-幕`（音を録って測る）
+    - 声は `node tools/voice/koe.mjs`（先に VOICEVOX を立てる。変えた台詞だけ作り直す。読みだけ直したときは `--redo 字,字`）。読みの確かめは `--kana 章`。**最後の望月は、人間 → 機械**（段が逆）
+    - 確かめる道具：`node tools/koe-test.mjs 章 幕 390 844 one`（全部の返事を試す。4つずつ同時に）／`node tools/koe-pass.mjs 遊び方 幅 高さ 何行ごと`（はじめから結末まで。何行ごと を 0 にすると、画面を写さず 3D も描かないので、1回1分くらい。4つ同時でよい）／`node tools/hear.mjs 章 幕 秒` → `python3 tools/hear.py 章-幕`（音を録って測る）
   - **二部の試作を4つ作った**（同じ日。どれにするかは nitoka が選ぶ。混ぜてもよい）：`docs/part2-test.html`。どれも「三部で使う証拠を取ってくる」形で5分くらい。土台 `docs/js/nibu.js`・見た目 `docs/css/nibu.css`・自動で遊ぶのは `node tools/nibu-bot.mjs nari|kami|ie|mawari`
     1. なりすまし（`nibu-nari.js`）… 過去ログから書き癖を読んで、石田・宮下になりきって証拠を送ってもらう
     2. 復元（`nibu-kami.js`）… シュレッダーの紙を並べ直す。字を読むか、紙の傷を読むか

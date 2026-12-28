@@ -11,7 +11,9 @@ let shots = 0;
 await p.exposeFunction("snapN", async tag => { await p.screenshot({ path: `${OUT}/${STYLE}_${W}_${String(shots++).padStart(3, "0")}${tag ? "_" + tag : ""}.png` }); });
 await p.goto("http://localhost:8766/docs/trial-test.html?fast");
 await p.waitForFunction(() => document.querySelector("#stage canvas"));
-const { log, bad, ...r } = await play(p, { c: +C, style: STYLE, every: +N, ends: STYLE === "plain" ? 1 : 4, limit: 560 });
+// 写さないときは、3D を描かない（大きい画面は、描くだけで何分も余計にかかる。台詞・しくみの確かめには関係ない）
+if (!+N) await p.evaluate(() => Object.defineProperty(SLICE, "off", { get: () => true, set() {} }));
+const { log, bad, ...r } = await play(p, { c: +C, style: STYLE, every: +N, ends: STYLE === "plain" ? 1 : 4, limit: 1500 });
 console.log(STYLE, W + "x" + H, JSON.stringify(r, null, 1), [...new Set(bad || [])].join("\n"), errs.length ? errs : "エラーなし", `写した ${shots}`);
 await b.close();
 process.exit(r.fail || errs.length ? 1 : 0);

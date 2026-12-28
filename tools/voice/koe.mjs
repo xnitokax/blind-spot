@@ -2,6 +2,7 @@
 //   2026/12/22 nitoka「どんどん感情がのるように」「声も段階的に人間っぽく抑揚つけたりできる？」、2026/12/27 nitoka「音声はどうなったの？」
 //   エンジン：docker run -d -p 50021:50021 --name vv voicevox/voicevox_engine:cpu-latest（止まっていたら docker start vv）
 //   使い方：node tools/voice/koe.mjs [--kana [章の番号]]（--kana は、読みだけを並べて確かめる）
+//     --redo 字,字 … その字が入っている台詞だけ、作り直す（読みを直したとき）
 //     → docs/voice/koe/<番号>.mp3 と、一覧 docs/voice/koe/index.js（KOE_VOICE）
 //     作ってあるものは作り直さない。台詞を変えたら、もう一度動かす。声・話し方を変えたら docs/voice/koe の、その人のぶんを消してから
 //   番号の付け方（koe.js の VO.key と同じ）
@@ -100,13 +101,14 @@ if (process.argv.includes("--count")) {
   console.log("人ごとの［全部, まだ］", JSON.stringify(c));
   process.exit();
 }
+const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [];
 let made = 0;
 async function worker() {
   for (;;) {
     const j = jobs.shift();
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
-    if (!kanaOnly && fs.existsSync(file)) continue;
+    if (!kanaOnly && fs.existsSync(file) && !redo.some(x => w.text.includes(x))) continue;
     if (kanaOnly && seen.has(w.text)) continue;
     seen.add(w.text);
     const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });

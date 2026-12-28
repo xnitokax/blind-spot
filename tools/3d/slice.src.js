@@ -490,7 +490,7 @@ function loop(now) {
   if (me) {
     me.head.updateWorldMatrix(true, false);
     const x = me.head.getWorldPosition(v3).x - root.position.x;
-    root.position.x = lerp(root.position.x, Math.max(-0.05, Math.min(0.1, x)) - x, 1 - Math.pow(0.05, dt));
+    root.position.x = lerp(root.position.x, Math.max(-0.05, Math.min(0.1, x)) - x, 1 - Math.pow(0.008, dt));
   }
   st.camZ = lerp(st.camZ, st.camZGoal, 1 - Math.pow(0.16, dt));
   st.lookY = lerp(st.lookY, st.lookYGoal, 1 - Math.pow(0.16, dt));
@@ -505,4 +505,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; } };
+window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; },
+  // テスト用：いま見えている人の頭が、画面のどこにあるか（左右・上下とも、-1〜1 が画面の中）
+  get head() { const m = bodies.find(b => b.model.visible); return m ? m.head.getWorldPosition(new THREE.Vector3()).project(camera).toArray().slice(0, 2).map(x => +x.toFixed(2)) : null; } };

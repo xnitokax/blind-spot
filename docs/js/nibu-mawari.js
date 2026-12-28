@@ -167,9 +167,9 @@ NIBU.push({
       lv.map.forEach((row, j) => [...row].forEach((ch, i) => {
         const X = ox + i * C, Y = oy + j * C;
         if (ch === "#") return;
-        g.fillStyle = (i + j) % 2 ? "#141d1a" : "#121a17";
+        g.fillStyle = (i + j) % 2 ? "#26352f" : "#22302b";
         g.fillRect(X, Y, C + 0.5, C + 0.5);
-        g.strokeStyle = "rgba(120,170,150,.07)"; g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, C - 1, C - 1);
+        g.strokeStyle = "rgba(150,210,185,.07)"; g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, C - 1, C - 1);
         if (at(i, j - 1) === "#") { const q = g.createLinearGradient(0, Y, 0, Y + C * 0.55); q.addColorStop(0, "rgba(0,0,0,.6)"); q.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = q; g.fillRect(X, Y, C + 0.5, C * 0.55); }
       }));
       // 壁：上の面と、手前の面
@@ -177,9 +177,9 @@ NIBU.push({
       lv.map.forEach((row, j) => [...row].forEach((ch, i) => {
         if (ch !== "#") return;
         const X = ox + i * C, Y = oy + j * C;
-        g.fillStyle = "#24332d"; g.fillRect(X, Y - h * 0.0, C + 0.5, C + 0.5);
-        if (at(i, j + 1) !== "#" && j + 1 < lv.map.length) { const q = g.createLinearGradient(0, Y + C - h, 0, Y + C); q.addColorStop(0, "#1c2924"); q.addColorStop(1, "#0f1714"); g.fillStyle = q; g.fillRect(X, Y + C - h, C + 0.5, h + 0.5); g.fillStyle = "#3f5a4f"; g.fillRect(X, Y + C - h, C + 0.5, 1.2); }
-        g.fillStyle = "rgba(190,240,215,.16)";
+        g.fillStyle = "#0b110f"; g.fillRect(X, Y, C + 0.5, C + 0.5);
+        if (at(i, j + 1) !== "#" && j + 1 < lv.map.length) { const q = g.createLinearGradient(0, Y + C - h, 0, Y + C); q.addColorStop(0, "#3a5047"); q.addColorStop(1, "#1a2520"); g.fillStyle = q; g.fillRect(X, Y + C - h, C + 0.5, h + 0.5); g.fillStyle = "#6d8f80"; g.fillRect(X, Y + C - h, C + 0.5, 1.2); }
+        g.fillStyle = "rgba(190,240,215,.26)";
         if (at(i, j - 1) !== "#" && j) g.fillRect(X, Y, C + 0.5, 1.2);
         if (at(i - 1, j) !== "#" && i) g.fillRect(X, Y, 1.2, C - (at(i, j + 1) !== "#" ? h : 0));
         if (at(i + 1, j) !== "#" && i + 1 < row.length) g.fillRect(X + C - 1.2, Y, 1.2, C - (at(i, j + 1) !== "#" ? h : 0));

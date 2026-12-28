@@ -54,6 +54,7 @@ NIBU.push({
         s.onclick = () => { cmp.classList.add("off"); ok(slots.map((x, i) => x.o[at[i]])); };
         cmp.append(s);
         cmp.classList.remove("off");
+        log.scrollTop = 1e6; // 書く欄の分だけせまくなるので、いちばん新しい所を見せ直す
         cmp.slots = slots; cmp.at = at;
       });
     }

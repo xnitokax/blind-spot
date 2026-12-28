@@ -14,15 +14,22 @@ var NIBU = [];
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   // 文節で折る（iPhone でも、言葉の途中で切れないように）
   const seg = window.Intl?.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
-  function phrases(t) {
-    if (!seg) return [t];
+  // つなぐ決まり：助詞・語尾は前の言葉に／「お・ご・何・一」のような一文字は次の言葉に／「者・室・目・分」のような一文字は前の言葉に／数字と単位／記号は前に
+  const KANA = /^[ぁ-んー]+$/, MARK = /^[、。，．,.？！?!」』）…]+$/;
+  const UNIT = /^([階時分日月年人名台回枚つ万億本度段番通円件秒倍割歳個杯行通丁]|センチ)/;
+  function phrases(text) {
+    if (!seg) return [text];
     const out = [];
     let end = true;
-    for (const { segment: w, isWordLike: k } of seg.segment(t)) {
-      const last = out[out.length - 1];
-      if (last && !end && (!k || /^[ぁ-んー]+$/.test(w) || /[「（『]$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ度本段番円件秒倍]|センチ)/.test(w)) || (/[0-9][時月:.]$/.test(last) && /^[0-9]/.test(w)))) out[out.length - 1] += w;
-      else out.push(w);
-      end = /[、。？！　 ]$/.test(out[out.length - 1]);
+    for (const { segment: w } of seg.segment(text)) {
+      const last = out[out.length - 1] ?? "", sum = last.length + w.length;
+      const glue = last && (MARK.test(w) || /^[「『（]+$/.test(last)
+        || (!end && KANA.test(w) && !/を$/.test(last) && sum <= (w.length < 3 ? 17 : 11))
+        || (!end && /(^|[^一-龥])[一-龥おご]$/.test(last) && last.length < 4)
+        || (!end && /^[一-龥]$/.test(w) && /[一-龥0-9]$/.test(last) && sum < 9)
+        || (/[0-9]$/.test(last) && UNIT.test(w)) || (/[0-9][時月:.,]$/.test(last) && /^[0-9]/.test(w)));
+      if (glue) out[out.length - 1] += w; else out.push(w);
+      end = /[、。？！　 ]…*$/.test(out[out.length - 1]);
     }
     return out;
   }

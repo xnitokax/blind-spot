@@ -123,6 +123,7 @@ body.nibu { --bg: #080b0a; --ink: #eaf4ee; --mid: #9db0a6; --dim: #6b7d74; --hai
 .pc .cam .beam, .pc .cam .bulb { transition: opacity .1s; } .pc .cam.off .beam { opacity: 0; } .pc .cam.off .bulb { fill: #3a4842; } .pc .cam.off svg { filter: brightness(.24); transition: filter .25s; }
 .pc .sw.live { cursor: pointer; } .pc .sw.live rect:nth-of-type(2) { animation: glow 1.1s ease-in-out infinite alternate; } @keyframes glow { to { fill: #6dffc0; } }
 .pc .toast { position: absolute; z-index: 8; right: 10px; bottom: 12px; background: #eef1ea; color: #23302b; padding: 10px 16px; font-size: 14px; line-height: 1.6; box-shadow: 0 10px 30px rgba(0,0,0,.5); transform: translateY(16px); opacity: 0; transition: .3s var(--ease); pointer-events: none; } .pc .toast.on { transform: none; opacity: 1; } .pc .toast small { display: block; font-size: 12px; color: #5b6b62; }
+@media (max-width: 899px) { .pc .note { left: 10px; top: 9px; font-size: 13px; line-height: 1.45; padding: 9px 11px 6px; } .pc .note em { font-size: 12px; } .pc .login { padding-top: 62px; gap: 10px; } }
 @media (min-width: 900px) {
   .pc { inset: 14px 7% 26px 3%; } .pc .win { left: 39%; right: 5%; top: 8%; bottom: 8%; } .pc .desk { inset: 24px 60% 24px 24px; } .pc .cam svg { object-fit: contain; } .pc .keys { grid-template-columns: repeat(3, 84px); }
 }

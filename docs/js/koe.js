@@ -298,17 +298,22 @@ var KOE = (() => {
     return list;
   }
   let names = null;
+  // つなぐ決まり：助詞・語尾は前の言葉に／「お・ご・何・一」のような一文字は次の言葉に／「者・室・目・分」のような一文字は前の言葉に／数字と単位／記号は前に
+  const KANA = /^[ぁ-んー]+$/, MARK = /^[、。，．,.？！?!」』）…]+$/;
+  const UNIT = /^([階時分日月年人名台回枚つ万億本度段番通円件秒倍割歳個杯行通丁]|センチ)/;
   function phrases(text) {
     if (!seg) return [text];
     const out = [];
     let end = true;
     for (const { segment: w } of seg.segment(text)) {
-      const last = out[out.length - 1], stick = /^[ぁ-んー]+$/.test(w) || /^[、。，．,.？！?!」』）…]+$/.test(w);
-      if (last != null && !end && stick && (last + w).length <= 11) out[out.length - 1] += w;
-      else if (last != null && (/^[「『（]+$/.test(last) || (/[0-9]$/.test(last) && /^([階時分日月年人名台回枚つ万本度段番通円件秒倍割歳]|センチ)/.test(w)) || (/[0-9][時月:.]$/.test(last) && /^[0-9]/.test(w)) || /^[様会証課]$/.test(w))) out[out.length - 1] += w; // 「5／階」と折れないように
-      else if (last != null && /^[、。，．,.？！?!」』）…]+$/.test(w)) out[out.length - 1] += w;
-      else out.push(w);
-      end = /[、。？！　 ]$/.test(out[out.length - 1]);
+      const last = out[out.length - 1] ?? "", sum = last.length + w.length;
+      const glue = last && (MARK.test(w) || /^[「『（]+$/.test(last)
+        || (!end && KANA.test(w) && !/を$/.test(last) && sum <= (w.length < 3 ? 17 : 11))
+        || (!end && /(^|[^一-龥])[一-龥おご]$/.test(last) && last.length < 4)
+        || (!end && /^[一-龥]$/.test(w) && /[一-龥0-9]$/.test(last) && sum < 9)
+        || (/[0-9]$/.test(last) && UNIT.test(w)) || (/[0-9][時月:.,]$/.test(last) && /^[0-9]/.test(w)));
+      if (glue) out[out.length - 1] += w; else out.push(w);
+      end = /[、。？！　 ]…*$/.test(out[out.length - 1]);
     }
     return whole(out);
   }
@@ -1249,8 +1254,9 @@ var KOE = (() => {
         // はじめは暗い影だけ。写しが話し始めるときに、音といっしょに描かれる（wake）
         // （問いから始まって写しがなかなか話さない幕（lit）は、はじめから明るく）
         S.awake = !!act.lit;
-        SLICE.dim(act.empty ? 0 : S.awake ? 1 : 0.3, 1);
-        SLICE.show(FAST ? 1 : 1200);
+        // （写しがいないだけの幕は、体だけ消して、背景は見せる。つづきから始めても、続けて遊んだときと同じ画面にする）
+        SLICE.dim(act.empty === "plate" ? 1 : act.empty ? 0 : S.awake ? 1 : 0.3, 1);
+        act.empty === "plate" ? SLICE.hide(1) : SLICE.show(FAST ? 1 : 1200);
         await wait(700);
       }
       await run(act.steps);
