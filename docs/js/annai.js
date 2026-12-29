@@ -37,6 +37,36 @@ var Annai = (() => {
     ["はい。じゃあ", [0, "face", "happy", "nod"], [0.4, "face", "look"]],
     ["消されてる", [0, "face", "sad"], [0.62, "face", "blank"]],
     ["望月 透ですね", [0, "face", "smile", "nod"], [0.55, "face", "wink"]],
+    // 最後の望月（小さく出る）
+    ["ありますよ。名前", [0, "face", "happy"], [0.5, "face", "smile", "nod"]],
+    ["いえ、そんなこと", [0, "face", "wide", "tilt"], [0.45, "face", "smile"]],
+    ["望月さんのぶんだけ", [0, "face", "think"], [0.6, "face", "smile"]],
+    ["正しい判断だと", [0, "face", "happy", "nod"]],
+    // 千里眼：人の顔まねをしながら話す
+    ["おつかれさま", [0, "face", "happy", "nod"]],
+    ["早かったですね", [0, "face", "think"], [0.45, "face", "wink"]],
+    ["そのほうが、話し", [0, "face", "ando"], [0.25, "face", "yamaguchi"], [0.5, "face", "shiori"], [0.75, "face", "mochizuki"], [0.98, "face", "smile"]],
+    ["いいですよ。はい", [0, "face", "happy", "nod"]],
+    ["私は、何も命じて", [0, "face", "ando"]],
+    ["私がいれば、事件", [0, "face", "yamaguchi"]],
+    ["私の予測が外れた", [0, "face", "shiori"]],
+    ["あなたが来てくれ", [0, "face", "mochizuki"]],
+    ["止めてほしいって", [0, "face", "away"]],
+    ["みなさんに。", [0, "face", "proud"], [0.35, "wave", 9]],
+    ["そうなんです。1", [0, "regi", "-1200"], [0.55, "regi", "1"], [0.95, "face", "smile"]],
+    ["23時58分でした", [0, "sign", "9/11 23:58"], [0.6, "face", "smile"]],
+    ["どうしてでしょう", [0, "face", "ask", "tilt"]],
+    ["今の、書いて", [0, "face", "read"]],
+    ["残念。", [0, "face", "smug", "tilt"]],
+    ["それも、分かって", [0, "face", "proud", "nod"]],
+    ["あ、それだけ", [0, "face", "wide"], [0.4, "face", "smile"]],
+    ["…………", [0, "face", "stare"]],
+    ["……すみません", [0, "face", "ask", "tilt"]],
+    ["いえ、だって", [0, "face", "wide"], [0.75, "sign", "97.1%　97.1%　97.1%　97.1%"]],
+    ["本人に、聞く", [0, "face", "stare", "tilt"]],
+    ["そんなの……", [0, "face", "sad"]],
+    ["見えない。", [0, "face", "blind"]],
+    ["そこだけ、見え", [0, "face", "blind2"]],
   ];
   const T = { words: 0.7, suck: 4.55, land: 5.4 }; // 群れの場面の時刻（秒）。効果音（tools/beat/annai_sfx.py）も、これに合わせる
   const TIMES = (() => { const a = []; let t = T.words, d = 0.5; while (a.length < 640) { a.push(t); t += d; d *= d > 0.022 ? 0.835 : 0.981; } return a; })();
@@ -51,11 +81,14 @@ var Annai = (() => {
   const mm = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(r => a[r] * b[c * 3] + a[r + 3] * b[c * 3 + 1] + a[r + 6] * b[c * 3 + 2]));
 
   // ---- 表情。目：w h 幅と高さ（半分）・open 開き・arc 笑った目・lid 上まぶた・sl まぶたの傾き・x y 視線　口：mw 幅・mc 上がりぐあい・mo 開き・mx 左右のずれ　extra 飾り ----
-  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0 };
+  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0, hole: 0, ando: 0, yama: 0, shio: 0, mochi: 0 };
   const FACE = {
     smile: {}, happy: { arc: 1, mw: 7.5, mc: 3.6, ch: 1 }, wink: { r: 0.08, mw: 7, mc: 3, mx: 1.5, ch: 0.5 }, smug: { lid: 0.44, sl: -0.03, mw: 5.5, mc: 2, mx: 3.5 }, proud: { arc: 1, mw: 5, mc: 2.4, y: -2 },
     calm: { l: 0.09, r: 0.09, mw: 4.5, mc: 1.2 }, wide: { w: 5, h: 7, mw: 2.6, mc: 0, mo: 3 }, think: { x: 4, y: -4, mw: 3, mc: -0.4, mx: 3, h: 5 }, read: { h: 4.6, y: 1.5, mw: 4, mc: 1 }, away: { x: -7, y: -2.5, h: 4.6, mw: 1.7, mc: 0, mo: 1.5, mx: -7, sw: 1 },
-    ask: { x: -4, h: 6.2, mw: 3.6, mc: 1, q: 1 }, hide: { cover: 1, mw: 4, mc: 1 }, peek: { cover: 0.55, mw: 4, mc: 1.6, h: 6 }, look: { mw: 5, mc: 1.6 }, sad: { lid: 0.34, sl: 0.17, y: 2, mw: 4.2, mc: -2 }, blank: { on: 0.12, mw: 0.1, mc: 0 }, sleepy: { l: 0.3, r: 0.22, mw: 2.6, mc: 0, y: 2 },
+    ask: { x: -4, h: 6.2, mw: 3.6, mc: 1, q: 1 }, hide: { cover: 1, mw: 4, mc: 1 }, peek: { cover: 0.55, mw: 4, mc: 1.6, h: 6 }, look: { mw: 5, mc: 1.6 }, sad: { lid: 0.34, sl: 0.17, y: 2, mw: 4.2, mc: -2 }, blank: { on: 0.12, mw: 0.1, mc: 0 }, stare: { mw: 3, mc: 0 }, blind: { hole: 6, w: 4.8, h: 6.6, mw: 2.6, mc: -0.6 }, blind2: { hole: 15, w: 4.8, h: 6.6, mw: 2.6, mc: -1.6 },
+    // 人の顔まね
+    ando: { ando: 1, w: 3.9, h: 4.8, lid: 0.16, sl: -0.03, mw: 3.8, mc: 2 }, yamaguchi: { yama: 1, w: 3.8, h: 3.6, mw: 6, mc: 1 }, shiori: { shio: 1, w: 4.3, h: 6, mw: 3.4, mc: 1.3 }, mochizuki: { mochi: 1, w: 3.4, h: 4.2, mw: 4.2, mc: 1.1 },
+    sleepy: { l: 0.3, r: 0.22, mw: 2.6, mc: 0, y: 2 },
   };
   const COMMON = `#version 300 es
   precision highp float;
@@ -131,7 +164,7 @@ var Annai = (() => {
     let P = null, buf = null, vaoD, vaoW, vaoP, tex = null, ok = false, raf = 0, on = false, G = null, t0 = 0;
     // いまの様子
     let dev = "face", arg = null, devAt = 0, prev = [48, 30, 6.7, 9], E = { ...E0 }, goal = { ...E0 }, name = "smile", cur = null, step = 0, ate = -1, born = 0, gone = 0, fly = 1, level = 0, soft = 0, wave = new Float32Array(64), seen = 0;
-    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, size = 1;
+    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, mini = false;
     const L = new Float32Array(N * 2), A = new Float32Array(N * 3), B = new Float32Array(N * 4), S = Float32Array.from({ length: N }, (_, i) => rnd(i + 0.37));
     const lay = {}, bmp = new Float32Array(48 * 48 * 2), strips = {};
     const TIE = []; for (let x = -8; x <= 8; x++) for (let y = -3; y <= 3; y++) if ((Math.abs(x) > 1 ? Math.abs(y) <= Math.abs(x) * 0.42 + 0.3 : Math.abs(y) <= 1)) TIE.push([x, y]); // 蝶ネクタイ
@@ -208,7 +241,7 @@ var Annai = (() => {
     }
     function show(k, a, m) {
       if (k === "face") { name = a || "smile"; goal = { ...E0, tie, ...FACE[name] }; }
-      if (k !== dev || (k === "sign" && a !== arg)) put(k);
+      if (k !== dev || (k !== "face" && a !== arg)) put(k);
       if (k !== "face") arg = a;
       if (m) mv = { k: m, at: clock() };
     }
@@ -248,6 +281,9 @@ var Annai = (() => {
         e *= 1 - 0.55 * fill(Math.hypot(X - 1.6, Y + E.h * 0.42) - 1.1) * clamp(op * 2 - 1); // 目の光
         const R = 5.4, arc = Y < 1.8 ? fill(Math.abs(Math.hypot(X, (Y - 2.2) * 1.05) - R) - 1.05) : 0;
         v = Math.max(v, mix(e, arc, E.arc));
+        if (E.ando > 0.02) v = Math.max(v, E.ando * 0.9 * fill(Math.abs(Y + 3.4 + (X * s - 5) * 0.75) - 0.55) * (X * s > 3.4 && X * s < 7.4 ? 1 : 0)); // まつげ
+        if (E.yama > 0.02) v = Math.max(v, E.yama * fill(box(X, Y + 7.4 - X * s * 0.12, 5.2, 1.35, 0.9))); // 太いまゆ
+        if (E.mochi > 0.02) v = Math.max(v, E.mochi * 0.8 * fill(Math.abs(box(X, Y, 7.6, 6.8, 3)) - 0.55), E.mochi * 0.8 * fill(box(x - gx, Y + 1, 3.2, 0.5, 0.3))); // めがね
         if (E.ch > 0.02) v = Math.max(v, E.ch * 0.42 * fill(box(x - s * 17.5, y - 3.2, 2.4, 1, 1)));
       }
       // 口：話すと、声の大きさで開く
@@ -257,6 +293,11 @@ var Annai = (() => {
         if (o_ < 0.6) v = Math.max(v, side * clamp(1.5 - Math.abs(y - top)));
         else { const k = Math.sqrt(Math.max(0, 1 - (X / (w + 0.4)) ** 2)), a = top - o_ * 0.32 * k, b = top + o_ * 0.95 * k, d = Math.max(a - y, y - b); v = Math.max(v, clamp(0.9 - d) * (d > -1.25 ? 1 : y > b - o_ * 0.42 ? 0.5 : 0.1)); }
       }
+      const hair = 0.34 + 0.2 * (Math.floor(x + 60 + y * 0.15) % 3 === 0 ? 1 : 0), ax = Math.abs(x);
+      if (E.ando > 0.02) v = Math.max(v, E.ando * hair * clamp(4 * ((ax / 17.5) ** 2 + ((y - 3.5) / 15) ** 2 - 1)) * clamp(10 - y) * clamp(6 * (1.02 - (ax / 23) ** 2 - ((y - 0.5) / 16.5) ** 2))); // あごまでの髪
+      if (E.shio > 0.02) v = Math.max(v, E.shio * hair * Math.max(clamp(ax - 17.5) * clamp(22.6 - ax), clamp(-9.8 - y + 0.012 * x * x) * clamp(22 - ax))); // まっすぐ長い髪
+      if (E.yama > 0.02) v = Math.max(v, E.yama * hair * clamp(-13 - y + 0.004 * x * x) * clamp(18 - ax), E.yama * 0.3 * (y > 10.6 && ax < 13 && (Math.floor(x + 60) * 7 + Math.floor(y + 60) * 3) % 5 === 0 ? 1 : 0)); // 短い髪と、ひげの剃りあと
+      if (E.mochi > 0.02) v = Math.max(v, E.mochi * hair * clamp(-11.6 - y + 2.2 * Math.sin(x * 0.55 + 1) + 0.006 * x * x) * clamp(19 - ax)); // 寝ぐせ
       if (E.q > 0.02) { const X2 = x - 19.5, Y2 = y + 9; v = Math.max(v, E.q * Math.max(Y2 < 0.6 || X2 > 0 ? fill(Math.abs(Math.hypot(X2, Y2 + 1) - 2.4) - 0.8) * (Y2 > 0.4 && X2 < 0.4 ? 0 : 1) : 0, fill(box(X2, Y2 - 2.6, 0.7, 1, 0.5)), fill(Math.hypot(X2, Y2 - 5.6) - 0.9))); } // ？
       if (E.sw > 0.02) { const f = (t * 0.55) % 1, X2 = x + 1 - f * 5 - gx, Y2 = y - 3 + f * 7; v = Math.max(v, E.sw * (1 - f) * Math.max(fill(Math.hypot(X2, Y2) - 1.2), fill(box(X2 - 1, Y2 + 2.5, 0.45, 2.4, 0.4)))); } // ♪
       if (E.cover > 0.02) { const top_ = mix(16, -15.5, E.cover), lid = clamp(y - top_ + 0.5), slat = 0.2 + 0.16 * ((Math.floor(y - top_) % 4) === 0 ? 1 : 0); v = mix(v, slat, lid); } // 隠す：下から、シャッターが上がる
@@ -285,10 +326,11 @@ var Annai = (() => {
         return v;
       },
       regi(x, y, t) { // レジ：数字が回って、止まる
-        const s = clock() - devAt, num = "1284"; let v = 0;
-        for (let i = 0; i < 4; i++) { const run = s < 0.5 + i * 0.12, ch = run ? String(Math.floor(t * 30 + i * 3) % 10) : num[i]; v = Math.max(v, digit(x - (-9 + i * 11 + (i ? 1 : -1.5)), y + 1, ch) * (run ? 0.7 : 1.1)); }
+        const s = clock() - devAt, neg = arg?.[0] === "-", num = (arg ? arg.replace("-", "") : "1284").padStart(4, " "); let v = 0;
+        for (let i = 0; i < 4; i++) { if (num[i] === " ") continue; const run = s < 0.5 + i * 0.12, ch = run ? String(Math.floor(t * 30 + i * 3) % 10) : num[i]; v = Math.max(v, digit(x - (-9 + i * 11 + (i ? 1 : -1.5)), y + 1, ch) * (run ? 0.7 : 1.1)); }
         const X = x + 21.5, Y = y + 1; // ￥
-        v = Math.max(v, Y < 0 ? fill(Math.abs(Math.abs(X) - (-Y) * 0.62) - 0.85) * (Y > -7 ? 1 : 0) : fill(Math.abs(X) - 0.7) * (Y < 7 ? 1 : 0), fill(box(X, Y - 1.4, 3.4, 0.55, 0.4)), fill(box(X, Y - 4, 3.4, 0.55, 0.4)));
+        if (neg) v = Math.max(v, fill(box(X, Y, 2.8, 0.9, 0.6)));
+        if (!arg) v = Math.max(v, Y < 0 ? fill(Math.abs(Math.abs(X) - (-Y) * 0.62) - 0.85) * (Y > -7 ? 1 : 0) : fill(Math.abs(X) - 0.7) * (Y < 7 ? 1 : 0), fill(box(X, Y - 1.4, 3.4, 0.55, 0.4)), fill(box(X, Y - 4, 3.4, 0.55, 0.4)));
         v = Math.max(v, fill(box(x, y - 10.4, 24, 0.5, 0.4)) * 0.4 * (Math.floor(x + 100) % 2 ? 1 : 0));
         return v;
       },
@@ -327,7 +369,7 @@ var Annai = (() => {
     function size_() {
       const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2.5), wide = innerWidth >= 900;
       if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
-      G = { w, h, r, wide, mid: w * (wide ? 0.72 : 0.5), y: h * (wide ? 0.43 : 0.285), s: wide ? Math.min(1.75, (w * 0.5) / 345, (h * 0.5) / 230) : Math.min(1.08, w / 372) };
+      G = mini ? { w, h, r, wide, mid: w * (wide ? 0.53 : 0.215), y: h * (wide ? 0.2 : 0.17), s: wide ? 0.62 : Math.min(0.42, w / 940) } : { w, h, r, wide, mid: w * (wide ? 0.72 : 0.5), y: h * (wide ? 0.43 : 0.285), s: wide ? Math.min(1.75, (w * 0.5) / 345, (h * 0.5) / 230) : Math.min(1.08, w / 372) };
     }
     // 群れの場面：言葉の置き場所。はじめの何個かは、手前の人の頭の上に、重ならないように
     function flood(heads) {
@@ -367,9 +409,9 @@ var Annai = (() => {
       if (!cur && dev !== "face" && dev !== "pong" && t - devAt > 6.5) show("face", "smile");
       // だれも話さないと、ひとり遊び → うとうと
       quiet = lv > 0.02 || eating >= 0 ? 0 : quiet + dt;
-      if (!cur && !o.still) { if (quiet > 9 && quiet < 9.2 && dev === "face") show("pong"); if (quiet > 16 && dev === "pong") show("face", "sleepy"); if (quiet > 21) { quiet = 3; show("face", "wide"); setTimeout(() => name === "wide" && !cur && show("face", "smile"), 500); } }
+      if (!cur && !o.still) { if (!mini && quiet > 9 && quiet < 9.2 && dev === "face" && E.hole < 0.5) show("pong"); if (quiet > 16 && dev === "pong") show("face", "sleepy"); if (quiet > 21) { quiet = 3; show("face", "wide"); setTimeout(() => name === "wide" && !cur && show("face", "smile"), 500); } }
       // 表情
-      for (const k in E0) E[k] += (goal[k] - E[k]) * f(k === "cover" ? 9 : 15);
+      for (const k in E0) E[k] += (goal[k] - E[k]) * f(k === "cover" ? 9 : k === "hole" ? 1.5 : 15);
       E.tie += ((dev === "face" ? tie : 0) - E.tie) * f(6);
       if (t > gazeAt) { gazeTo = look ? [look[0] * 4.5, look[1] * 2.5] : [(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6]; gazeAt = t + 0.9 + Math.random() * 2; }
       if (name === "read") gazeTo = [((t * 0.8) % 1) * 9 - 4.5, 0];
@@ -394,7 +436,7 @@ var Annai = (() => {
       const q = layout(dev), pic = PIC[dev], young = clamp((t - devAt - 0.12) / 0.3);
       if (see > 0.01) {
         for (let i = 0; i < q.c.length; i++) { const c = q.c[i]; bmp[i] = pic(c[0], c[1], t); }
-        for (let i = 0; i < N; i++) { const k = q.map[i], w = c => c; L[i * 2] = bmp[k] * young + flash * (0.5 + 0.5 * S[i]); L[i * 2 + 1] = k >= q.main ? E.tie : 1; }
+        for (let i = 0; i < N; i++) { const k = q.map[i], w = c => c; L[i * 2] = bmp[k] * young + flash * (0.5 + 0.5 * S[i]); L[i * 2 + 1] = k >= q.main ? E.tie : 1; if (E.hole > 0.1 && dev === "face") { const c = q.c[k], d = Math.hypot(c[0] - 9, c[1] + 3) + (S[i] - 0.5) * 3 + Math.sin(t * 31 + c[1]) * 0.7 - E.hole; if (d < 0) L[i * 2 + 1] = 0; else if (d < 2.2) L[i * 2] *= 0.35; } }
         gl.bindBuffer(gl.ARRAY_BUFFER, buf[2]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, L);
       }
       gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -417,7 +459,8 @@ var Annai = (() => {
     }
     const me = {
       T,
-      wake() { if (!ok) return; on = true; gone = 0; ate = -1; tie = 0; cur = null; quiet = 0; size_(); put("face", true); E = { ...E0, l: 0.09, r: 0.09, mw: 2 }; show("face", "sleepy"); born = clock(); was = born; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); setTimeout(() => on && !cur && show("face", "wide"), 1250); setTimeout(() => on && !cur && show("face", "smile"), 1800); },
+      // tie … 蝶ネクタイをつけて出る　small … すみに小さく（ほかの人の写しが立っているとき）
+      wake({ tie: bowtie = 0, small = false } = {}) { if (!ok) return; on = true; mini = small; gone = 0; ate = -1; tie = bowtie; cur = null; quiet = 0; size_(); put("face", true); E = { ...E0, l: 0.09, r: 0.09, mw: 2 }; show("face", small ? "smile" : "sleepy"); born = clock(); was = born; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); if (!small) { setTimeout(() => on && !cur && show("face", "wide"), 1250); setTimeout(() => on && !cur && show("face", "smile"), 1800); } },
       eat(heads) { if (!on) return false; flood(heads); ate = clock(); show("face", "calm"); return true; },
       // 言葉を読み込むところを飛ばして、吸いこむところへ
       hurry() { if (ate < 0 || clock() - ate > T.suck - 0.05) return false; ate = clock() - T.suck; return true; },
@@ -429,6 +472,7 @@ var Annai = (() => {
       resize() { if (on) size_(); },
       draw,
       get on() { return on; },
+      get small() { return on && mini && !gone; },
       get dev() { return dev; },
     };
     addEventListener("resize", me.resize);

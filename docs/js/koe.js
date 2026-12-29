@@ -296,7 +296,7 @@ var KOE = (() => {
     if (m === "wait" && !deck.classList.contains("wait")) $("talk").innerHTML = "";
     for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m);
     $("frame").classList.toggle("tight", m === "exam" || m === "asking");
-    if (m === "exam" || m === "asking" || m === "choosing") about();
+    if (m === "exam" || m === "asking" || m === "choosing") { about(); AN?.aside(); }
   };
   // いま、何の話をしているか：会話の上に、言い分（問い）を出しておく
   function about(tag, text, sub) {
@@ -421,6 +421,7 @@ var KOE = (() => {
     el.querySelector("b").textContent = title || "";
     if (title) el.classList.add("on");
     SND.play("extract");
+    if (D.device && !AN?.on) setTimeout(() => AN?.wake({ tie: 1 }), FAST ? 0 : 1050); // 千里眼は、体を持たない。ドットの表示器で出る（annai.js）
     SLICE.dim(1, FAST ? 1 : 500);
     SLICE.show(FAST ? 1 : 2000, rush);
     const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
@@ -455,6 +456,7 @@ var KOE = (() => {
     talk(v, who, text);
     if (voiced) VO.play(raw);
     else if (raw[0] === "千") VO.hum(raw);
+    if (!D.device && !CROWD.on) AN?.beside(raw);
     if (v === "shisho" || v === "me") AN?.hear(v === "me" ? [0.8, 0.9] : [-0.8, 0.9]); // 案内は、話している人のほうを見る
     else if (raw[0] === "千") AN?.hear(null);
     if (v === "you" && /！/.test(text)) SLICE.jolt();
@@ -589,6 +591,7 @@ var KOE = (() => {
     words(to, liText || "");
     el.classList.add("on");
     SND.play("show");
+    if (D.device && good) AN?.show("face", "stare");
     SLICE.freeze(FAST ? 1 : 900);
     SLICE.zoom(true, 0.8);
     anim(el.querySelector(".bk"), [{ opacity: 0 }, { opacity: 1 }], 160);
@@ -632,6 +635,7 @@ var KOE = (() => {
     mode("wait"); // 待つあいだは、手のボタンを押せないように
     SND.play("miss");
     SLICE.stare();
+    if (D.device) AN?.show("face", "smug", "tilt");
     link(S.link - 1, true);
     G.stat.miss++;
     await wait(700); // 「外れ」の音と、見返す動きを見せてから、口を開く
@@ -1090,12 +1094,13 @@ var KOE = (() => {
         SLICE.show(FAST ? 1 : 2400);
         await wait(2600);
       }
-      if (s.leave) { S.gone = true; deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
+      if (s.leave) { S.gone = true; if (D.device) AN?.leave(); deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
       if (s.doc) { if (!s.file) SND.play("add"); await openFiles("", s.doc); }
     }
   }
-  // 写しの体だけ入れかえる（千里眼は、集めた人の形で話す）
+  // 写しの体だけ入れかえる。千里眼（device）は体を持たないので、ドットの顔で、その人の顔まねをする
   async function body(who) {
+    if (D.device) return AN?.show("face", who); // 顔まね
     if (S.body === who) return;
     S.body = who;
     SLICE.jolt();
@@ -1115,7 +1120,7 @@ var KOE = (() => {
       SND.rain(rain);
     } else {
       el.classList.remove("on");
-      SLICE.off = false;
+      SLICE.off = !!D?.device;
       SND.rain(false);
       if (D.who) $("tray").classList.remove("hide");
     }
@@ -1150,14 +1155,17 @@ var KOE = (() => {
   }
   // 案内（千里眼の声）の姿：ドットの表示器（annai.js）。読み込んだ数は、下に出す
   const AN = typeof Annai === "undefined" ? null : (() => {
-    let a = null, made = false;
+    let a = null, made = false, idle = 0;
     const box = $("eaten"), b = box.querySelector("b");
     const get = () => { if (!made) { made = true; a = Annai($("an"), { voice: () => VO.wave(), count: n => { box.classList.toggle("on", n > 0); if (n) b.textContent = n.toLocaleString("en-US"); } }); } return a; };
     return {
       T: { words: 0.7, suck: 4.55, land: 5.4 },
-      wake() { if (!FAST) get()?.wake(); },
+      wake(o) { if (!FAST) get()?.wake(o); },
       eat: h => get()?.eat(h), hurry: () => a?.hurry(), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
       get on() { return !!a?.on; },
+      // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
+      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && ++idle >= 2) a.leave(); },
+      aside() { if (a?.small) a.leave(); },
     };
   })();
   // 1億2千万人の写し：光る人が、奥まで並ぶ。level 0〜1 … どこまで灯るか　gap … 一人ぶんだけ、暗い（予測の外）
@@ -1220,7 +1228,7 @@ var KOE = (() => {
       set(level, hole, people) {
         gap = !!hole;
         if (people) hito = performance.now();
-        if (level === false) { c.classList.remove("on"); AN?.leave(); goal = 0; setTimeout(() => { if (!goal) { on = fed = false; hito = 0; cancelAnimationFrame(raf); G?.free(); if (!$("scene").classList.contains("on")) SLICE.off = false; } }, FAST ? 1 : 1300); return; }
+        if (level === false) { c.classList.remove("on"); AN?.leave(); goal = 0; setTimeout(() => { if (!goal) { on = fed = false; hito = 0; cancelAnimationFrame(raf); G?.free(); if (!$("scene").classList.contains("on")) SLICE.off = !!D?.device; } }, FAST ? 1 : 1300); return; }
         goal = level;
         c.classList.add("on");
         G?.load();
@@ -1356,7 +1364,7 @@ var KOE = (() => {
     if (c === 0) CROWD.load(); // 群れの絵を、先に読んでおく
     $("clock").classList.remove("on");
     $("scene").classList.remove("on");
-    SLICE.off = false;
+    SLICE.off = !!D?.device;
     if (D.pin && from === 0 && !G.pin) G.pin = D.pin;
     // 途中の幕から：それまでに消した言い分と、手に入れた記録をそろえる
     walk(D.acts.slice(0, from).flatMap(a => a.steps), s => {
@@ -1371,8 +1379,9 @@ var KOE = (() => {
     plate();
     tray();
     S.body = D.person;
-    const ready = D.person && SLICE.person(D.person);
-    ST.chapters[c + 1]?.person && setTimeout(() => SLICE.fetchPerson(ST.chapters[c + 1].person), 9000); // 次の人を、先に読んでおく
+    $("app").classList.toggle("device", !!D.device);
+    const ready = D.person && !D.device && SLICE.person(D.person);
+    ST.chapters[c + 1]?.person && !ST.chapters[c + 1].device && setTimeout(() => SLICE.fetchPerson(ST.chapters[c + 1].person), 9000); // 次の人を、先に読んでおく
     for (let a = from; a < D.acts.length; a++) {
       const act = D.acts[a];
       link(LINK);
@@ -1397,6 +1406,7 @@ var KOE = (() => {
         // （写しがいないだけの幕は、体だけ消して、背景は見せる。つづきから始めても、続けて遊んだときと同じ画面にする）
         SLICE.dim(act.empty === "plate" ? 1 : act.empty ? 0 : S.awake ? 1 : 0.3, 1);
         act.empty === "plate" ? SLICE.hide(1) : SLICE.show(FAST ? 1 : 1200);
+        if (D.device && act.lit) { SND.play("okiru"); AN?.wake({ tie: 1 }); await wait(1500); }
         await wait(700);
       }
       await run(act.steps);

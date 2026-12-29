@@ -443,6 +443,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #crowd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 1.2s; background: var(--bg); }
 #crowd.on { opacity: 1; }
 /* 案内の姿（annai.js）と、読み込んだ「次の一言」の数 */
+#app.device #stage, #app.device #frame { visibility: hidden; }
 #an { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #eaten { position: absolute; left: 0; right: 0; bottom: 13%; display: grid; justify-items: center; gap: 2px; opacity: 0; pointer-events: none; transition: opacity .25s; font-variant-numeric: tabular-nums; text-shadow: 0 0 8px #000, 0 0 18px #000, 0 0 30px #000; }
 #eaten.on { opacity: 1; }
@@ -450,7 +451,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #eaten b { font-size: 30px; line-height: 1.2; font-weight: 800; color: #fff; }
 @media (min-width: 900px) { #eaten { left: 44%; } #eaten b { font-size: 38px; } #eaten small { font-size: 14px; } }
 @media (max-width: 899px) { #app:has(#deck.coach) #plate { opacity: 0; } }
-@keyframes tagup { 0% { opacity: 0; clip-path: inset(0 100% 0 0); } 14% { opacity: 1; clip-path: inset(0 0 0 0); } 80% { opacity: 1; } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
 /* 二つの時計 */
 #clock { position: absolute; z-index: 3; left: var(--pad); right: var(--pad); top: calc(92px + var(--st)); display: grid; gap: 22px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 #clock.on { opacity: 1; }
