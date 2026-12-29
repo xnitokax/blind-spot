@@ -1,6 +1,6 @@
 # 写しの、最後の姿（人の形）を作る。体・服・髪は MakeHuman のデータ（CC0：クレジットなしで、ゲームにも商用にも使える）
 #   使い方：python3 -I tools/3d/hito.py <だれ> <ara3d-data の assets> <mpfb2 の src/mpfb/data> <白い人形 docs/3d/mannequin.glb> <書き出し先.glb>
-#     だれ：ando・mochizuki・yamaguchi・shiori（下の PEOPLE）
+#     だれ：ando・mochizuki・yamaguchi・shiori（下の PEOPLE）・hitobito（1億2千万人の群れ。hitobito.py から使う）
 #     ara3d-data：npm の ara3d-data 1.4.0（CC0-1.0）。服・髪・目と、素の体のデータだけを読む（プログラムは使わない）
 #     mpfb2：https://github.com/makehumancommunity/mpfb2 の data（CC0）。体つき・顔立ちの調整と、Mixamo の骨の場所・皮ふの動き方
 #   骨の向きを白い人形とそろえるので、docs/3d/motion/ の動きが、そのまま使える
@@ -62,11 +62,12 @@ PEOPLE = {
         "mouth/mouth-scale-horiz-decr": 0.25, "chin/chin-width-decr": 0.5, "chin/chin-bones-decr": 0.5, "chin/chin-height-decr": 0.2, "cheek/l-cheek-volume-decr": 0.2,
         "head/head-oval": 0.4, "head/head-fat-decr": 0.15, "neck/neck-scale-horiz-decr": 0.3, "torso/torso-scale-horiz-decr": 0.25,
     }, {"suit": "outfit_toigo_female_double-breasted_suit", "hair": "hair_long01", "bang": "hair_toigo_blunt_bob_with_bangs", "brow": "eyebrows_eyebrow001", "lash": "eyelashes_eyelashes01"}),
+    "hitobito": ({}, {}),  # 群れの一人（形と部品は hitobito.py が渡す）
 }
 SHAPE, parts = PEOPLE[WHO]
 SHAPE = {**SHAPE, **FACE}
 parts = {**parts, "eyes": "eyes_high-poly", **SWAP}
-PARTS = [(k, parts[k]) for k in ("suit", "hair", "bang", "eyes", "brow", "lash") if parts.get(k)]  # くつは画面に写らないので、なし
+PARTS = [(k, parts[k]) for k in ("suit", "hair", "hat", "bang", "eyes", "brow", "lash") if parts.get(k)]  # くつは画面に写らないので、なし
 
 
 def pack(p):
@@ -215,7 +216,7 @@ for nm, file in PARTS:
     ref, w = a["refs"].reshape(-1, 3), a["weights"].reshape(-1, 3).astype(float)
     pos = (V[ref] * w[..., None]).sum(1) + a["offsets"].reshape(-1, 3) * sc
     ww = np.clip((sw[ref] * w[..., None]).sum(1), 0, None)
-    if nm in ("hair", "bang", "eyes", "brow", "lash", "teeth"):  # 頭についている物は、頭だけで動く
+    if nm in ("hair", "hat", "bang", "eyes", "brow", "lash", "teeth"):  # 頭についている物は、頭だけで動く
         ww[:] = 0
         ww[:, order[next(i for i in bones if name(i).endswith(":Head"))]] = 1
     f, u = tri(a["faceSizes"], a["faceVerts"], a["faceUVs"])

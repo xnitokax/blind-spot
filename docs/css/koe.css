@@ -185,6 +185,17 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .m.me p { background: rgba(255,122,31,.15); border: 1px solid rgba(255,122,31,.42); border-radius: 13px 13px 3px 13px; padding: 7px 13px; font-size: 16px; }
 .m.note p { font-size: 14px; color: var(--mid); text-align: center; }
 @keyframes pop { from { opacity: 0; transform: scale(.9); } } /* 下へずらさない（箱からはみ出して、一瞬スクロールバーが出ていた。2026/12/28 nitoka） */
+/* 使い方の説明：言い分とボタンを見せたまま、師匠が話す */
+#deck.coach { display: flex; flex-direction: column; pointer-events: none; }
+#deck.coach.free { pointer-events: auto; }
+#deck.coach #talk { display: flex; order: -2; height: auto; padding: 0 0 12px; -webkit-mask: none; mask: none; }
+#deck.coach #talk .m.shisho { max-width: 100%; }
+#deck.coach #nextmark { display: block; order: -1; position: static; align-self: flex-end; margin: -22px 4px 9px; animation: nod 1s steps(2) infinite; }
+#deck.coach #hands button { transition: opacity .3s, transform .12s; opacity: .26; }
+#deck.coach #hands button.lit { opacity: 1; }
+#deck.coach #hands button.lit::before { animation: lit 1.3s ease-in-out infinite; }
+@keyframes lit { 50% { box-shadow: 0 0 0 4px rgba(255,150,70,.28), 0 0 26px rgba(255,122,31,.6); } }
+#app:has(#deck.coach) #pin { opacity: 0; }
 #nextmark { position: absolute; right: 2px; bottom: -9px; color: var(--o); font-size: 13px; line-height: 1; display: none; pointer-events: none; }
 #deck.wait #nextmark { display: block; animation: nod 1s steps(2) infinite; }
 @keyframes nod { 50% { transform: translateY(4px); } }
@@ -306,8 +317,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #card small { font-size: 16px; font-weight: 700; color: var(--o); }
 #card b { font-size: clamp(34px, 5.4vw, 64px); line-height: 1.5; font-weight: 800; }
 #card i { width: min(320px, 60vw); height: 2px; margin-top: 14px; background: var(--o); transform: scaleX(0); }
-#card.on small, #card.on b { animation: seep .7s .1s both; }
-#card.on i { animation: reach 1.1s .1s cubic-bezier(.7,0,.9,.3) both; }
+#card.on small, #card.on b { animation: seep .5s var(--hit, .1s) both; }
+#card.on i { animation: reach 1.1s var(--hit, .1s) cubic-bezier(.7,0,.9,.3) both; }
 #boot { position: absolute; z-index: 40; inset: 0; background: linear-gradient(rgba(11,9,8,.1) 30%, var(--bg) 78%); padding: calc(28px + var(--st)) var(--pad) calc(20px + var(--sb)); display: flex; flex-direction: column; transition: opacity .9s; overflow: hidden; }
 #boot .logo { margin: auto -10% 26px; position: relative; transform: rotate(-8deg); }
 #boot .logo::before { content: ""; position: absolute; left: -10%; right: -10%; top: 56%; height: 78px; background: var(--o); box-shadow: 0 -6px 0 #0b0908, 0 -8px 0 var(--o), 0 6px 0 #0b0908, 0 8px 0 var(--o); }
@@ -409,6 +420,14 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 1億2千万人の写し */
 #crowd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 1.2s; background: var(--bg); }
 #crowd.on { opacity: 1; }
+#crowdTags { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s; overflow: hidden; }
+#crowdTags.on { opacity: 1; }
+#crowdTags p { position: absolute; left: 0; top: 0; margin: 0; display: grid; gap: 1px; white-space: nowrap; text-shadow: 0 0 6px #000, 0 0 12px #000, 0 1px 2px #000; animation: tagup 3s cubic-bezier(.2,.7,.2,1) both; }
+#crowdTags small { font-size: 10px; line-height: 1.3; letter-spacing: .08em; color: var(--o2); }
+#crowdTags b { font-size: 12.5px; line-height: 1.35; font-weight: 700; color: #fff; }
+@media (max-width: 899px) { #app:has(#deck.coach) #plate { opacity: 0; } }
+@media (min-width: 900px) { #crowdTags small { font-size: 11px; } #crowdTags b { font-size: 14px; } }
+@keyframes tagup { 0% { opacity: 0; clip-path: inset(0 100% 0 0); } 14% { opacity: 1; clip-path: inset(0 0 0 0); } 80% { opacity: 1; } 100% { opacity: 0; clip-path: inset(0 0 0 0); } }
 /* 二つの時計 */
 #clock { position: absolute; z-index: 3; left: var(--pad); right: var(--pad); top: calc(92px + var(--st)); display: grid; gap: 22px; opacity: 0; transition: opacity .6s; pointer-events: none; }
 #clock.on { opacity: 1; }
@@ -469,6 +488,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #line { font-size: 24px; }
   #app:has(#paper.on) #talk { height: calc(var(--talk) - 240px); } /* 電話の再現の紙と、会話が重ならないように */
   #pAsk { font-size: 17px; margin: 0 0 12px; }
+  #deck.coach #talk { max-width: 540px; }
+  #deck.coach #nextmark { align-self: flex-start; margin-left: 522px; }
   #hands { margin-top: 16px; }
   #hands button { min-height: 72px; font-size: 24px; }
   #hands button small { font-size: 12px; }

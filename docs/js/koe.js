@@ -40,10 +40,10 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
-    const LEVEL = 0.44; // 曲は、効果音より後ろに
+    let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    const LEVEL = 0.26; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」。0.44 から下げた）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { press: [0.42, 1.55], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { card: [0.6, 1.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -64,17 +64,20 @@ var KOE = (() => {
       },
       // at：曲のどこ（秒）から
       build(at) {
-        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+        // iPhone は、3D が重いと音が途切れてプツプツ割れることがあるので、音をためる量を多めに頼む
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(IOS ? { latencyHint: "playback" } : undefined); } catch { return; }
         master = ac.createGain();
         master.gain.value = on ? 1 : 0;
-        // 声・曲・効果音が重なっても、割れないように
+        master.connect(ac.destination);
+        // 声と効果音が重なっても、割れないように。曲は、ここを通さない（声に押されて曲が揺れ、大きさも上がってしまうので）
+        fx = ac.createGain();
         const lim = ac.createDynamicsCompressor();
         lim.threshold.value = -5;
         lim.knee.value = 3;
         lim.ratio.value = 14;
         lim.attack.value = 0.002;
         lim.release.value = 0.12;
-        master.connect(lim).connect(ac.destination);
+        fx.connect(lim).connect(master);
         bus = ac.createGain();
         bus.gain.value = LEVEL * vol;
         bus.connect(master);
@@ -85,10 +88,10 @@ var KOE = (() => {
         deep.frequency.value = 20000;
         deep.connect(bus);
         player = song ? BGM.create(ac, deep, song, { stage: lv * 3, at }) : null;
-        files = SFX.player(ac, master);
+        files = SFX.player(ac, fx);
         files.preload();
-        synth = SFX.synth(ac, master);
-        text = SFX.text(ac, master);
+        synth = SFX.synth(ac, fx);
+        text = SFX.text(ac, fx);
         text.preload();
         rainG = null;
         if (raining) api.rain(true);
@@ -129,7 +132,12 @@ var KOE = (() => {
           if (IOS || ac.state === "closed") {
             const old = ac, at = player?.at || 0, url = bareUrl, sat = url ? bareAt && ac.currentTime - bareAt : 0;
             VO.stop();
+            // 前の仕組みは、先に線を抜いて黙らせる。閉じるのが効かないと、戻るたびに同じ曲が重なって、大きく割れる
+            //   （2026/12/29 nitoka「BGMの音割れがひどいです」「元々の音源は、クリアだったと思います」）
+            player?.stop();
+            master.disconnect();
             api.build(at);
+            old.suspend().catch(() => {});
             old.close().catch(() => {});
             bare = bareG = null;
             if (url) api.bare(url, sat);
@@ -139,7 +147,7 @@ var KOE = (() => {
         resume();
         // 通話や Siri で止まったときは、画面は裏に回らない。動かし直せなければ、次にさわったときに作り直す
         const a = ac;
-        setTimeout(() => { if (a === ac && a.state !== "running") stale = true; }, 500);
+        setTimeout(() => { if (a === ac && a.state !== "running" && !document.hidden) stale = true; }, 1500);
       },
       // 潜る：水に入ったように曲がこもって、ゆっくり晴れる
       sink() {
@@ -194,7 +202,7 @@ var KOE = (() => {
       },
       duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.34 : 0.72, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
-      get out() { return master; },
+      get out() { return fx; },
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
       toggle() { on = !on; localStorage.setItem("uzu-muted", on ? "0" : "1"); if (ac) master.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.1); return on; },
       get on() { return on; },
@@ -637,6 +645,27 @@ var KOE = (() => {
     if (text) about("師匠に相談", text);
     await run([].concat(list[Math.min(n, list.length - 1)] || "師:……考えてる。"));
   }
+  // 使い方を、言い分とボタンを見せたまま話す。話しているボタンだけが光る。最後の一言が出たら、もう押せる（押すか、ほかをさわると消える）
+  async function coach(list, go) {
+    deck.classList.add("coach");
+    lit("");
+    await wait(700); // まず、画面が出たのを見せる
+    for (const [k, s] of list.entries()) {
+      const { v, who, text } = parse(s.t);
+      if (!s.keep) $("talk").innerHTML = "";
+      if (s.line != null) go(s.line);
+      lit(s.on);
+      S.log.push([v, who, text]);
+      talk(v, who, text);
+      deck.classList.toggle("free", k === list.length - 1);
+      await new Promise(ok => (tapped = ok));
+      tapped = null;
+      if (!deck.classList.contains("coach")) return;
+    }
+    uncoach();
+  }
+  const lit = on => { for (const id of ["hDive", "hShow", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); };
+  const uncoach = () => { if (!deck.classList.contains("coach")) return; deck.classList.remove("coach", "free"); lit(""); const f = tapped; tapped = null; f?.(); };
   // t.each があれば、暴ける言い分がいくつもある。好きな順に崩せて、崩した言い分は札から消える（ラスボス）
   async function test(t) {
     const all = t.lines.map((l, k) => ({ ...l, k, src: l })), done = new Set(), parts = t.each || [{ ans: t.ans, then: null }];
@@ -646,7 +675,7 @@ var KOE = (() => {
     for (const l of t.lines) { if (l.body) await body(l.body); await say(`${D.who}:${l.t}`); }
     await run(t.after);
     VO.warm(t.lines.flatMap(l => l.dive || []).filter(x => typeof x === "string"));
-    let i = 0;
+    let i = 0, taught = false;
     const seen = new Set();
     for (;;) {
       const lines = all.filter(l => !done.has(l.k));
@@ -673,12 +702,14 @@ var KOE = (() => {
           $("pN").textContent = `${i + 1} / ${lines.length}`;
         };
         const go = k => { i = (k + lines.length) % lines.length; draw(); };
-        S.go = d => go(i + d);
+        S.go = d => { if (!deck.classList.contains("coach") || deck.classList.contains("free")) go(i + d); };
         $("hDive").onclick = () => ok("dive");
         $("hShow").onclick = async () => { const p = await openFiles(lines[i].t); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
         draw();
+        if (t.teach && !taught) { taught = true; coach(t.teach, go); }
       });
+      uncoach();
       S.go = null;
       const line = lines[i];
       if (act === "hint") { await hint(line.src, line.t); continue; }
@@ -950,7 +981,7 @@ var KOE = (() => {
       if (s.jolt) SLICE.jolt();
       if (s.dim != null) SLICE.dim(s.dim, s.ms || 900);
       if (s.res != null) { SLICE.cut(s.res); await wait(1500); }
-      if (s.crowd !== undefined) CROWD.set(s.crowd, s.gap);
+      if (s.crowd !== undefined) CROWD.set(s.crowd, s.gap, s.hito);
       if (s.clock !== undefined) await clock(s.clock, s.jump);
       if (s.scene !== undefined) await scene(s.scene, s.face, s.rain);
       if (s.face !== undefined && s.scene === undefined) face(s.face);
@@ -1044,10 +1075,13 @@ var KOE = (() => {
     await wait(1100);
   }
   // 1億2千万人の写し：光る人が、奥まで並ぶ。level 0〜1 … どこまで灯るか　gap … 一人ぶんだけ、暗い（予測の外）
+  //   hito … 「わっ」と広がる間だけ、一人ずつちがう人になって、また元の形に戻る（秒数は HITO）
   const CROWD = (() => {
-    const c = $("crowd"), x = c.getContext("2d");
-    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0;
+    const c = $("crowd"), tags = $("crowdTags"), G = CrowdGL(c, tags), x = G ? null : c.getContext("2d"); // G … 光の立体で描く（crowd.js）。描けない機械では、下の線の絵
+    const HITO = 4.2; // 人でいる長さ（秒）
+    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0, hito = 0;
     function lay() {
+      if (G) return G.lay();
       const w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2), wide = innerWidth >= 900;
       c.width = w * r; c.height = h * r;
       x.setTransform(r, 0, 0, r, 0, 0);
@@ -1065,9 +1099,15 @@ var KOE = (() => {
     function draw(now) {
       if (!on) return;
       raf = requestAnimationFrame(draw);
-      if (now - last < 66) return;
+      const ms = now - last;
+      if (ms < (G ? 30 : 66)) return;
       last = now;
-      lv += (goal - lv) * 0.07;
+      lv += (goal - lv) * (1 - 0.93 ** (Math.min(ms, 200) / 66));
+      if (G) {
+        const s = hito ? (now - hito) / 1000 : 0, wave = s => (s > 0 ? 2.05 * (1 - Math.exp(-s / 0.95)) : -1); // 灯りの広がりと同じ速さ
+        if (s > HITO + 4) hito = 0;
+        return G.draw(now / 1000, { lv, gap, red: $("app").classList.contains("red"), a: hito ? wave(s) : -1, b: hito ? wave((s - HITO) * 1.5) : -1 });
+      }
       x.clearRect(0, 0, c.width, c.height);
       const t = now / 1000;
       for (const m of list) {
@@ -1086,14 +1126,18 @@ var KOE = (() => {
     }
     addEventListener("resize", () => on && lay());
     return {
-      set(level, hole) {
+      set(level, hole, people) {
         gap = !!hole;
-        if (level === false) { c.classList.remove("on"); goal = 0; setTimeout(() => { if (!goal) { on = false; cancelAnimationFrame(raf); if (!$("scene").classList.contains("on")) SLICE.off = false; } }, FAST ? 1 : 1300); return; }
+        if (people) hito = performance.now();
+        if (level === false) { c.classList.remove("on"); tags.classList.remove("on"); goal = 0; setTimeout(() => { if (!goal) { on = false; hito = 0; cancelAnimationFrame(raf); G?.free(); if (!$("scene").classList.contains("on")) SLICE.off = false; } }, FAST ? 1 : 1300); return; }
         goal = level;
         c.classList.add("on");
+        tags.classList.add("on");
+        G?.load();
         SLICE.off = true;
         if (!on) { on = true; lv = 0; lay(); raf = requestAnimationFrame(draw); }
       },
+      load() { G?.load(); },
       get on() { return on; },
     };
   })();
@@ -1173,9 +1217,11 @@ var KOE = (() => {
     $("talk").innerHTML = "";
     $("card").querySelector("small").textContent = sub ?? `第${no}幕`;
     $("card").querySelector("b").textContent = title;
+    const hit = SFX.hitOf("card"); // 題の字は、一打といっしょに出る
+    $("card").style.setProperty("--hit", hit + "s");
     $("card").classList.add("on");
-    SND.play("press");
-    await wait(900);
+    SND.play("card");
+    await wait(600 + hit * 1000);
     await mid?.();
     await wait(1300);
     $("card").classList.remove("on");
@@ -1214,6 +1260,7 @@ var KOE = (() => {
     $("app").classList.remove("red");
     $("app").classList.toggle("bare", !D.who);
     CROWD.set(false);
+    if (c === 0) CROWD.load(); // 群れの絵を、先に読んでおく
     $("clock").classList.remove("on");
     $("scene").classList.remove("on");
     SLICE.off = false;

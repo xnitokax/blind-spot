@@ -17,7 +17,7 @@ export async function play(p, o) {
     let D = null, flat = [], S = null;
     const collect = () => { flat = []; (function w(ss) { for (const s of ss || []) if (typeof s === "object") { for (const k of ["test", "point", "choose"]) if (s[k]) { const t = s[k]; flat.push([k, t]); w(t.after); w(t.then); (t.each || []).forEach(e => w(e.then)); (t.opts || []).forEach(x => { w(x.say); w(x.then); }); } w(s.then); w(s.else); } })(D.acts.flatMap(a => a.steps)); };
     const has = (q, c) => $(q).classList.contains(c);
-    const vis = c => has("#deck", c) && !has("#deck", "hide") && !has("#files", "on");
+    const vis = c => has("#deck", c) && !has("#deck", "hide") && !has("#files", "on") && !has("#deck", "coach");
     let seed = o.style.length * 7919 + o.style.charCodeAt(0);
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const keep = { all: () => true, dive: a => a[0] === "dive", plain: () => false, wrong: a => a[0] === "opt" || a[0] === "miss" || (a[0] === "near" && rnd() < 0.5), hint: a => a[0] === "hint" || (a[0] === "dive" && rnd() < 0.4), rand: a => rnd() < 0.3 && a[0] !== "miss" }[o.style];
@@ -90,6 +90,10 @@ export async function play(p, o) {
           KOE_LOG.push([performance.now(), "送る", ""]);
         }
         check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
+      if (has("#deck", "coach") && !has("#deck", "hide")) { // 使い方の説明。ボタンが見えたまま、師匠が話す
+        if (!$("#talk .m")) continue;
+        if (o.slow && performance.now() - (o._coach || 0) < 2600) continue;
+        o._coach = performance.now(); check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
       const line = $("#line").getAttribute("aria-label");
       const step = flat.find(([k, t]) => (k === "test" ? vis("exam") && t.lines.some(l => l.t === line) : (k === "point" ? vis("asking") : vis("choosing")) && t.q === line));
       if (!step) continue;

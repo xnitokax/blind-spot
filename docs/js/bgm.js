@@ -147,7 +147,7 @@ var BGM = (() => {
       desc: "約2分45秒。前奏（こもった音から晴れる）のあと、キラーフレーズ → こたえ → 問いと答え → 「かん、かん、かん」→ nitoka が歌った節をローズで（和音の変わる B） … と進む64小節を回す。最後の1小節はトランペットの独唱で、そのまま頭へ戻る。ローズ・ベース・ジャズの太鼓・ミュートトランペット・ビブラフォン、ブレイクの Steel Pans",
       bpm: 99,
       level: 0.62,
-      file: "bgm/skylady-long.mp3?v=4",
+      file: "bgm/skylady-long.mp3?v=5",
       introSec: 9.69696,
       loopSec: 155.15138,
       leadSec: 0.01039,
@@ -796,7 +796,7 @@ var BGM = (() => {
     bus.connect(out);
     let src = null, stopped = false, t0 = 0;
     const url = new URL(S.file, BASE || location.href).href;
-    (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))))
+    (bufCache[url + "@" + ac.sampleRate] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))))
       .then(buf => {
         if (stopped) return;
         src = ac.createBufferSource();
@@ -843,8 +843,8 @@ var BGM = (() => {
 
   // 層に分けた曲を、全部同時に鳴らす。setStage(n) で、0〜n 番目の層を鳴らす（次の小節の頭から、ふわっと上げ下げ）
   const load = (ac, file) => {
-    const url = new URL(file, BASE || location.href).href;
-    return (bufCache[url] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(e => { delete bufCache[url]; throw e; }));
+    const url = new URL(file, BASE || location.href).href + "@" + ac.sampleRate; // iPhone は、戻ったときに細かさが変わることがある
+    return (bufCache[url] ||= fetch(url.replace(/@\d+$/, "")).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(e => { delete bufCache[url]; throw e; }));
   };
   //   at：曲のどこ（秒）から始めるか。音の仕組みを作り直したとき、続きから鳴らす
   function createLayers(ac, out, S, stage0 = 0, at = 0) {
@@ -949,6 +949,6 @@ var BGM = (() => {
   const PICK_KEY = "trial-bgm5";
   const creditOf = k => (SONGS[k]?.file || SONGS[k]?.layers ? SONGS[k].credit ?? CREDIT : "");
   // もう鳴らさない曲のデータを捨てる（何曲も続けて鳴らす画面で、iPhone のメモリがいっぱいにならないように）
-  const forget = k => { for (const f of [SONGS[k]?.file, ...(SONGS[k]?.layers || []), ...(SONGS[k]?.always || [])]) if (f) delete bufCache[new URL(f, BASE || location.href).href]; };
+  const forget = k => { for (const f of [SONGS[k]?.file, ...(SONGS[k]?.layers || []), ...(SONGS[k]?.always || [])]) if (f) for (const k2 of Object.keys(bufCache)) if (k2.startsWith(new URL(f, BASE || location.href).href + "@")) delete bufCache[k2]; };
   return { SONGS, create, forget, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "layers", PICK_KEY };
 })();

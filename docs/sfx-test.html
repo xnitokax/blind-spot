@@ -58,9 +58,9 @@
       <a class="go" href="trial-test.html">▶ 三部の試作で聞く</a>
       <p class="note">崩した・予測の外が鳴るとき、試作では曲を一瞬しぼります（ここでも「曲も鳴らす」中は同じにしぼります）。<br />音の素材：Studio One（PreSonus）の効果音を加工、ローズ＝jRhodes3c（Jeffrey Learman, CC BY 4.0）、ほかの楽器＝VCSL（Versilian Studios, CC0）</p>
     </main>
-    <script src="js/bgm.js?v=202612291458"></script>
-    <script src="js/sfx-list.js?v=202612291458"></script>
-    <script src="js/sfx.js?v=202612291458"></script>
+    <script src="js/bgm.js?v=202612291529"></script>
+    <script src="js/sfx-list.js?v=202612291529"></script>
+    <script src="js/sfx.js?v=202612291529"></script>
     <script>
       let ac, out, files, synth, song = null, ringing = null, ringT = 0;
       // 試作と同じ、曲をしぼる長さ（trial.js の SND.duck）
@@ -97,7 +97,7 @@
           .filter(([k]) => SFX.LIST[k])
           .map(([k, [name, when]]) => {
             const chosen = SFX.pick(k);
-            const cands = [...SFX.LIST[k], { n: "synth", name: "前の合成の音" }];
+            const cands = [...SFX.LIST[k], ...(k === "card" ? [] : [{ n: "synth", name: "前の合成の音" }])];
             return `<div class="fx" data-k="${k}"><div class="k">SFX ── ${k.toUpperCase()}</div><h2>${name}</h2><div class="d">${when}</div>
               <div class="cands">${cands.map(c => `<div class="c${c.n === chosen ? " on" : ""}" data-n="${c.n}"><span class="chosen">使う音</span>
                 <div class="n">${c.n === "synth" ? "SYNTH" : `CAND ${c.n}`}</div><div class="nm">${c.name}</div>

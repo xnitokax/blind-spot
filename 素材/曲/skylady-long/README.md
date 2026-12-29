@@ -40,3 +40,6 @@
 - 上の 5 と同じステムのフォルダで `node finish.mjs <ステムのフォルダ> <出力> --loop 66 --straight --name skylady-long --layers`
 - `skylady-long-base.mp3`（ローズ・ベース・かん）・`-drums`・`-color`（ビブラフォン・合いの手）・`-lead`（トランペット）ができる。`docs/bgm/` へ
 - `-base.mp3` を ffmpeg で wav にして、最初に |x|≥0.002 になるサンプルから 1105 を引き、44100 で割った秒を `docs/js/bgm.js` の layers の `leadSec` に入れる（今は 0.01812）
+
+## 2026/12/29：クリアな仕上げ
+- nitoka「BGMの音割れがひどいです」「元々の音源は、クリアだったと思います」→ `finish.mjs` の「テープの温かさ」（わざと歪ませる処理）を外した。手順は同じ。前の仕上げに戻すときは、最後に `--tape` をつける

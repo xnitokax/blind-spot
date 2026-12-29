@@ -149,7 +149,8 @@ function wow(s, sr, t0, depth = 1, circular = false) {
 }
 
 // テープの温かさ（やわらかく頭をつぶす）
-function tape(s, drive = 1.25) { const k = Math.tanh(drive); for (const c of s) for (let i = 0; i < c.length; i++) c[i] = Math.tanh(c[i] * drive) / k; return s; }
+const TAPE = ARGS.includes("--tape"); // 前の仕上げ（わざと少し歪ませる）。2026/12/29 nitoka「BGMの音割れがひどいです」で、ふだんは使わない
+function tape(s, drive = 1.25) { if (!TAPE) return s; const k = Math.tanh(drive); for (const c of s) for (let i = 0; i < c.length; i++) c[i] = Math.tanh(c[i] * drive) / k; return s; }
 
 // まとめる（ゆるいコンプ）
 function glue(s, sr, thr, ratio = 2) {
@@ -161,6 +162,18 @@ function glue(s, sr, thr, ratio = 2) {
     const g = e > thr ? Math.pow(e / thr, 1 / ratio - 1) : 1;
     s[0][i] *= g; s[1][i] *= g;
   }
+  return s;
+}
+
+// 山だけを下げる：先を見て、音量をなめらかに下げる（波の形は変えないので、歪まない）
+function tame(s, sr, top) {
+  const n = s[0].length, look = Math.round(0.004 * sr), rl = Math.exp(-1 / (0.09 * sr)), want = new Float32Array(n);
+  for (let i = 0; i < n; i++) want[i] = Math.min(1, top / Math.max(1e-9, Math.abs(s[0][i]), Math.abs(s[1][i])));
+  // look ぶん先までの、いちばん小さい値（両側から）→ ゆっくり戻す → 平らにならす
+  const q = [], low = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++) { while (j < Math.min(n, i + look)) { while (q.length && want[q[q.length - 1]] >= want[j]) q.pop(); q.push(j++); } while (q[0] < i) q.shift(); low[i] = want[q[0]]; }
+  let e = 1; for (let i = 0; i < n; i++) { e = low[i] < e ? low[i] : rl * e + (1 - rl) * low[i]; low[i] = e; }
+  let sum = 0; for (let i = 0; i < n; i++) { sum += low[i]; if (i >= look) sum -= low[i - look]; const g = sum / Math.min(i + 1, look); s[0][i] *= g; s[1][i] *= g; }
   return s;
 }
 
@@ -186,7 +199,8 @@ function mixPart(P, sr, { circular, introT0 = null }) {
   if (kn) {
     // 打った瞬間の山だけをやわらかく抑える（山が曲全体の大きさを決めてしまうので）。響きはそのまま
     const T = 0.4 * peak(kn);
-    for (const c of kn) for (let i = 0; i < c.length; i++) c[i] = T * Math.tanh(c[i] / T);
+    if (TAPE) { for (const c of kn) for (let i = 0; i < c.length; i++) c[i] = T * Math.tanh(c[i] / T); }
+    else tame(kn, sr, T * 0.8);
     addTo(send, kn, 0.7);
   }
   const wet = (circular ? circ(send, x => reverb(x, sr)) : reverb(send, sr));

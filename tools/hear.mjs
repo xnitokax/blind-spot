@@ -18,12 +18,14 @@ await p.addInitScript(() => {
     const ac = this.context;
     if (d instanceof DynamicsCompressorNode && !mg) {
       AC = ac; mg = ac.createChannelMerger(5); const sp = ac.createScriptProcessor(16384, 5, 1); REC.master = this; REC.sr = ac.sampleRate; REC.sp = sp; REC.mg = mg;
-      tap(this, 0); con.call(mg, sp); con.call(sp, ac.destination);
+      con.call(mg, sp); con.call(sp, ac.destination);
       sp.onaudioprocess = e => { const o = new Int16Array(8192 * 5); for (let c = 0; c < 5; c++) { const x = e.inputBuffer.getChannelData(c); for (let i = 0; i < 8192; i++) o[i * 5 + c] = Math.max(-1, Math.min(1, (x[i * 2] + x[i * 2 + 1]) / 4)) * 32767; } REC.at.push(e.playbackTime); REC.chunks.push(o); };
     }
+    if (this instanceof DynamicsCompressorNode && !REC.main) { REC.main = d; tap(d, 0); } // 声・効果音 → 割れ止め → 出口。曲は、出口へ直接
+    if (REC.main && d === REC.main && this instanceof GainNode && !REC.bus) { REC.bus = 1; tap(this, 1); }
     if (d instanceof BiquadFilterNode && this instanceof BiquadFilterNode && d.type === "lowpass") {}
     if (this instanceof BiquadFilterNode && d instanceof GainNode) d._voice = 1;
-    if (REC.master && d === REC.master) { const st = new Error().stack; tap(this, this instanceof GainNode && Math.abs(this.gain.value - .44) < .001 && !REC.bus ? ((REC.bus = 1), 1) : this._voice ? 2 : /send/.test(st) ? 4 : 3); }
+    if (REC.master && d === REC.master) { const st = new Error().stack; tap(this, this._voice ? 2 : /send/.test(st) ? 4 : 3); }
     return con.call(this, d, ...a);
   };
 });

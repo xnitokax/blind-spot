@@ -12,6 +12,7 @@ window.SFX = (() => {
   // 効果音の名前と、鳴る場面（聞きくらべのページに出す）
   const NAMES = {
     press: ["潜る", "DIVE で一文に潜ったとき"],
+    card: ["章の初め", "幕の題が出るとき（2026/12/29 に新しく作った。前は、潜る音を使い回していた）"],
     show: ["重ねる", "OVERLAY で記録を重ねたとき（カットイン）・解析開始（ANALYZE）"],
     add: ["記録が増えた", "聞きこみで証言に一文ふえたとき・記録を手に入れたとき"],
     break: ["崩した", "うそを崩したとき（BREAK）"],
@@ -30,7 +31,8 @@ window.SFX = (() => {
     }
   };
   // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
-  const CHOSEN = { press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
+  //   card … まだ選んでいない（仮に 1）
+  const CHOSEN = { card: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";
@@ -287,5 +289,6 @@ window.SFX = (() => {
       },
     };
   }
-  return { KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth, text, TEXT, textPick, textSet };
+  const hitOf = k => (LIST[k] || []).find(x => x.n === pick(k))?.hit || 0; // 一打が来るところ（秒）
+  return { hitOf, KEY, LIST, NAMES, GAIN, pick, set, fileOf, player, synth, text, TEXT, textPick, textSet };
 })();

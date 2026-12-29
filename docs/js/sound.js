@@ -9,6 +9,7 @@
 const SFX = (() => {
   let ctx = null,
     out = null,
+    end = null, // 出口の手前（割れ止め）
     echo = null,
     noiseBuf = null,
     siren = null;
@@ -42,6 +43,7 @@ const SFX = (() => {
       out = ctx.createGain();
       out.gain.value = 3.8; // 全体の音量（効果音も BGM も、ここを通る）。2026-10-12 に 2.7 → 3.8（約 1.4 倍）
       out.connect(comp).connect(ctx.destination);
+      end = comp;
       // エコー：音が空間に残る感じ
       const delay = ctx.createDelay(1),
         fb = ctx.createGain(),
@@ -653,6 +655,7 @@ const SFX = (() => {
       bgm = null;
     }
     const old = ctx;
+    old && end?.disconnect(); // 閉じるのが効かなくても、前の音が重なって鳴らないように、先に線を抜く
     ctx = out = echo = noiseBuf = null;
     old?.close().catch(() => {});
     ac();

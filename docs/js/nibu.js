@@ -40,19 +40,20 @@ var NIBU = [];
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     let ac, master, bus, player, files, synth, text, lv = 0, stale = false, on = localStorage.getItem("uzu-muted") !== "1", playing = false;
     function build(at) {
-      try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
+      try { ac = new (window.AudioContext || window.webkitAudioContext)(IOS ? { latencyHint: "playback" } : undefined); } catch { return; }
       master = ac.createGain();
       master.gain.value = on ? 1 : 0;
-      const lim = ac.createDynamicsCompressor();
+      const lim = ac.createDynamicsCompressor(), fx = ac.createGain(); // 曲は割れ止めを通さない（koe.js と同じ）
       lim.threshold.value = -5; lim.ratio.value = 14; lim.attack.value = 0.002; lim.release.value = 0.12;
-      master.connect(lim).connect(ac.destination);
+      fx.connect(lim).connect(master);
+      master.connect(ac.destination);
       bus = ac.createGain();
-      bus.gain.value = 0.4;
+      bus.gain.value = 0.24;
       bus.connect(master);
       player = playing ? BGM.create(ac, bus, "shinobi", { stage: lv * 3, at }) : null;
-      files = SFX.player(ac, master); files.preload();
-      synth = SFX.synth(ac, master);
-      text = SFX.text(ac, master); text.preload();
+      files = SFX.player(ac, fx); files.preload();
+      synth = SFX.synth(ac, fx);
+      text = SFX.text(ac, fx); text.preload();
     }
     const api = {
       start() { playing = true; lv = 0; if (!ac) build(0); else { player?.stop(); player = BGM.create(ac, bus, "shinobi", { stage: 0, at: 0 }); } },
@@ -72,11 +73,11 @@ var NIBU = [];
       back() { if (!ac) return; stale = true; if (ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); },
       wake() {
         if (!ac) return;
-        if (stale) { stale = false; if (IOS || ac.state === "closed") { const old = ac, at = player?.at || 0; build(at); old.close().catch(() => {}); } }
+        if (stale) { stale = false; if (IOS || ac.state === "closed") { const old = ac, at = player?.at || 0; player?.stop(); master.disconnect(); build(at); old.suspend().catch(() => {}); old.close().catch(() => {}); } }
         if (ac.state === "running") return;
         ac.resume().catch(() => {});
         const a = ac;
-        setTimeout(() => { if (a === ac && a.state !== "running") stale = true; }, 500);
+        setTimeout(() => { if (a === ac && a.state !== "running" && !document.hidden) stale = true; }, 1500);
       },
       toggle() { on = !on; localStorage.setItem("uzu-muted", on ? "0" : "1"); if (ac) master.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.1); return on; },
       get on() { return on; },
