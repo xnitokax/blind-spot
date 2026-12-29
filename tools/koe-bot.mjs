@@ -30,8 +30,9 @@ export async function play(p, o) {
       tab.click();
       const d = D.files[f];
       if (d.find) { // 検索する記録：時刻だけで探す
-        const r = s && d.rows.find(r => r[0] + r[2].replace(":", "") === s);
-        $("#fName").value = r ? "" : "安藤"; $("#fHour").value = r ? `${r[1]}-${r[2].slice(0, 2)}` : "";
+        const r = !d.seek && s && d.rows.find(r => r[0] + r[2].replace(":", "") === s);
+        const q = d.seek ? d.seek(s || "") : { name: r ? "" : "安藤", hour: r ? `${r[1]}-${r[2].slice(0, 2)}` : "" };
+        $("#fName").value = d.seek && !s ? d.find.name || "" : q.name || ""; $("#fHour").value = d.seek && !s ? d.find.hour : q.hour;
         $("#fName").dispatchEvent(new Event("input"));
       } else if (s) for (let k = 0; k < 3 && !$(`#turn [data-s="${s}"]`); k++) { KOE.state.sub[f] = k; tab.click(); }
       const el = s ? $(`#turn [data-s="${s}"]`) : $("#turn [data-s]");

@@ -3,6 +3,7 @@
 //   エンジン：docker run -d -p 50021:50021 --name vv voicevox/voicevox_engine:cpu-latest（止まっていたら docker start vv）
 //   使い方：node tools/voice/koe.mjs [--kana [章の番号]]（--kana は、読みだけを並べて確かめる）
 //     --redo 字,字 … その字が入っている台詞だけ、作り直す（読みを直したとき）　--who 千 … その人の台詞を全部作り直す（話し方を変えたとき）
+//     --ok … いまの読みを全部、確かめた印をつける（先に --kana で一行ずつ読む。--kana --new で、まだの台詞だけ出る）
 //     → docs/voice/koe/<番号>.mp3 と、一覧 docs/voice/koe/index.js（KOE_VOICE）
 //     作ってあるものは作り直さない。台詞を変えたら、もう一度動かす。声・話し方を変えたら docs/voice/koe の、その人のぶんを消してから
 //   番号の付け方（koe.js の VO.key と同じ）
@@ -63,6 +64,7 @@ for (const [ch, D] of ST.chapters.entries()) {
       for (const l of t.lines || []) { add(D.who + ":" + l.t, at); walk(l.dive, at); }
       for (const v of Object.values(t.near || {})) walk([].concat(v), at);
       for (const h of t.hint || []) walk([].concat(h), at);
+      if (t.voice) add(t.voice, [n]);
       for (const o of t.opts || []) { walk(o.say, at); walk(o.then); }
       for (const m of [...(D.miss || ST.miss), D.firstMiss, D.relink || ST.relink]) walk(m, at);
       walk(t.miss, at);
@@ -101,6 +103,16 @@ if (process.argv.includes("--count")) {
   console.log("人ごとの［全部, まだ］", JSON.stringify(c));
   process.exit();
 }
+// ---------------- 読みの確かめ ----------------
+//   2026/12/29 nitoka「「いちおくにせんまんじんぶん」になってる。…ミスは許されない。チェックちゃんとして。」
+//   yomi.json の ok … 目で読んで確かめた読み。ここに無い台詞・読みが変わった台詞は、声を作らずに並べて止まる → 一行ずつ読んで、合っていたら --ok で印をつける
+//             fix … 読み・切れ目を、かなで決めてある台詞（' は音の下がる所、/ は切れ目）
+const YF = "tools/voice/yomi.json", YOMI = fs.existsSync(YF) ? JSON.parse(fs.readFileSync(YF, "utf8")) : { ok: {}, fix: {} };
+// どの読みで作った声か。読みを直したら、その台詞だけ作り直す
+const MF = "tools/voice/made.json", MADE = fs.existsSync(MF) ? JSON.parse(fs.readFileSync(MF, "utf8")) : {};
+const markOk = process.argv.includes("--ok"), fresh = [];
+// 数字が「じゅう・にかい」と切れないように、つなげる
+const joinNum = k => k.replace(/ニ'ジュウ\/サン'ジ/g, "ニジュウサ'ンジ").replace(/((?:^|[\/、？])(?:[^\/、？]*?)(?:ジュ|ヒャ|セ)(?:ウ|_?ク|ン))'\/(?=(?:イ|ニ|サ|ヨ|ゴ|ロ|ナ|シ|ハ|キュ|ク|レ)[^\/、？]*(?:カイ|ニチ|ヨッカ|ジ(?!ュ)|フン|プン|ド|コ|ダン|バン|エン|ニン|ケン|ネン))/g, "$1");
 const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [], wi = process.argv.indexOf("--who"), whose = wi > 0 ? process.argv[wi + 1] : null;
 let made = 0;
 async function worker() {
@@ -108,19 +120,34 @@ async function worker() {
     const j = jobs.shift();
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
-    if (!kanaOnly && fs.existsSync(file) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
-    if (kanaOnly && seen.has(w.text)) continue;
+    if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === hash(YOMI.ok[w.text]) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
+    if ((kanaOnly || markOk) && seen.has(w.text)) continue;
     seen.add(w.text);
     const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });
-    if (kanaOnly) { console.log(`${w.who} ${w.text}\n    ${q.kana.replace(/['_]/g, "")}`); continue; }
+    const base = q.kana, kana = YOMI.fix[w.text] || joinNum(base);
+    if (kana !== base) { q.accent_phrases = await post("/accent_phrases", { text: kana, speaker, is_kana: true }); q.kana = kana; }
+    if (markOk) { YOMI.ok[w.text] = kana; continue; }
+    if (!kanaOnly && YOMI.ok[w.text] !== kana) { fresh.push(`${w.who} ${w.text}\n    ${kana.replace(/_/g, "")}`); continue; }
+    if (kanaOnly) { if (!process.argv.includes("--new") || YOMI.ok[w.text] !== kana) console.log(`${w.who} ${w.text}\n    ${q.kana.replace(/_/g, "")}`); continue; }
     Object.assign(q, { intonationScale: m.intonation, speedScale: m.speed * (vv.speed || 1), pitchScale: m.pitch, pauseLengthScale: m.pause, prePhonemeLength: 0.04, postPhonemeLength: 0.18 });
     const wav = await post("/synthesis", { speaker }, q);
     // 大きさは、大声だけ少し大きく。ほかはそろえる
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "pipe:0", "-af", `loudnorm=I=${m.style === "angry" && /！/.test(w.text) ? -15 : -18}:TP=-1.5`, "-ac", "1", "-ar", "24000", "-b:a", "48k", file], { input: wav });
     made++;
+    MADE[key] = hash(kana);
+    if (made % 40 === 0) fs.writeFileSync(MF, JSON.stringify(MADE));
   }
 }
 await Promise.all([1, 2, 3].map(worker));
+if (markOk) {
+  const all = new Set([...want.values()].map(w => w.text)); // 使わなくなった台詞の印は消す
+  YOMI.ok = Object.fromEntries(Object.entries(YOMI.ok).filter(([t]) => all.has(t)).sort());
+  fs.writeFileSync(YF, JSON.stringify(YOMI, null, 1) + "\n");
+  console.log("読みに印をつけた", Object.keys(YOMI.ok).length);
+  process.exit();
+}
+fs.writeFileSync(MF, JSON.stringify(Object.fromEntries(Object.entries(MADE).filter(([k]) => want.has(k)).sort())) + "\n");
+if (fresh.length) { console.log("読みを確かめていない台詞（声は作っていない。一行ずつ読んで、合っていたら --ok）\n" + fresh.join("\n")); process.exit(1); }
 if (!kanaOnly) {
   const keep = new Set([...want.keys()].map(k => k + ".mp3"));
   for (const f of fs.readdirSync(OUT)) if (f.endsWith(".mp3") && !keep.has(f)) fs.unlinkSync(`${OUT}/${f}`);

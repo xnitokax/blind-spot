@@ -763,6 +763,7 @@ var KOE = (() => {
       const o = await new Promise(ok => {
         mode("choosing");
         put(t.tag, "", t.q, t.ask);
+        if (t.voice && !used.size) VO.play(t.voice); // 問いを、その人が声で聞く（はじめの1回だけ。2026/12/29 nitoka「これ案内の声入れてあげて。笑」）
         if (t.paper) paper(t.paper);
         const box = $("opts");
         box.innerHTML = "";
@@ -785,6 +786,7 @@ var KOE = (() => {
         }
       });
       $("opts").innerHTML = "";
+      if (t.voice) VO.stop();
       if (o === "hint") { await hint(t, t.q); continue; }
       used.add(o);
       if (o.flag) G.flags.add(o.flag);
@@ -891,18 +893,23 @@ var KOE = (() => {
     for (const b of $("fTabs").children) b.classList.toggle("on", b.dataset.id === F.f);
     turn.innerHTML = paperOf(F.f, d.find ? found() : S.sub[F.f] || 0);
     $("fFind").classList.toggle("on", !!d.find);
-    if (d.find && document.activeElement !== $("fName")) $("fName").value = found().name;
-    if (d.find) $("fHour").value = found().hour;
+    if (d.find) {
+      const q = found(), hs = d.hours || GATE_HOURS, h = $("fHour"), key = hs.length + hs[0][1];
+      $("fFind").classList.toggle("one", q.name == null); // 時刻だけで探す記録（在館表）
+      if (h.dataset.k !== key) { h.dataset.k = key; h.innerHTML = hs.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); }
+      if (q.name != null && document.activeElement !== $("fName")) $("fName").value = q.name;
+      h.value = q.hour;
+    }
     $("fSrc").textContent = d.src + (F.view || d.find ? "" : "\n紙は指で回せる。");
     layFile();
     drawGo();
   }
-  // 検索できる記録（社員証）：名前と時刻でしぼる
+  // 検索できる記録：名前と時刻でしぼる（時刻の並びは記録ごと。hours がなければ社員証の並び）
+  const GATE_HOURS = [["", "時刻　すべて"], ...Array.from({ length: 25 }, (_, i) => { const t = (i + 8) % 24, d = i < 16 ? 11 : 12; return [`${d}-${String(t).padStart(2, "0")}`, `9/${d}　${t}時台`]; })];
   const found = () => (S.sub[F.f] ||= { ...D.files[F.f].find });
   function findEvents() {
     const h = $("fHour");
-    h.innerHTML = `<option value="">時刻　すべて</option>` + [...Array(25)].map((_, i) => { const t = (i + 8) % 24, d = i < 16 ? 11 : 12; return `<option value="${d}-${String(t).padStart(2, "0")}">9/${d}　${t}時台</option>`; }).join("");
-    const go = () => { if (!F) return; Object.assign(found(), { name: $("fName").value.trim(), hour: h.value }); F.pick = null; F.rot = 0; drawFile(); };
+    const go = () => { if (!F) return; const q = found(); q.hour = h.value; if (q.name != null) q.name = $("fName").value.trim(); F.pick = null; F.rot = 0; drawFile(); };
     $("fName").oninput = go;
     $("fName").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) e.target.blur(); };
     h.onchange = go;
@@ -1444,6 +1451,6 @@ var KOE = (() => {
     };
     $("lX").onclick = () => $("logs").classList.remove("on");
   }
-  const api = { boot, get state() { return S; }, get data() { return D; }, get keep() { return G; } };
+  const api = { boot, open: id => openFiles("", id), get state() { return S; }, get data() { return D; }, get keep() { return G; } };
   return api;
 })();

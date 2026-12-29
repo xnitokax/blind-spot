@@ -256,6 +256,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 検索できる記録（社員証） */
 #fFind { display: none; flex: none; grid-template-columns: 1fr 1fr; gap: 8px; padding: 2px var(--pad) 6px; }
 #fFind.on { display: grid; }
+#fFind.one { grid-template-columns: 1fr; }
+#fFind.one label { display: none; }
 #fFind label { position: relative; display: block; }
 #fFind input, #fFind select { width: 100%; height: 46px; font: 700 16px/1 inherit; font-family: inherit; color: #fff; background: #1a1310; border: 1.5px solid rgba(255,122,31,.55); border-radius: 0; padding: 0 12px; outline: none; -webkit-appearance: none; appearance: none; user-select: text; -webkit-user-select: text; }
 #fFind select { background: #1a1310 linear-gradient(45deg, transparent 50%, var(--o) 50%) no-repeat right 14px center / 8px 8px; }
@@ -286,6 +288,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .doc .gate { font-size: 13px; } .doc .gate th { white-space: nowrap; }
 .doc .gate td { padding: 9px 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .doc .gate td:last-child { width: 28px; }
+.doc .ask { margin: -4px 0 12px; font-size: 15px; font-weight: 700; color: var(--o); }
+.doc .ask + .gate td:last-child { width: 40%; }
+.doc .utsu { font-size: 12px; } .doc .utsu th, .doc .utsu td { padding-left: 3px; padding-right: 3px; } .doc .utsu td:last-child { width: auto; }
+.doc .utsu .own td { color: #fff; font-weight: 700; }
 .doc .gate .none { color: #958a80; padding: 26px 4px; text-align: center; border: 0; }
 .doc.mail { font-size: 14px; line-height: 2.05; padding: 22px 20px 26px; }
 .doc.mail header { font-size: 11.5px; line-height: 1.75; border-bottom: 1px solid #37312c; padding-bottom: 12px; margin-bottom: 14px; color: #a99d92; }
