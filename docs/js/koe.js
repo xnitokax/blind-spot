@@ -656,6 +656,7 @@ var KOE = (() => {
       if (s.line != null) go(s.line);
       lit(s.on);
       S.log.push([v, who, text]);
+      if (s.open) { await pointAt(s, v, who, text); if (!deck.classList.contains("coach")) return; continue; }
       talk(v, who, text);
       deck.classList.toggle("free", k === list.length - 1);
       await new Promise(ok => (tapped = ok));
@@ -664,7 +665,32 @@ var KOE = (() => {
     }
     uncoach();
   }
-  const lit = on => { for (const id of ["hDive", "hShow", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); };
+  // 証拠を開いて、師匠が「ここだ」と指しながら話す（2026/12/29 nitoka「証拠を見る場所で、これだよって指し示しながら、2個目を言うならわかる」）
+  async function pointAt(s, v, who, text) {
+    const el = $("files"), here = $("fHere"), say = $("fSay");
+    openFiles("", null, { view: true, f: s.open });
+    el.classList.add("teach");
+    await wait(620);
+    const box = $("app").getBoundingClientRect(), rs = [...$("turn").querySelectorAll("[data-s]")].filter(x => s.at.includes(x.dataset.s)).map(x => x.getBoundingClientRect());
+    const l = Math.min(...rs.map(r => r.left)) - 7, t = Math.min(...rs.map(r => r.top)) - 5, r = Math.max(...rs.map(r => r.right)) + 7, b = Math.max(...rs.map(r => r.bottom)) + 5;
+    Object.assign(here.style, { left: l - box.left + "px", top: t - box.top + "px", width: r - l + "px", height: b - t + "px" });
+    here.classList.add("on");
+    SND.play("add");
+    await wait(520);
+    const [m, p] = bubble(v, who, text);
+    words(p, text);
+    const d = $("turn").firstChild.getBoundingClientRect(); // 吹き出しは、紙のすぐ下
+    say.style.top = Math.min(d.bottom - box.top + 16, box.height - 104) + "px";
+    say.style.left = Math.max(18, d.left - box.left) + "px";
+    say.replaceChildren(m);
+    SND.send("s");
+    await new Promise(ok => { const f = e => { e.stopPropagation(); el.removeEventListener("click", f, true); ok(); }; setTimeout(() => el.addEventListener("click", f, true), FAST ? 0 : 350); });
+    here.classList.remove("on");
+    say.replaceChildren();
+    closeFiles(null);
+    el.classList.remove("teach");
+  }
+  const lit = on => { for (const id of ["hDive", "hShow", "hSee", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); };
   const uncoach = () => { if (!deck.classList.contains("coach")) return; deck.classList.remove("coach", "free"); lit(""); const f = tapped; tapped = null; f?.(); };
   // t.each があれば、暴ける言い分がいくつもある。好きな順に崩せて、崩した言い分は札から消える（ラスボス）
   async function test(t) {
@@ -705,6 +731,7 @@ var KOE = (() => {
         S.go = d => { if (!deck.classList.contains("coach") || deck.classList.contains("free")) go(i + d); };
         $("hDive").onclick = () => ok("dive");
         $("hShow").onclick = async () => { const p = await openFiles(lines[i].t); if (p) ok(p); };
+        $("hSee").onclick = async () => { const p = await openFiles(lines[i].t, null, { see: true }); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
         draw();
         if (t.teach && !taught) { taught = true; coach(t.teach, go); }
@@ -747,6 +774,7 @@ var KOE = (() => {
         mode("asking");
         put(t.tag, "", t.q, t.ask);
         $("hShow").onclick = async () => { const p = await openFiles(t.q); if (p) ok(p); };
+        $("hSee").onclick = async () => { const p = await openFiles(t.q, null, { see: true }); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
       });
       if (act === "hint") { await hint(t, t.q); continue; }
@@ -783,6 +811,14 @@ var KOE = (() => {
           b.textContent = "師匠";
           b.onclick = () => ok("hint");
           box.append(b);
+          if (S.files.length) {
+            const e = document.createElement("button");
+            e.type = "button";
+            e.className = "see";
+            e.textContent = "証拠";
+            e.onclick = () => openFiles("", null, { view: true });
+            box.append(e);
+          }
         }
       });
       $("opts").innerHTML = "";
@@ -843,10 +879,11 @@ var KOE = (() => {
 
   // ---------------- 記録 ----------------
   let F = null; // { f, rot, pick, ok, view }
-  function openFiles(q, only) {
+  //   only … その記録だけを、見るだけ　o.see … 手もとの証拠を見る（2026/12/29 nitoka「証拠見るボタン欲しいな」）。o.f … 開いておく記録
+  function openFiles(q, only, o = {}) {
     return new Promise(ok => {
-      F = { f: only || (S.files.includes(S.lastFile) ? S.lastFile : S.files[0]), rot: 0, pick: null, ok, view: !!only };
-      words($("fQ"), only ? "" : q);
+      F = { f: only || o.f || (S.files.includes(S.lastFile) ? S.lastFile : S.files[0]), rot: 0, pick: null, ok, view: !!only || !!o.view, see: !!o.see, q };
+      words($("fQ"), only ? "" : o.see || o.view ? "手もとの証拠" : q);
       $("fTabs").innerHTML = "";
       for (const id of only ? [only] : S.files) {
         const b = document.createElement("button");
@@ -925,7 +962,8 @@ var KOE = (() => {
   }
   function drawGo() {
     const g = $("fGo");
-    if (F.view) { g.textContent = "閉じる"; g.className = "ok"; return; }
+    if (F.view || (F.see && !F.pick)) { g.textContent = "閉じる"; g.className = "ok"; return; }
+    if (F.see) words($("fQ"), F.q); // 見ているうちに、当たりを見つけたら、そのまま暴ける
     g.className = F.pick ? "ok" : "";
     g.innerHTML = F.pick ? `<span></span>で、暴く` : "証拠になるところにふれる";
     if (F.pick) g.querySelector("span").textContent = `「${F.pick.text}」`;
@@ -969,7 +1007,7 @@ var KOE = (() => {
     $("fX").onclick = () => closeFiles(null);
     $("fGo").onclick = () => {
       if (!F) return;
-      if (F.view) return closeFiles(null);
+      if (F.view || (F.see && !F.pick)) return closeFiles(null);
       if (F.pick) closeFiles({ ...F.pick, rot: F.rot });
     };
   }

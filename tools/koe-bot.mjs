@@ -72,6 +72,7 @@ export async function play(p, o) {
       if (performance.now() - t0 > (o.limit || 280) * 1000 && o.slow) return { ...out, cut: true, sec: Math.round((performance.now() - t0) / 1000), log };
       if (performance.now() - t0 > (o.limit || 280) * 1000) throw new Error("時間切れ：" + $("#line").textContent);
       if ($("#line").scrollWidth > $("#line").clientWidth + 1) out.wrap++;
+      if (has("#files", "teach")) { if ($("#fSay").children.length) { if (!seen.has("teach")) { seen.add("teach"); await snap("teach"); } await sleep(o.slow ? 2600 : 0); $("#files").click(); } continue; } // 師匠が、証拠を指しながら話す
       if (has("#files", "on")) { if ($("#fGo").textContent === "閉じる") { if (!seen.has($("#turn").textContent)) { seen.add($("#turn").textContent); await snap("doc"); } $("#fGo").click(); } continue; }
       if (has("#caught", "on")) { await snap("caught"); $("#cGo").click(); out.caught = 1; continue; }
       if (has("#end", "on")) { await snap("end"); out.verdict.push(D.name + " " + $("#eV").textContent + "：" + [...document.querySelectorAll("#eL li")].map(x => (x.className ? "○" : "×") + x.textContent).join(" ")); $("#eGo").click(); await sleep(60); if (o.only) break; continue; }

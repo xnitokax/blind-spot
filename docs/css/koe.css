@@ -123,9 +123,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #rail button.on::after { background: var(--o); }
 
 /* 手 */
-#hands { display: none; gap: 10px; margin-top: 12px; }
-#deck.exam #hands, #deck.asking #hands { display: grid; grid-template-columns: 1fr 1.35fr .78fr; animation: slidein .45s .05s var(--ease) both; }
-#deck.asking #hands { grid-template-columns: 2.35fr .78fr; }
+#hands { display: none; gap: 9px; margin-top: 12px; }
+#deck.exam #hands, #deck.asking #hands { display: grid; grid-template-columns: 1fr 1.24fr .74fr .74fr; animation: slidein .45s .05s var(--ease) both; }
+#deck.asking #hands { grid-template-columns: 2fr .74fr .74fr; }
 #deck.asking #hDive { display: none; }
 #hands button { min-height: 62px; text-align: center; font-weight: 800; font-size: 21px; position: relative; transition: transform .12s; }
 #hands button span { position: relative; display: block; line-height: 1.25; }
@@ -134,13 +134,18 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #hands button:active { transform: translate(2px, 3px); }
 #hands #hShow { color: #000; }
 #hands #hShow::before { background: var(--o); box-shadow: 5px 5px 0 rgba(255,122,31,.25); }
+#hands #hSee { color: var(--o2); font-size: 16px; font-weight: 700; }
+#hands #hSee::before { border-width: 1.5px; }
 #hands #hHint { color: var(--g); font-size: 16px; font-weight: 700; }
 #hands #hHint::before { border: 1.5px solid rgba(61,255,168,.5); background: #0b1a15; }
 #opts { display: none; margin-top: 10px; }
-#deck.choosing #opts { display: grid; gap: 8px; }
+#deck.choosing #opts { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+#opts button { grid-column: span 2; }
+#opts:has(.see) .hint, #opts .see { grid-column: span 1; }
 #opts button { position: relative; padding: 9px 16px; min-height: 50px; font-size: 16px; line-height: 1.5; font-weight: 700; background: rgba(11,9,8,.86); border: 1.5px solid rgba(255,122,31,.6); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); animation: slidein .4s var(--ease) both; }
 #opts button:active { background: var(--o); color: #000; }
 #opts button.used { color: var(--dim); border-color: rgba(255,122,31,.2); }
+#opts .see { color: var(--o2); min-height: 44px; font-size: 14px; }
 #opts .hint { color: var(--g); border-color: rgba(61,255,168,.4); background: #0b1a15; min-height: 44px; font-size: 14px; }
 
 #rail button span { display: none; }
@@ -265,6 +270,17 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #fClr { position: absolute; right: 0; top: 0; width: 44px; height: 46px; font-size: 18px; color: var(--mid); text-align: center; }
 #desk { flex: 1; position: relative; overflow: hidden; touch-action: none; min-height: 0; }
 #turn { position: absolute; left: 50%; top: 50%; width: 330px; transform-origin: 0 0; }
+/* 師匠が、証拠の行を指しながら話す */
+#fHere { position: absolute; z-index: 3; opacity: 0; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(5,4,3,.66); }
+#files { overflow: hidden; }
+#fHere.on { animation: here .5s cubic-bezier(.7,0,.9,.4) both; }
+#fHere::before { content: ""; position: absolute; inset: 0; border: 2.5px solid var(--o); animation: lit 1.3s .5s ease-in-out infinite; }
+#fHere i { position: absolute; left: 50%; bottom: 100%; margin: 0 0 9px -11px; border: 11px solid transparent; border-bottom: 0; border-top: 15px solid var(--o); animation: herei .8s ease-in-out infinite alternate; }
+@keyframes here { from { opacity: 0; transform: scale(1.5, 2.6); } to { opacity: 1; transform: none; } }
+@keyframes herei { from { transform: translateY(-7px); } to { transform: none; } }
+#fSay { position: absolute; z-index: 4; left: var(--pad); right: var(--pad); max-width: 540px; pointer-events: none; }
+#fSay .m { animation: slidein .35s var(--ease) both; }
+#files.teach #fFoot, #files.teach #fX, #files.teach #fFind { visibility: hidden; }
 #fFoot { flex: none; padding: 0 var(--pad) calc(12px + var(--sb)); }
 #fSrc { white-space: pre-line; font-size: 12px; line-height: 1.65; color: var(--mid); min-height: 42px; margin-bottom: 8px; }
 #fGo { width: 100%; min-height: 60px; padding: 6px 14px; font-size: 18px; font-weight: 700; text-align: center; color: var(--dim); background: #1a1310; transition: background .2s, color .2s; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
