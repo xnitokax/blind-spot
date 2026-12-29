@@ -359,11 +359,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #logs .m, #logs .m p { animation: none; }
 
 /* 回線の向こうの、ほかの声 */
-.m.guest, .m.ai, .m.real, .m.bro { align-self: flex-start; max-width: 90%; animation: pop .3s var(--ease) both; transform-origin: 0 100%; }
+.m.guest, .m.real, .m.bro { align-self: flex-start; max-width: 90%; animation: pop .3s var(--ease) both; transform-origin: 0 100%; }
 .m.guest .w { color: var(--o2); }
 .m.guest p { font-size: 17px; font-weight: 700; background: rgba(28,20,15,.92); border: 1px solid rgba(255,178,125,.38); border-radius: 13px 13px 13px 3px; padding: 7px 13px; }
-.m.ai .w { color: var(--mid); }
-.m.ai p { font-size: 16px; font-weight: 500; letter-spacing: .02em; color: #fff; background: #1b1715; border: 1px solid #4b4037; padding: 8px 14px; }
 .m.real .w { font-size: 12px; color: #a9c4e6; }
 .m.real p { font-size: 19px; font-weight: 700; line-height: 1.65; color: #eef4ff; text-shadow: 0 0 14px #000; }
 .m.bro { max-width: 100%; }
@@ -453,10 +451,10 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #plate { left: max(53.5%, calc(var(--pad) + var(--left) + 26px)); bottom: calc(9% + 22px); } /* 幅が狭いとき、自分の吹き出しにくっつかないように */
   #plate h2 { font-size: 42px; }
   .m.you p { font-size: 23px; }
-  .m.shisho p, .m.me p, .m.ai p { font-size: 17px; }
+  .m.shisho p, .m.me p { font-size: 17px; }
   .m.guest p { font-size: 18px; }
   .m.real p, .m.bro p { font-size: 21px; }
-  .m.shisho, .m.me, .m.guest, .m.ai { max-width: 76%; }
+  .m.shisho, .m.me, .m.guest { max-width: 76%; }
   #scene::before { inset: 0; }
   #scene::after { background: linear-gradient(to right, rgba(7,10,15,.94) 0, rgba(7,10,15,.8) 44%, rgba(7,10,15,.15) 72%); }
   #scene .face { left: auto; right: 5%; width: min(46vw, 62vh); top: 0; bottom: 0; background-position: center; -webkit-mask: linear-gradient(to right, transparent, #000 22%, #000 88%, transparent); mask: linear-gradient(to right, transparent, #000 22%, #000 88%, transparent); }

@@ -2,7 +2,7 @@
 //   2026/12/22 nitoka「どんどん感情がのるように」「声も段階的に人間っぽく抑揚つけたりできる？」、2026/12/27 nitoka「音声はどうなったの？」
 //   エンジン：docker run -d -p 50021:50021 --name vv voicevox/voicevox_engine:cpu-latest（止まっていたら docker start vv）
 //   使い方：node tools/voice/koe.mjs [--kana [章の番号]]（--kana は、読みだけを並べて確かめる）
-//     --redo 字,字 … その字が入っている台詞だけ、作り直す（読みを直したとき）
+//     --redo 字,字 … その字が入っている台詞だけ、作り直す（読みを直したとき）　--who 千 … その人の台詞を全部作り直す（話し方を変えたとき）
 //     → docs/voice/koe/<番号>.mp3 と、一覧 docs/voice/koe/index.js（KOE_VOICE）
 //     作ってあるものは作り直さない。台詞を変えたら、もう一度動かす。声・話し方を変えたら docs/voice/koe の、その人のぶんを消してから
 //   番号の付け方（koe.js の VO.key と同じ）
@@ -41,7 +41,7 @@ for (const [ch, D] of ST.chapters.entries()) {
     for (const k of ns) {
       const main = who === D.who, r = vo ?? Math.round(res(k));
       const key = who === "安" ? `${hash(text)}_${k}` : `${hash(raw)}_${main ? "r" + r : "g"}`;
-      const t = c.vv.flat ? 0.1 : who === "安" ? k / (total || 1) : main ? r / 8 : 1;
+      const t = c.human != null ? c.human : who === "安" ? k / (total || 1) : main ? r / 8 : 1;
       if (!want.has(key)) want.set(key, { who, text, t, cry, end: main && k >= total && total > 0 && !D.cold, ch });
     }
   };
@@ -76,9 +76,9 @@ for (const [ch, D] of ST.chapters.entries()) {
 // ---------------- 話し方 ----------------
 const lerp = (a, b, t) => a + (b - a) * t;
 function manner({ who, text, t, cry, end }) {
-  const flat = CAST[who].vv.flat, loud = /！/.test(text);
+  const loud = /！/.test(text), tone = Object.entries(CAST[who].vv.tone || {}).find(([x]) => text.includes(x))?.[1];
   const p = { intonation: lerp(0, 1.12, Math.pow(t, 0.7)), speed: lerp(1.08, 0.97, t), pause: lerp(0.5, 1.15, t), pitch: 0, style: "calm" };
-  if (flat) Object.assign(p, { intonation: 0.12, speed: 0.98, pause: 0.7 });
+  if (tone) Object.assign(p, tone === "nervous" ? { style: tone, intonation: 1.05, speed: 0.93, pause: 1.2 } : { style: tone, intonation: 1.1, speed: 1 });
   else if (loud && t >= 0.62) Object.assign(p, { style: "angry", intonation: 1.25, speed: 1.06, pause: 0.6 });
   else if (cry) Object.assign(p, { style: "nervous", intonation: 0.95, speed: 0.92, pause: 1.25 });
   else if (end) Object.assign(p, { style: "sad", intonation: 0.95, speed: 0.9, pause: 1.35 });
@@ -101,14 +101,14 @@ if (process.argv.includes("--count")) {
   console.log("人ごとの［全部, まだ］", JSON.stringify(c));
   process.exit();
 }
-const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [];
+const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [], wi = process.argv.indexOf("--who"), whose = wi > 0 ? process.argv[wi + 1] : null;
 let made = 0;
 async function worker() {
   for (;;) {
     const j = jobs.shift();
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
-    if (!kanaOnly && fs.existsSync(file) && !redo.some(x => w.text.includes(x))) continue;
+    if (!kanaOnly && fs.existsSync(file) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
     if (kanaOnly && seen.has(w.text)) continue;
     seen.add(w.text);
     const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });
