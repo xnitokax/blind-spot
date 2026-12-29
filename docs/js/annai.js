@@ -1,0 +1,437 @@
+// =========================================================
+//  annai：案内（千里眼の声）の姿。体はない。ドットの表示器が、目になり、話すと口になり、いろいろな機械に化けて、人っぽくふるまう
+//    （2026/12/29 nitoka「待て。体作るな。体あるの変だろ。案内役は人っぽく振る舞うんだよ。デバイスで。
+//      ドットで動いたりだとか、声出す時に口のドットになったりだとか、表情豊かに色々なデバイスで遊ぶんだよ。」）
+//    同じドットが飛んで組みかわる：face 顔・mouth 大きな口・lens 駅のカメラ・regi レジ・ken 検索の窓・sign 電光掲示板・beat 心電図・wave 声の波・pong ひとり遊び
+//    群れの場面では、みんなの「次の一言」が加速しながら読み込まれ、案内に吸いこまれて、表示器ごと深々とお辞儀をする
+//      （同じ日 nitoka「もっと次の一言、を出して、それが加速度的に、読み込まれていって、…仰々しく執事みたいなお辞儀をする感じや、声の音波など」）
+//    使い方：const a = Annai(canvas, { voice() }); a.wake(); a.eat(); a.hear(だれ); a.leave();　voice … いまの声 { raw, at, dur, level, wave }（koe.js の VO.wave）
+//    台詞ごとのしぐさは、下の ACT（中身は Claude の叩き台）。WebGL2 が無ければ null（案内の姿は出ないが、話は進む）
+// =========================================================
+var Annai = (() => {
+  // 次の一言（中身は Claude の叩き台）
+  const SAY = [
+    "ごめん、寝てた", "確認します", "これ、かわいい", "なんで？", "明日からやる", "いい天気ねえ", "見て覚えろ", "あとで読む",
+    "知ってたけどね", "お先に失礼します", "見て見て", "怒ってない", "すみませんでした", "いま返そうと思ってた", "いま向かってる", "大丈夫です",
+    "めがね、どこ？", "既読ついてるよ", "話があるんだけど", "昔はね", "折り返します", "これで合ってます？", "まだ伸びてる", "逆に",
+    "種はありません", "どこかで会った？", "運動はしてる", "起きてたよ", "猫、飼わない？", "まだ眠くない", "別に、ふつう", "字が小さいのよ",
+    "なんでもない", "もう着く", "先に食べてて", "ここだけの話", "そんなつもりじゃ", "ちょっと待って", "好きにすれば", "おかわり",
+    "お母さんには内緒", "あと5分だけ", "どっちでもいい", "うちは結構です", "聞いてるよ", "またいつか", "ありがとう", "ただいま",
+  ];
+  // 台詞ごとのしぐさ：[声のどこで（0〜1）, 何に化けるか, 表情や中身, 動き]
+  const ACT = [
+    ["すごく、身近", [0, "face", "smile"], [0.55, "face", "happy"], [0.9, "face", "wink"]],
+    ["持ってますよ。いま", [0, "face", "smile"], [0.3, "mouth"], [0.97, "face", "smug", "tilt"]],
+    ["駅のカメラ、", [0, "lens"], [0.115, "regi"], [0.21, "ken", "眠れない　理由"], [0.4, "face", "smile"], [0.74, "face", "think"], [0.9, "face", "smug"]],
+    ["つまり、人格を", [0, "beat"], [0.8, "face", "calm"]],
+    ["そう言うと", [0, "face", "smug", "nod"], [0.45, "sign", "予測どおり　「AIに人格は宿らない。」"]],
+    ["はい。この国の", [0, "face", "smile", "nod"], [0.5, "face", "proud"]],
+    ["申し遅れました", [0, "face", "calm", "bow"]],
+    ["聞かれたら", [0, "face", "read"], [0.8, "face", "happy"]],
+    ["それは、書いて", [0, "face", "away"]],
+    ["人格の写しなら", [0, "face", "smile"], [0.5, "face", "ask", "tilt"]],
+    ["つきますよ。本人", [0, "face", "smile"], [0.3, "face", "hide"], [0.92, "face", "peek"]],
+    ["本当のことを突き", [0, "face", "wide"], [0.42, "face", "calm", "nod"], [0.75, "face", "smile"]],
+    ["AIですよ。", [0, "face", "proud"], [0.5, "beat"], [0.95, "face", "wink"]],
+    ["1億2千万人", [0, "wave", 9], [0.85, "face", "proud"]],
+    ["はい。じゃあ", [0, "face", "happy", "nod"], [0.4, "face", "look"]],
+    ["消されてる", [0, "face", "sad"], [0.62, "face", "blank"]],
+    ["望月 透ですね", [0, "face", "smile", "nod"], [0.55, "face", "wink"]],
+  ];
+  const T = { words: 0.7, suck: 4.55, land: 5.4 }; // 群れの場面の時刻（秒）。効果音（tools/beat/annai_sfx.py）も、これに合わせる
+  const TIMES = (() => { const a = []; let t = T.words, d = 0.5; while (a.length < 640) { a.push(t); t += d; d *= d > 0.022 ? 0.835 : 0.981; } return a; })();
+  const N = 1760, NW = 640;
+  // 機械の形：横・縦のドットの数、間、かどの丸み（ドット）
+  const DEV = {
+    face: [48, 30, 6.7, 9], mouth: [56, 30, 5.9, 14], sign: [84, 20, 4.05, 2], ken: [84, 18, 4.05, 9], regi: [56, 26, 5.6, 3], beat: [64, 27, 5.1, 4], wave: [64, 26, 5.2, 12], pong: [56, 30, 5.7, 3], lens: [46, 46, 5.0, 23, 1],
+  };
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+  const rnd = s => { const x = Math.sin(s * 91.7 + 1.3) * 43758.5453; return x - Math.floor(x); };
+  const rot = (ax, a) => { const [x, y, z] = ax, c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c]; };
+  const mm = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(r => a[r] * b[c * 3] + a[r + 3] * b[c * 3 + 1] + a[r + 6] * b[c * 3 + 2]));
+
+  // ---- 表情。目：w h 幅と高さ（半分）・open 開き・arc 笑った目・lid 上まぶた・sl まぶたの傾き・x y 視線　口：mw 幅・mc 上がりぐあい・mo 開き・mx 左右のずれ　extra 飾り ----
+  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0 };
+  const FACE = {
+    smile: {}, happy: { arc: 1, mw: 7.5, mc: 3.6, ch: 1 }, wink: { r: 0.08, mw: 7, mc: 3, mx: 1.5, ch: 0.5 }, smug: { lid: 0.44, sl: -0.03, mw: 5.5, mc: 2, mx: 3.5 }, proud: { arc: 1, mw: 5, mc: 2.4, y: -2 },
+    calm: { l: 0.09, r: 0.09, mw: 4.5, mc: 1.2 }, wide: { w: 5, h: 7, mw: 2.6, mc: 0, mo: 3 }, think: { x: 4, y: -4, mw: 3, mc: -0.4, mx: 3, h: 5 }, read: { h: 4.6, y: 1.5, mw: 4, mc: 1 }, away: { x: -7, y: -2.5, h: 4.6, mw: 1.7, mc: 0, mo: 1.5, mx: -7, sw: 1 },
+    ask: { x: -4, h: 6.2, mw: 3.6, mc: 1, q: 1 }, hide: { cover: 1, mw: 4, mc: 1 }, peek: { cover: 0.55, mw: 4, mc: 1.6, h: 6 }, look: { mw: 5, mc: 1.6 }, sad: { lid: 0.34, sl: 0.17, y: 2, mw: 4.2, mc: -2 }, blank: { on: 0.12, mw: 0.1, mc: 0 }, sleepy: { l: 0.3, r: 0.22, mw: 2.6, mc: 0, y: 2 },
+  };
+  const COMMON = `#version 300 es
+  precision highp float;
+  uniform vec4 uV; uniform vec4 uO; uniform mat3 uM; uniform vec3 uPv;
+  vec4 place(vec3 p) { vec3 q = uM * (p - uPv) + uPv; float w = max(0.25, (uO.w - q.z) / uO.w); return vec4(uO.xy + q.xy * uO.z / w, w, q.z); }
+  vec4 clip(vec2 s) { return vec4(s.x / uV.x * 2.0 - 1.0, 1.0 - s.y / uV.y * 2.0, 0.0, 1.0); }`;
+  // ---- ドット ----
+  const VD = COMMON + `
+  layout(location=0) in vec3 aA; layout(location=1) in vec4 aB; layout(location=2) in vec2 aL; layout(location=3) in float aS;
+  uniform vec4 uK; // 組みかわりはじめてからの秒・前の間・いまの間・ちらばり
+  uniform float uMir; out float vL; out float vF; flat out float vS;
+  void main() { // aB.w … この場所の2つめ以降（見せない）
+    float d = aS * 0.22 + clamp((aB.x + 170.0) / 340.0, 0.0, 1.0) * 0.16, k = clamp((uK.x - d) / 0.36, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k);
+    vec3 p = mix(aA, aB.xyz, k); float arc = sin(k * 3.14159);
+    p += vec3((aS - 0.5) * 46.0, -26.0 * fract(aS * 7.3), 150.0 * fract(aS * 13.7)) * arc;
+    float a = aS * 51.0 + uV.w * 0.6; p += vec3(cos(a), sin(a * 1.3), sin(a)) * uK.w * (60.0 + 420.0 * fract(aS * 5.7));
+    vec4 s = place(p); if (uMir > 0.0) s.y = 2.0 * uMir - s.y;
+    gl_Position = clip(s.xy);
+    float move = max(arc, min(1.0, uK.w * 2.0));
+    vL = mix(aL.x, max(aL.x, 0.62), move * 0.8); vF = mix(1.0 - aB.w, 1.0, move) * aL.y; vS = 1.0;
+    gl_PointSize = min(64.0, mix(uK.y, uK.z, k) * uO.z / s.z * uV.z * 2.1);
+    if (vF < 0.01) gl_Position = vec4(3.0, 3.0, 0.0, 1.0);
+  }`;
+  const FD = `#version 300 es
+  precision highp float; in float vL; in float vF; flat in float vS; uniform float uMir; uniform vec4 uC; out vec4 o;
+  void main() {
+    float r = length(gl_PointCoord - 0.5) * 2.0, core = smoothstep(0.42, 0.33, r), L = clamp(vL, 0.0, 1.35);
+    vec3 off = vec3(0.105, 0.058, 0.036), c = mix(off, vec3(1.0, 0.44, 0.1), smoothstep(0.02, 0.6, L)); c = mix(c, vec3(1.0, 0.95, 0.88), smoothstep(0.62, 1.1, L));
+    float halo = pow(max(0.0, 1.0 - r), 2.2) * L * 0.34;
+    vec3 g = c * core * (0.55 + 0.5 * min(1.0, 0.4 + L)) + vec3(1.0, 0.42, 0.12) * halo * (1.0 - core * 0.7);
+    float a = uMir > 0.0 ? 0.16 * uC.x : uC.x; o = vec4(g * vF * a, core * vF * a * 0.9);
+  }`;
+  // ---- 板（機械の外がわ） ----
+  const VP = COMMON + `
+  layout(location=0) in vec2 aQ; uniform vec4 uB; out vec2 vP;
+  void main() { vP = (aQ - 0.5) * (uB.xy + 40.0); gl_Position = clip(place(vec3(vP, -3.0)).xy); }`;
+  const FP = `#version 300 es
+  precision highp float; in vec2 vP; uniform vec4 uB; uniform vec4 uC; uniform vec4 uV; out vec4 o; // uB：幅・高さ・丸み・明るさ　uC：見え方・声
+  void main() {
+    vec2 q = abs(vP) - uB.xy * 0.5 + uB.z; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uB.z;
+    float in_ = smoothstep(0.8, -0.8, d), line = smoothstep(1.5, 0.3, abs(d + 0.4)), glow = exp(-max(d, 0.0) * 0.16) * (1.0 - in_);
+    float sheen = smoothstep(0.55, 0.0, abs(fract((vP.x * 0.6 + vP.y) / 620.0 + 0.32) - 0.5)) * 0.022;
+    float lit = 0.34 + 0.5 * uC.y;
+    vec3 c = vec3(0.024, 0.016, 0.013) * in_ + vec3(1.0, 0.8, 0.6) * sheen * in_ + vec3(1.0, 0.48, 0.16) * line * lit * (0.75 + 0.35 * step(vP.y, 0.0));
+    c += vec3(1.0, 0.42, 0.12) * glow * (0.05 + 0.22 * uC.y) * uB.w;
+    o = vec4(c, max(in_ * 0.94, line * 0.6)) * uC.x;
+  }`;
+  // ---- 次の一言 ----
+  const VW = COMMON + `
+  layout(location=0) in vec2 aQ; layout(location=1) in vec4 aP; layout(location=2) in vec4 aR; layout(location=3) in vec4 aT;
+  uniform float uNow; out vec2 vQ; flat out vec4 vI;
+  void main() { // aP：場所・大きさ・どの言葉　aR：行き先・濃さ　aT：出る時刻・吸われる時刻・かかる秒・曲がり
+    float in_ = clamp((uNow - aT.x) / 0.16, 0.0, 1.0), e = clamp((uNow - aT.y) / aT.z, 0.0, 1.0), k = e * e * e;
+    vec2 to = place(aR.xyz).xy, from = aP.xy, dd = to - from, at = from + dd * k + vec2(-dd.y, dd.x) * sin(k * 3.14159) * aT.w;
+    float s = aP.z * mix(1.0, 0.12, k) * (0.9 + 0.1 * in_), a = atan(dd.y, dd.x); a = (abs(a) > 1.5708 ? a - sign(a) * 3.14159 : a) * smoothstep(0.0, 0.5, e) * 0.8;
+    vec2 p = (aQ - 0.5) * vec2(170.67, 32.0) * s; p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p + at;
+    gl_Position = (uNow < aT.x || e >= 1.0) ? vec4(3.0, 3.0, 0.0, 1.0) : clip(p);
+    vQ = aQ; vI = vec4(aP.w, in_, aR.w * (1.0 + 0.8 * k) * smoothstep(1.0, 0.86, e), e);
+  }`;
+  const FW = `#version 300 es
+  precision highp float; in vec2 vQ; flat in vec4 vI; uniform sampler2D uT; out vec4 o;
+  void main() {
+    float c = mod(vI.x, 3.0), r = floor(vI.x / 3.0), t = texture(uT, vec2((c + vQ.x) / 3.0, (r + vQ.y) / 16.0)).r * vI.z;
+    t *= step(vQ.x, 0.1 + vI.y); // 左から、打ちこまれる
+    vec3 col = vQ.y < 0.4 ? vec3(1.0, 0.56, 0.24) : mix(vec3(1.0, 0.95, 0.9), vec3(1.0, 0.62, 0.3), smoothstep(0.0, 0.5, vI.w));
+    o = vec4(col * t, t * 0.9);
+  }`;
+
+  return (cv, o = {}) => {
+    const gl = cv.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
+    if (!gl) return null;
+    const FONT = "'M PLUS 1 Code', 'M PLUS Rounded 1c', sans-serif";
+    let P = null, buf = null, vaoD, vaoW, vaoP, tex = null, ok = false, raf = 0, on = false, G = null, t0 = 0;
+    // いまの様子
+    let dev = "face", arg = null, devAt = 0, prev = [48, 30, 6.7, 9], E = { ...E0 }, goal = { ...E0 }, name = "smile", cur = null, step = 0, ate = -1, born = 0, gone = 0, fly = 1, level = 0, soft = 0, wave = new Float32Array(64), seen = 0;
+    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, size = 1;
+    const L = new Float32Array(N * 2), A = new Float32Array(N * 3), B = new Float32Array(N * 4), S = Float32Array.from({ length: N }, (_, i) => rnd(i + 0.37));
+    const lay = {}, bmp = new Float32Array(48 * 48 * 2), strips = {};
+    const TIE = []; for (let x = -8; x <= 8; x++) for (let y = -3; y <= 3; y++) if ((Math.abs(x) > 1 ? Math.abs(y) <= Math.abs(x) * 0.42 + 0.3 : Math.abs(y) <= 1)) TIE.push([x, y]); // 蝶ネクタイ
+
+    function build(v, f, names) {
+      const p = gl.createProgram();
+      for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); }
+      gl.linkProgram(p);
+      const u = {};
+      for (const n of ["uV", "uO", "uM", "uPv", ...names]) u[n] = gl.getUniformLocation(p, n);
+      return { p, u };
+    }
+    // 字の絵：ゲームの中の字で、その場で描く
+    function words() {
+      const c = document.createElement("canvas"), x = c.getContext("2d");
+      c.width = c.height = 1024;
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle";
+      SAY.forEach((s, i) => { const cx = ((i % 3) + 0.5) * 341.33, y = Math.floor(i / 3) * 64; x.font = `500 17px ${FONT}`; x.fillText("次の一言", cx, y + 14); x.font = `700 28px ${FONT}`; x.fillText(`「${s}」`, cx, y + 43, 336); });
+      gl.bindTexture(gl.TEXTURE_2D, (tex = gl.createTexture()));
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      c.width = c.height = 1;
+    }
+    function setup() {
+      P = { dot: build(VD, FD, ["uK", "uMir", "uC"]), plate: build(VP, FP, ["uB", "uC"]), word: build(VW, FW, ["uNow", "uT"]) };
+      buf = [0, 1, 2, 3, 4, 5].map(() => gl.createBuffer());
+      const arr = (b, data, use) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf[b]); gl.bufferData(gl.ARRAY_BUFFER, data, use || gl.DYNAMIC_DRAW); };
+      gl.bindVertexArray((vaoD = gl.createVertexArray()));
+      [[0, A, 3], [1, B, 4], [2, L, 2], [3, S, 1]].forEach(([i, d, n]) => { arr(i, d); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
+      const quad = () => { gl.bindBuffer(gl.ARRAY_BUFFER, buf[4]); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); };
+      arr(4, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.bindVertexArray((vaoP = gl.createVertexArray())); quad();
+      gl.bindVertexArray((vaoW = gl.createVertexArray())); quad();
+      arr(5, new Float32Array(NW * 12));
+      for (const i of [1, 2, 3]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, (i - 1) * 16); gl.vertexAttribDivisor(i, 1); }
+      gl.bindVertexArray(null);
+      ok = true;
+    }
+    try { setup(); } catch (e) { console.warn("annai", e.message); return null; }
+    cv.addEventListener("webglcontextlost", e => { e.preventDefault(); ok = false; tex = null; });
+    cv.addEventListener("webglcontextrestored", () => { try { setup(); size_(); put(dev, true); } catch {} });
+
+    // ---- 機械の形 ----
+    function layout(k) {
+      if (lay[k]) return lay[k];
+      const [w, h, g, r, round] = DEV[k], c = [];
+      if (round) { for (let j = 0; j <= 22; j++) { const n = j ? Math.round(j * 6.2) : 1; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + j * 0.13; c.push([Math.cos(a) * j, Math.sin(a) * j]); } } }
+      else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x - (w - 1) / 2, Y = y - (h - 1) / 2, dx = Math.abs(X) - w / 2 + r, dy = Math.abs(Y) - h / 2 + r; if (dx > 0 && dy > 0 && Math.hypot(dx, dy) > r - 0.7) continue; c.push([X, Y]); }
+      const main = c.length;
+      if (k === "face") for (const [x, y] of TIE) c.push([x, y + h / 2 + 5.2, 1]);
+      c.forEach((d, i) => (d[3] = i));
+      const sorted = [...c].sort((a, b) => a[0] * DEV[k][2] + a[1] * 1.3 - b[0] * DEV[k][2] - b[1] * 1.3);
+      const map = new Int16Array(N), dup = new Uint8Array(N);
+      let last = -1;
+      for (let i = 0; i < N; i++) { const j = Math.floor((i * c.length) / N); map[i] = sorted[j][3]; dup[i] = j === last ? 1 : 0; last = j; }
+      return (lay[k] = { c, map, dup, g, main });
+    }
+    // k に組みかわる
+    function put(k, still) {
+      const q = layout(k), d = DEV[k], now = clock() - devAt;
+      if (!still) for (let i = 0; i < N; i++) { // いまいる場所から
+        const e = ss(0, 1, clamp((now - S[i] * 0.22 - clamp((B[i * 4] + 170) / 340) * 0.16) / 0.36));
+        for (let a = 0; a < 3; a++) A[i * 3 + a] = mix(A[i * 3 + a], B[i * 4 + a], e);
+      }
+      prev = DEV[dev];
+      dev = k; devAt = clock() - (still ? 9 : 0);
+      for (let i = 0; i < N; i++) { const c = q.c[q.map[i]]; B[i * 4] = c[0] * q.g; B[i * 4 + 1] = c[1] * q.g; B[i * 4 + 2] = 0; B[i * 4 + 3] = q.dup[i]; if (still) for (let a = 0; a < 3; a++) A[i * 3 + a] = B[i * 4 + a]; }
+      if (!ok) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf[0]); gl.bufferData(gl.ARRAY_BUFFER, A, gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf[1]); gl.bufferData(gl.ARRAY_BUFFER, B, gl.DYNAMIC_DRAW);
+    }
+    function show(k, a, m) {
+      if (k === "face") { name = a || "smile"; goal = { ...E0, tie, ...FACE[name] }; }
+      if (k !== dev || (k === "sign" && a !== arg)) put(k);
+      if (k !== "face") arg = a;
+      if (m) mv = { k: m, at: clock() };
+    }
+    const clock = () => performance.now() / 1000 + (me.skew || 0);
+
+    // ---- 絵：ドットの明るさ（0〜1.3） ----
+    // 文字を、ドットの高さに合わせて描いておく
+    function strip(text, px) {
+      const key = px + text;
+      if (strips[key]) return strips[key];
+      const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), f = `800 ${px}px ${FONT}`;
+      x.font = f;
+      const w = Math.ceil(x.measureText(text).width) + 2;
+      c.width = w; c.height = px + 4;
+      x.font = f; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(text, 1, c.height / 2 + 0.5);
+      const d = x.getImageData(0, 0, w, c.height).data, a = new Float32Array(w * c.height);
+      for (let i = 0; i < a.length; i++) a[i] = ss(0.22, 0.75, d[i * 4 + 3] / 255);
+      return (strips[key] = { w, h: c.height, a });
+    }
+    const box = (x, y, w, h, r) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
+    const fill = d => clamp(0.5 - d);
+    // 7つの棒の数字（8×13。まんなかが 0）
+    const NUM = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg" };
+    const BAR = { a: [0, -6, 2.6, 0.9], g: [0, 0, 2.6, 0.9], d: [0, 6, 2.6, 0.9], f: [-3.6, -3, 0.9, 2.4], b: [3.6, -3, 0.9, 2.4], e: [-3.6, 3, 0.9, 2.4], c: [3.6, 3, 0.9, 2.4] };
+    const digit = (x, y, ch) => { let v = 0; for (const k of NUM[ch] || "") { const [a, b, w, h] = BAR[k]; v = Math.max(v, fill(box(x - a, y - b, w, h, 0.8))); } return v; };
+
+    function faceAt(x, y, t) {
+      if (y > 18) return E.tie * (Math.abs(x) < 2 ? 1.05 : 0.66); // 蝶ネクタイ
+      const gx = E.x + gaze[0], gy = E.y + gaze[1];
+      let v = 0;
+      for (const s of [-1, 1]) {
+        const X = x - s * 11 - gx, Y = y + 4 - gy, op = (s < 0 ? E.l : E.r) * (1 - blink);
+        const h = Math.max(0.75, E.h * op);
+        let e = fill(box(X, Y, E.w, h, Math.min(E.w, h, 3.4)));
+        const lid = -E.h + E.lid * E.h * 2 + E.sl * X * s * 2.2;
+        if (E.lid > 0.02) e *= clamp(Y - lid + 0.5);
+        e *= 1 - 0.55 * fill(Math.hypot(X - 1.6, Y + E.h * 0.42) - 1.1) * clamp(op * 2 - 1); // 目の光
+        const R = 5.4, arc = Y < 1.8 ? fill(Math.abs(Math.hypot(X, (Y - 2.2) * 1.05) - R) - 1.05) : 0;
+        v = Math.max(v, mix(e, arc, E.arc));
+        if (E.ch > 0.02) v = Math.max(v, E.ch * 0.42 * fill(box(x - s * 17.5, y - 3.2, 2.4, 1, 1)));
+      }
+      // 口：話すと、声の大きさで開く
+      const o_ = Math.max(E.mo, level * 6.6), w = Math.max(0.1, E.mw * (1 - 0.28 * clamp(o_ / 7)) + (level > 0.03 ? Math.sin(t * 17) * 0.7 : 0)), X = x - E.mx - gx * 0.35, my = 8.6 + gy * 0.35, bend = E.mc * (1 - (X / Math.max(1, w)) ** 2), top = my + bend * 0.55 - E.mc * 0.4;
+      if (Math.abs(X) < w + 1) {
+        const side = clamp(w + 0.5 - Math.abs(X));
+        if (o_ < 0.6) v = Math.max(v, side * clamp(1.5 - Math.abs(y - top)));
+        else { const k = Math.sqrt(Math.max(0, 1 - (X / (w + 0.4)) ** 2)), a = top - o_ * 0.32 * k, b = top + o_ * 0.95 * k, d = Math.max(a - y, y - b); v = Math.max(v, clamp(0.9 - d) * (d > -1.25 ? 1 : y > b - o_ * 0.42 ? 0.5 : 0.1)); }
+      }
+      if (E.q > 0.02) { const X2 = x - 19.5, Y2 = y + 9; v = Math.max(v, E.q * Math.max(Y2 < 0.6 || X2 > 0 ? fill(Math.abs(Math.hypot(X2, Y2 + 1) - 2.4) - 0.8) * (Y2 > 0.4 && X2 < 0.4 ? 0 : 1) : 0, fill(box(X2, Y2 - 2.6, 0.7, 1, 0.5)), fill(Math.hypot(X2, Y2 - 5.6) - 0.9))); } // ？
+      if (E.sw > 0.02) { const f = (t * 0.55) % 1, X2 = x + 1 - f * 5 - gx, Y2 = y - 3 + f * 7; v = Math.max(v, E.sw * (1 - f) * Math.max(fill(Math.hypot(X2, Y2) - 1.2), fill(box(X2 - 1, Y2 + 2.5, 0.45, 2.4, 0.4)))); } // ♪
+      if (E.cover > 0.02) { const top_ = mix(16, -15.5, E.cover), lid = clamp(y - top_ + 0.5), slat = 0.2 + 0.16 * ((Math.floor(y - top_) % 4) === 0 ? 1 : 0); v = mix(v, slat, lid); } // 隠す：下から、シャッターが上がる
+      return v * E.on;
+    }
+    // 声の波（64こ）のまんなか寄りを、横の位置で読む
+    const waveAt = (a, u) => { const i = clamp(u, 0, 0.999) * 63, k = Math.floor(i); return mix(a[k], a[Math.min(63, k + 1)], i - k); };
+    const PIC = {
+      face: faceAt,
+      mouth(x, y, t) { // 画面いっぱいの口
+        const o_ = 1.2 + level * 12.5, w = 21 - 5 * clamp(level * 1.1) + Math.sin(t * 15) * level * 2, k2 = 1 - (x / w) ** 2;
+        if (k2 <= 0) return 0;
+        const k = Math.sqrt(k2), a = -o_ * 0.78 * k - 1.5 * k2 + 1.6 * Math.exp(-((x / 4) ** 2)), b = o_ * k + 0.6 * k2, in_ = Math.min(y - a, b - y);
+        const lip = Math.max(clamp(a + 0.5 - y + 3.4 * k + 1) * clamp(y - a + 3.4 * k + 0.5) * (y <= a ? 1 : 0), (y >= b ? 1 : 0) * clamp(b + 4 * k + 0.5 - y));
+        if (in_ < 0) return lip * 0.95;
+        if (o_ > 4.5 && y - a < 2.6 && Math.abs(x) < w * 0.72) return (Math.abs(((x + 100) % 5) - 2.5) > 2.1 ? 0.35 : 1.15); // 歯
+        const tongue = fill((Math.hypot(x / 9.5, (y - b - 1) / Math.max(1, o_ * 0.75)) - 1) * 4);
+        return tongue * 0.42;
+      },
+      lens(x, y, t) { // 駅のカメラ：こちらを見つけて、しぼる
+        const s = clock() - devAt, r = Math.hypot(x, y), a = Math.atan2(y, x), gx = 5.5 * Math.sin(ss(0.35, 0.8, s) * 2.6) * (1 - ss(0.9, 1.25, s)), X = x - gx - gaze[0] * 0.5, Y = y - gaze[1] * 0.5, q = Math.hypot(X, Y), p = mix(3.2, 6.6, 0.5 + 0.5 * Math.cos(ss(0.8, 1.3, s) * Math.PI)) + level * 1.2;
+        let v = r > 20.6 ? 0.9 : r > 17 && r < 18.2 ? (Math.floor((a + 3.1416 + t * 0.35) / 0.2618) % 2 ? 0.75 : 0.12) : 0;
+        v = Math.max(v, fill(Math.abs(q - 12.8) - 0.6) * 0.8, q < 12 && q > p ? 0.16 + 0.34 * Math.pow(Math.abs(Math.sin(Math.atan2(Y, X) * 3 + q * 0.22 + s)), 6) : 0, fill(Math.abs(q - p) - 0.8));
+        v = Math.max(v, fill(Math.hypot(X + 4.4, Y + 4.8) - 1.9) * 1.2);
+        if (Math.sin(t * 6) > 0) v = Math.max(v, fill(Math.hypot(x - 14, y + 14) - 1.4) * 1.2);
+        return v;
+      },
+      regi(x, y, t) { // レジ：数字が回って、止まる
+        const s = clock() - devAt, num = "1284"; let v = 0;
+        for (let i = 0; i < 4; i++) { const run = s < 0.5 + i * 0.12, ch = run ? String(Math.floor(t * 30 + i * 3) % 10) : num[i]; v = Math.max(v, digit(x - (-9 + i * 11 + (i ? 1 : -1.5)), y + 1, ch) * (run ? 0.7 : 1.1)); }
+        const X = x + 21.5, Y = y + 1; // ￥
+        v = Math.max(v, Y < 0 ? fill(Math.abs(Math.abs(X) - (-Y) * 0.62) - 0.85) * (Y > -7 ? 1 : 0) : fill(Math.abs(X) - 0.7) * (Y < 7 ? 1 : 0), fill(box(X, Y - 1.4, 3.4, 0.55, 0.4)), fill(box(X, Y - 4, 3.4, 0.55, 0.4)));
+        v = Math.max(v, fill(box(x, y - 10.4, 24, 0.5, 0.4)) * 0.4 * (Math.floor(x + 100) % 2 ? 1 : 0));
+        return v;
+      },
+      ken(x, y, t) { // 夜中の検索：虫めがねと、打たれていく言葉
+        const s = clock() - devAt, st = strip(arg || "", 14), n = clamp(Math.floor((s - 0.3) * 9), 0, (arg || "").length), W = st.w * (n / Math.max(1, (arg || "").length)), off = Math.max(0, W - 56);
+        const X = x + 34, Y = y + 1; let v = Math.max(fill(Math.abs(Math.hypot(X, Y) - 3.3) - 0.75), fill(Math.abs(X - Y) * 0.7 - 0.8) * (X > 2.4 && X < 6.4 ? 1 : 0));
+        const u = Math.floor(x + 24 + off), r = Math.floor(y + st.h / 2);
+        if (x > -25 && x < 33 && u >= 0 && u < W && r >= 0 && r < st.h) v = Math.max(v, st.a[r * st.w + u]);
+        if (Math.abs(x + 24 + off - W - 1.5) < 0.8 && Math.abs(y) < 6.5 && (t * 2.4) % 1 < 0.6) v = 1.1;
+        return v;
+      },
+      sign(x, y, t) { // 駅の電光掲示板：右から左へ流れる
+        const s = clock() - devAt, st = strip(arg || "", 16), u = Math.floor(x + 42 - 84 + Math.max(0, s - 0.2) * 74), r = Math.floor(y + st.h / 2), c = ((u % (st.w + 46)) + st.w + 46) % (st.w + 46);
+        if (u < 0 || c >= st.w || r < 0 || r >= st.h) return 0;
+        return st.a[r * st.w + c] * 1.05;
+      },
+      beat(x, y, t) { // 心電図：平らな線が、言葉といっしょに打ちはじめる
+        const s = clock() - devAt, head = ((s * 46) % 74) - 37, age = (head - x + 74) % 74, at = s - age / 46;
+        if (age > 62 || at < 0) return Math.abs(y - 3) < 0.6 ? 0.1 : 0;
+        const p = (at % 0.86) / 0.86, amp = ss(0.25, 0.5, at), h = amp * (-3 * Math.exp(-(((p - 0.2) / 0.05) ** 2)) + 3 * Math.exp(-(((p - 0.36) / 0.022) ** 2)) - 14 * Math.exp(-(((p - 0.42) / 0.026) ** 2)) + 6 * Math.exp(-(((p - 0.48) / 0.024) ** 2)) - 3.6 * Math.exp(-(((p - 0.68) / 0.07) ** 2)));
+        const slope = 1 + Math.min(7, Math.abs(h) * 0.5) * (p > 0.33 && p < 0.52 ? 1 : 0.1), v = clamp(1.4 - Math.abs(y - 3 - h) / slope);
+        return v * (0.25 + 1.05 * (1 - age / 62)) + (age < 1.5 ? 0.5 * v : 0);
+      },
+      wave(x, y, t) { // 声の波。arg 本ぶん重ねる
+        let v = 0; const n = arg || 1, u = x / 64 + 0.5;
+        for (let i = 0; i < n; i++) { const k = i - (n - 1) / 2, a = waveAt(i % 2 ? trail : wave, (u + i * 0.13) % 1), yy = k * 1.5 + a * (7 + 3 * Math.sin(i * 2.1)) * (1 - (2 * u - 1) ** 2) + Math.sin(x * 0.16 + t * 3 + i) * 0.6; v = Math.max(v, clamp(1.1 - Math.abs(y - yy)) * (i % 3 ? 0.5 : 1.05)); }
+        return v;
+      },
+      pong(x, y, t) { // 待ちきれずに、ひとり遊び
+        const s = clock() - devAt, tri = (v, m) => m - Math.abs((((v % (2 * m)) + 2 * m) % (2 * m)) - m), bx = tri(s * 30 + 22, 44) - 22, by = tri(s * 19 + 5, 22) - 11, pl = tri((s + 0.06) * 19 + 5, 22) - 11;
+        return Math.max(fill(box(x - bx, y - by, 1.3, 1.3, 0.3)) * 1.2, fill(box(x + 25, y - (bx < 0 ? pl : pl * 0.4), 0.9, 4, 0.3)), fill(box(x - 25, y - (bx > 0 ? pl : pl * 0.4), 0.9, 4, 0.3)), Math.abs(x) < 0.6 && Math.floor((y + 40) / 2) % 2 ? 0.3 : 0);
+      },
+    };
+
+    // ---- 大きさ・場所 ----
+    function size_() {
+      const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2.5), wide = innerWidth >= 900;
+      if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+      G = { w, h, r, wide, mid: w * (wide ? 0.72 : 0.5), y: h * (wide ? 0.43 : 0.285), s: wide ? Math.min(1.75, (w * 0.5) / 345, (h * 0.5) / 230) : Math.min(1.08, w / 372) };
+    }
+    // 群れの場面：言葉の置き場所。はじめの何個かは、手前の人の頭の上に、重ならないように
+    function flood(heads) {
+      const { w, h, mid, wide } = G, out = [], used = [], FIRST = wide ? 16 : 11, q = layout("face");
+      for (let i = 0; i < NW; i++) {
+        let x, y, s, a, who = i % SAY.length;
+        const p = i < FIRST && (heads || []).find(o => !o.used && o.x > 78 && o.x < w - 78 && used.every(u => Math.abs(u[1] - o.y + 24) > 46 || Math.abs(u[0] - o.x) > 158));
+        if (p) { p.used = 1; x = p.x; y = p.y - 24; s = wide ? 1.12 : 0.98; a = 1; used.push([x, y]); }
+        else { x = mid + (rnd(i) + rnd(i + 0.31) - 1) * w * (wide ? 0.62 : 0.72); y = h * (0.05 + 0.9 * rnd(i + 0.57)); s = 0.42 + 0.75 * rnd(i + 0.83) ** 2; a = (0.26 + 0.5 * rnd(i + 0.21)) * (1 - 0.3 * (i / NW)); }
+        const c = q.c[Math.floor(rnd(i + 0.7) * q.main)], ts = T.suck + 0.32 * (Math.hypot(x - mid, y - h * 0.3) / h) + rnd(i + 0.4) * 0.14;
+        out.push(x, y, s, who, c[0] * q.g, c[1] * q.g, 0, a, TIMES[i], ts, T.land - ts + rnd(i + 0.9) * 0.05, (rnd(i + 0.66) - 0.3) * 0.5);
+      }
+      for (const o of heads || []) o.used = 0;
+      if (!tex) words();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf[5]); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
+    }
+
+    // ---- 一コマ ----
+    function frame(now) {
+      if (!on) return;
+      raf = requestAnimationFrame(frame);
+      if (!ok || gl.isContextLost() || !G) return;
+      me.draw();
+    }
+    let was = 0;
+    function draw() {
+      const t = clock(), dt = clamp(t - was, 0.001, 0.1); was = t;
+      const f = r => 1 - Math.exp(-dt * r); // コマの速さによらず、なめらかに近づく
+      const v = o.voice ? o.voice() : null, lv = v?.level || 0;
+      level += (lv - level) * f(lv > level ? 38 : 16); soft += (lv - soft) * f(5);
+      if (v?.wave) for (let i = 0; i < 64; i++) { trail[i] += (wave[i] - trail[i]) * f(9); wave[i] = v.wave[i]; }
+      const eating = ate >= 0 ? t - ate : -1;
+      // 台詞に合わせて、しぐさを進める
+      if (v?.raw && v.raw !== cur?.raw) { cur = { raw: v.raw, list: (ACT.find(a => v.raw.slice(2).startsWith(a[0])) || [0, [0, "face", "smile"]]).slice(1) }; step = 0; quiet = 0; if (mv.k === "bow") mv.at = Math.min(mv.at, t - 2.1); }
+      if (!v?.raw) { if (cur) { cur.done = true; } } else if (cur) while (step < cur.list.length && v.at / Math.max(0.1, v.dur) >= cur.list[step][0]) { const [, k, a, m] = cur.list[step++]; show(k, a, m); }
+      if (cur?.done) { while (step < cur.list.length) { const [, k, a, m] = cur.list[step++]; if (step === cur.list.length) show(k, a, m); } if (dev !== "face" && t - devAt > (dev === "sign" ? 5.5 : 2.4)) show("face", "smile"); cur = null; }
+      if (!cur && dev !== "face" && dev !== "pong" && t - devAt > 6.5) show("face", "smile");
+      // だれも話さないと、ひとり遊び → うとうと
+      quiet = lv > 0.02 || eating >= 0 ? 0 : quiet + dt;
+      if (!cur && !o.still) { if (quiet > 9 && quiet < 9.2 && dev === "face") show("pong"); if (quiet > 16 && dev === "pong") show("face", "sleepy"); if (quiet > 21) { quiet = 3; show("face", "wide"); setTimeout(() => name === "wide" && !cur && show("face", "smile"), 500); } }
+      // 表情
+      for (const k in E0) E[k] += (goal[k] - E[k]) * f(k === "cover" ? 9 : 15);
+      E.tie += ((dev === "face" ? tie : 0) - E.tie) * f(6);
+      if (t > gazeAt) { gazeTo = look ? [look[0] * 4.5, look[1] * 2.5] : [(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6]; gazeAt = t + 0.9 + Math.random() * 2; }
+      if (name === "read") gazeTo = [((t * 0.8) % 1) * 9 - 4.5, 0];
+      if (name === "look") gazeTo = [Math.sin(t * 3.4) * 6.5, 1];
+      for (const i of [0, 1]) gaze[i] += (gazeTo[i] - gaze[i]) * f(20);
+      if (t > blinkAt) { const k = (t - blinkAt) / 0.17; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) blinkAt = t + (Math.random() < 0.2 ? 0.08 : 1.8 + Math.random() * 3); } else blink = 0;
+      // 体のかわりに、板ごと動く：息・うなずき・かしげる・お辞儀
+      const m = t - mv.at, nod = mv.k === "nod" && m < 0.8 ? Math.sin(clamp(m / 0.8) * Math.PI * 2) * 0.2 * (1 - m / 0.9) : 0, tilt = mv.k === "tilt" ? ss(0, 0.3, m) * (1 - ss(1.6, 2.2, m)) * 0.16 : 0;
+      const bow = mv.k === "bow" ? ss(0.1, 1.0, m) * (1 - ss(2.1, 3.3, m)) : 0, back = mv.k === "bow" ? Math.sin(clamp(m / 0.34) * Math.PI) * 0.16 : 0;
+      const pitch = Math.sin(t * 1.1) * 0.03 + nod - back + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + (look ? look[0] * 0.13 : 0), roll = Math.sin(t * 0.63) * 0.016 + tilt;
+      const R = mm(rot([0, 0, 1], roll), mm(rot([0, 1, 0], yaw), rot([1, 0, 0], -pitch)));
+      // 出てくる・散る・言葉を食べる
+      let far = born ? 1 - ss(0, 1.1, t - born) : 0, see = born ? ss(0, 0.5, t - born) : 0, grow = 1, flash = 0;
+      if (eating >= 0) {
+        const out = ss(0, 0.8, eating); // わっと広がるとき、ドットも人の群れへ散る
+        far = eating < T.suck + 0.25 ? out : 1 - ss(T.suck + 0.25, T.land, eating) ** 2.2; see = eating < T.suck + 0.25 ? 1 - ss(0.3, 1.1, eating) : ss(T.suck + 0.25, T.land - 0.1, eating);
+        if (eating > T.land) { flash = Math.exp(-(eating - T.land) * 4.5); grow = 1 + 0.1 * Math.exp(-(eating - T.land) * 6) * Math.cos((eating - T.land) * 16); tie = 1; goal.tie = 1; }
+        if (eating > T.land + 1.4) ate = -1;
+      }
+      if (gone) { far = ss(0, 0.9, t - gone) * 0.9; see = 1 - ss(0.1, 0.9, t - gone); if (t - gone > 1) return me.stop(); }
+      // 明るさ
+      const q = layout(dev), pic = PIC[dev], young = clamp((t - devAt - 0.12) / 0.3);
+      if (see > 0.01) {
+        for (let i = 0; i < q.c.length; i++) { const c = q.c[i]; bmp[i] = pic(c[0], c[1], t); }
+        for (let i = 0; i < N; i++) { const k = q.map[i], w = c => c; L[i * 2] = bmp[k] * young + flash * (0.5 + 0.5 * S[i]); L[i * 2 + 1] = k >= q.main ? E.tie : 1; }
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf[2]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, L);
+      }
+      gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      const d = DEV[dev], k = ss(0, 0.5, t - devAt), Wd = mix(prev[0] * prev[2], d[0] * d[2], k), Hd = mix(prev[1] * prev[2], d[1] * d[2], k), Rd = mix(prev[3] * prev[2], d[3] * d[2], k), sc = G.s * grow * (0.94 + 0.06 * see) * (1 - 0.13 * bow);
+      const cam = u => { gl.uniform4f(u.uV, G.w, G.h, G.r, t); gl.uniform4f(u.uO, G.mid, G.y + Math.sin(t * 0.9) * 4 * G.s, sc, 760); gl.uniformMatrix3fv(u.uM, false, R); gl.uniform3f(u.uPv, 0, Hd * 0.5 * clamp(bow * 3), 0); };
+      if (see > 0.01) {
+        gl.useProgram(P.plate.p); cam(P.plate.u); gl.uniform4f(P.plate.u.uB, Wd + 16, Hd + 16, Rd + 8, 1); gl.uniform4f(P.plate.u.uC, see * (1 - far) ** 2, soft + flash, 0, 0);
+        gl.bindVertexArray(vaoP); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.useProgram(P.dot.p); const u = P.dot.u; cam(u); gl.uniform4f(u.uK, t - devAt, prev[2], d[2], far); gl.uniform4f(u.uC, see, 0, 0, 0); gl.uniform1f(u.uMir, 0);
+        gl.bindVertexArray(vaoD); gl.drawArrays(gl.POINTS, 0, N);
+      }
+      if (eating > T.words && eating < T.land + 0.1) {
+        gl.useProgram(P.word.p); const u = P.word.u; cam(u); gl.uniform1f(u.uNow, eating); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(u.uT, 0);
+        gl.bindVertexArray(vaoW); let n = 0; while (n < NW && TIMES[n] < eating) n++;
+        if (n) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+      }
+      gl.bindVertexArray(null);
+      if (o.count) o.count(eating > T.words && eating < T.land - 0.15 ? Math.max(1, Math.round(120410998 ** Math.min(1, (eating - T.words) / (T.suck + 0.3 - T.words)))) : 0);
+    }
+    const me = {
+      T,
+      wake() { if (!ok) return; on = true; gone = 0; ate = -1; tie = 0; cur = null; quiet = 0; size_(); put("face", true); E = { ...E0, l: 0.09, r: 0.09, mw: 2 }; show("face", "sleepy"); born = clock(); was = born; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); setTimeout(() => on && !cur && show("face", "wide"), 1250); setTimeout(() => on && !cur && show("face", "smile"), 1800); },
+      eat(heads) { if (!on) return false; flood(heads); ate = clock(); show("face", "calm"); return true; },
+      // 言葉を読み込むところを飛ばして、吸いこむところへ
+      hurry() { if (ate < 0 || clock() - ate > T.suck - 0.05) return false; ate = clock() - T.suck; return true; },
+      // だれかが話した：そちらを見る（左 師匠・右 自分）
+      hear(side) { look = side; gazeAt = 0; quiet = 0; if (dev === "pong") show("face", "smile"); },
+      show,
+      leave() { if (on && !gone) gone = clock(); },
+      stop() { on = false; gone = 0; cancelAnimationFrame(raf); if (tex) { gl.deleteTexture(tex); tex = null; } cv.width = cv.height = 1; G = null; o.count?.(0); },
+      resize() { if (on) size_(); },
+      draw,
+      get on() { return on; },
+      get dev() { return dev; },
+    };
+    addEventListener("resize", me.resize);
+    return me;
+  };
+})();

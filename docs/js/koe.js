@@ -43,7 +43,7 @@ var KOE = (() => {
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.26; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」。0.44 から下げた）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { card: [0.6, 1.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { okiru: [1.3, 1.9], annai: [5.45, 6.0], card: [0.6, 1.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -214,7 +214,7 @@ var KOE = (() => {
   //   言い分が消えるたびに、棒読み → 人の話し方になり、こもった音も晴れていく
   const VO = (() => {
     const list = new Set(window.KOE_VOICE?.list || []), bufs = new Map();
-    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0, from = 0, mouth = false;
+    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0, from = 0, mouth = false, said = "", hum = null;
     const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
     // 台詞の番号。章の写しは、姿の段（r0〜r8）ごとに話し方がちがう。ほかの声は、いつも同じ（g）。安藤だけは、はじめに作った番号のまま（消えた言い分の数）
     const key = raw => (raw[0] === "安" ? `${hash(raw.slice(2))}_${S.lies}` : `${hash(raw)}_${raw[0] === D.who ? "r" + (S.vo ?? Math.round(resOf(S.lies))) : "g"}`);
@@ -251,6 +251,7 @@ var KOE = (() => {
         src.start(ac.currentTime + gap);
         window.KOE_LOG?.push([performance.now(), "声", raw.slice(2)]);
         mouth = raw[0] === D.who;
+        said = raw;
         now = src;
         from = ac.currentTime + gap;
         SND.duck(0.6);
@@ -264,6 +265,24 @@ var KOE = (() => {
         let v = 0;
         for (let k = 0; k < 900; k += 3) v += (d[i + k] || 0) ** 2;
         return Math.min(1, Math.sqrt(v / 300) * 6);
+      },
+      // 案内の声の波と、台詞のどこを話しているか（annai.js）。声を切っているときは、字の長さだけ、口を動かす
+      hum(raw) { hum = { raw, at: performance.now(), sec: raw.length * 0.13 }; },
+      wave() {
+        const w = new Float32Array(64);
+        if (now && said[0] === "千") {
+          hum = null;
+          const d = now.buffer.getChannelData(0), at = SND.ac.currentTime - from, i = Math.floor(at * now.buffer.sampleRate);
+          if (at < 0) return null;
+          let v = 0;
+          for (let k = 0; k < 64; k++) { w[k] = (d[i + k * 9] || 0) * 3.2 * Math.sin(((k + 0.5) / 64) * Math.PI); v += (d[i + k * 14] || 0) ** 2; }
+          return { raw: said, at, dur: now.buffer.duration, level: Math.min(1, Math.sqrt(v / 64) * 5), wave: w };
+        }
+        const t = hum ? (performance.now() - hum.at) / 1000 : 1e9;
+        if (!hum || t > hum.sec) return null;
+        const l = 0.3 + 0.5 * Math.abs(Math.sin(t * 10.5)) * Math.abs(Math.sin(t * 2.4 + 1));
+        for (let k = 0; k < 64; k++) w[k] = l * Math.sin(k * 0.9 + t * 60) * Math.sin(k * 0.31 + t * 9) * Math.sin(((k + 0.5) / 64) * Math.PI);
+        return { raw: hum.raw, at: t, dur: hum.sec, level: l, wave: w };
       },
       toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) stop(); return on; },
     };
@@ -435,6 +454,9 @@ var KOE = (() => {
     if (left > 60) await hold(left, 250);
     talk(v, who, text);
     if (voiced) VO.play(raw);
+    else if (raw[0] === "千") VO.hum(raw);
+    if (v === "shisho" || v === "me") AN?.hear(v === "me" ? [0.8, 0.9] : [-0.8, 0.9]); // 案内は、話している人のほうを見る
+    else if (raw[0] === "千") AN?.hear(null);
     if (v === "you" && /！/.test(text)) SLICE.jolt();
     await new Promise(ok => (tapped = ok));
     tapped = null;
@@ -791,7 +813,7 @@ var KOE = (() => {
       const o = await new Promise(ok => {
         mode("choosing");
         put(t.tag, "", t.q, t.ask);
-        if (t.voice && !used.size) VO.play(t.voice); // 問いを、その人が声で聞く（はじめの1回だけ。2026/12/29 nitoka「これ案内の声入れてあげて。笑」）
+        if (t.voice && !used.size) (VO.has(t.voice) ? VO.play(t.voice) : t.voice[0] === "千" && VO.hum(t.voice), AN?.hear(null)); // 問いを、その人が声で聞く（はじめの1回だけ。2026/12/29 nitoka「これ案内の声入れてあげて。笑」）
         if (t.paper) paper(t.paper);
         const box = $("opts");
         box.innerHTML = "";
@@ -1038,6 +1060,13 @@ var KOE = (() => {
       if (s.spot) await spot();
       if (s.fin) await fin(s.fin);
       if (s.file && !S.files.includes(s.file)) { S.files.push(s.file); S.lastFile = s.file; SND.play("add"); tray(); }
+      if (s.an === "wake" && AN) SND.play("okiru");
+      if (s.an) s.an === "wake" ? AN?.wake() : AN?.show(...[].concat(s.an)); // 案内の姿（annai.js）
+      if (s.eat) { // みんなの「次の一言」を、案内が食べる。さわれば、急ぐ
+        deck.classList.add("hide");
+        if (AN?.on) { const T = AN.T; SND.play("annai"); await hold(T.suck * 1000, 700); if (CROWD.hurry()) { SND.fade(0.2); SND.play("annai", T.suck); } await wait((T.land - T.suck) * 1000 + 450); } else await wait(4300);
+        deck.classList.remove("hide");
+      }
       if (s.pause) { deck.classList.add("hide"); await wait(s.pause); deck.classList.remove("hide"); }
       if (s.flag) G.flags.add(s.flag);
       if (s.if) await run(G.flags.has(s.if) ? s.then : s.else);
@@ -1119,12 +1148,25 @@ var KOE = (() => {
     el.classList.add("off31");
     await wait(1100);
   }
+  // 案内（千里眼の声）の姿：ドットの表示器（annai.js）。読み込んだ数は、下に出す
+  const AN = typeof Annai === "undefined" ? null : (() => {
+    let a = null, made = false;
+    const box = $("eaten"), b = box.querySelector("b");
+    const get = () => { if (!made) { made = true; a = Annai($("an"), { voice: () => VO.wave(), count: n => { box.classList.toggle("on", n > 0); if (n) b.textContent = n.toLocaleString("en-US"); } }); } return a; };
+    return {
+      T: { words: 0.7, suck: 4.55, land: 5.4 },
+      wake() { if (!FAST) get()?.wake(); },
+      eat: h => get()?.eat(h), hurry: () => a?.hurry(), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
+      get on() { return !!a?.on; },
+    };
+  })();
   // 1億2千万人の写し：光る人が、奥まで並ぶ。level 0〜1 … どこまで灯るか　gap … 一人ぶんだけ、暗い（予測の外）
-  //   hito … 「わっ」と広がる間だけ、一人ずつちがう人になって、また元の形に戻る（秒数は HITO）
+  //   hito … 「わっ」と広がって、一人ずつちがう人になる。頭の上の「次の一言」が加速して増え、案内（annai.js）に吸いこまれて、人は消える
+  //     案内がいないとき（描けない機械）は、HITO 秒で元の形に戻る
   const CROWD = (() => {
-    const c = $("crowd"), tags = $("crowdTags"), G = CrowdGL(c, tags), x = G ? null : c.getContext("2d"); // G … 光の立体で描く（crowd.js）。描けない機械では、下の線の絵
+    const c = $("crowd"), G = CrowdGL(c), x = G ? null : c.getContext("2d"); // G … 光の立体で描く（crowd.js）。描けない機械では、下の線の絵
     const HITO = 4.2; // 人でいる長さ（秒）
-    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0, hito = 0;
+    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0, hito = 0, fed = false; // fed … 言葉は、案内に吸いこまれる（人は戻らない）
     function lay() {
       if (G) return G.lay();
       const w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2), wide = innerWidth >= 900;
@@ -1150,6 +1192,10 @@ var KOE = (() => {
       lv += (goal - lv) * (1 - 0.93 ** (Math.min(ms, 200) / 66));
       if (G) {
         const s = hito ? (now - hito) / 1000 : 0, wave = s => (s > 0 ? 2.05 * (1 - Math.exp(-s / 0.95)) : -1); // 灯りの広がりと同じ速さ
+        if (fed) {
+          if (s > AN.T.suck + 1.8) { cancelAnimationFrame(raf); G.free(); return; }
+          return G.draw(now / 1000, { lv: s > 2.4 ? -1 : lv, red: false, a: wave(s), b: wave((s - AN.T.suck + 0.35) * 1.5) });
+        }
         if (s > HITO + 4) hito = 0;
         return G.draw(now / 1000, { lv, gap, red: $("app").classList.contains("red"), a: hito ? wave(s) : -1, b: hito ? wave((s - HITO) * 1.5) : -1 });
       }
@@ -1174,15 +1220,17 @@ var KOE = (() => {
       set(level, hole, people) {
         gap = !!hole;
         if (people) hito = performance.now();
-        if (level === false) { c.classList.remove("on"); tags.classList.remove("on"); goal = 0; setTimeout(() => { if (!goal) { on = false; hito = 0; cancelAnimationFrame(raf); G?.free(); if (!$("scene").classList.contains("on")) SLICE.off = false; } }, FAST ? 1 : 1300); return; }
+        if (level === false) { c.classList.remove("on"); AN?.leave(); goal = 0; setTimeout(() => { if (!goal) { on = fed = false; hito = 0; cancelAnimationFrame(raf); G?.free(); if (!$("scene").classList.contains("on")) SLICE.off = false; } }, FAST ? 1 : 1300); return; }
         goal = level;
         c.classList.add("on");
-        tags.classList.add("on");
         G?.load();
         SLICE.off = true;
         if (!on) { on = true; lv = 0; lay(); raf = requestAnimationFrame(draw); }
+        if (people) fed = !!(G && AN?.on && AN.eat(G.heads));
       },
       load() { G?.load(); },
+      // 言葉を読み込むところを、急ぐ（さわったとき）
+      hurry() { if (!fed || !AN.hurry()) return false; hito = performance.now() - AN.T.suck * 1000; return true; },
       get on() { return on; },
     };
   })();

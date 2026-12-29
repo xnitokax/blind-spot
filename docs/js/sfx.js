@@ -18,6 +18,8 @@ window.SFX = (() => {
     break: ["崩した", "うそを崩したとき（BREAK）"],
     blind: ["予測の外", "BLIND//SPOT（予測の外の質問が通ったとき）"],
     miss: ["外れ", "重ねたものが合わなかったとき"],
+    okiru: ["案内が起きる", "はじまりで、案内のドットが集まって、目がひらくとき"],
+    annai: ["みんなの一言", "1億2千万人の「次の一言」が加速して、案内に吸いこまれるとき"],
     human: ["人に近づいた", "写しの姿が一段、人に近づいたとき"],
     extract: ["写しを取り出す", "写しを呼び出すとき・出力開始（OUTPUT）"],
   };
@@ -32,7 +34,7 @@ window.SFX = (() => {
   };
   // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
   //   card … まだ選んでいない（仮に 1）
-  const CHOSEN = { card: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
+  const CHOSEN = { okiru: "1", annai: "1", card: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";

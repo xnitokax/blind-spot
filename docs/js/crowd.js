@@ -1,23 +1,13 @@
 // =========================================================
 //  crowd：1億2千万人の写し。ふだんは、頭と肩だけの形が奥まで並ぶ。「わっ」と広がる間だけ、一人ずつちがう人になる
 //    （2026/12/29 nitoka「人に個性持たせるのむずいかな？あと、線とかなの勿体無い！先進的な感じがいいなあ。」
-//      「わって広がった後、元のデフォルメされた形に戻した方がいいかもね。」）
+//      「わって広がった後、元のデフォルメされた形に戻した方がいいかもね。」→ そのあと「もっと次の一言、を出して、…これに戻すんじゃなくて、かっこいい何かを表示するのでどう？」
+//      → 広がった人の頭の上に「次の一言」が加速しながら増え、案内（annai.js）に吸いこまれて、人は消える）
 //    人は、前もって一枚の絵に焼いてある（3d/hitobito.webp。作り方は tools/3d/hitobito.py → hitobito.mjs）。ここでは並べて、光を当てるだけ
 //    色で、人を分けない（同じ日 nitoka「人種の色みたいかも？」）。全員に、同じ白い光とオレンジの光が当たる。ちがうのは、年・体つき・髪・服・しぐさ
-//    使い方：const c = CrowdGL(canvas, 名札の箱); c.lay(); c.draw(時刻, { lv 灯り具合, gap 予測の外か, red 赤いか, a 人になる波, b 元に戻る波 })　WebGL2 が無ければ null（koe.js の前の描き方になる）
+//    使い方：const c = CrowdGL(canvas); c.lay(); c.draw(時刻, { lv 灯り具合, gap 予測の外か, red 赤いか, a 人になる波, b 消える波 }); c.heads … 頭の上に言葉を出せる人　WebGL2 が無ければ null（koe.js の前の描き方になる）
 // =========================================================
 var CrowdGL = (() => {
-  // その人の記録。並びは hitobito.py の PEOPLE と同じ（中身は Claude の叩き台）
-  const WHO = [
-    ["検索", "月曜　なくす方法"], ["次の一言", "「確認します」"], ["検索", "孫　喜ぶ　スタンプ"], ["次の一言", "「なんで？」"],
-    ["買った物", "ダイエットの本　3冊目"], ["口ぐせ", "「いい天気ねえ」"], ["検索", "鴨居　頭　ぶつけた"], ["しおり", "いつも12ページで止まる"],
-    ["口ぐせ", "「見て覚えろ」"], ["検索", "肩こり　すぐ治す"], ["次の一言", "「見て見て」"], ["次の一言", "「怒ってない」"],
-    ["検索", "謝り方　ていねい"], ["下書き", "送れなかった 41件"], ["次の一言", "「いま向かってる」（まだ家）"], ["口ぐせ", "「大丈夫です」"],
-    ["検索", "めがね　どこ"], ["検索", "既読　返事　こない"], ["検索", "指輪　返品"], ["次の一言", "「昔はね」"],
-    ["次の一言", "「折り返します」"], ["検索", "敬語　これで合ってる"], ["検索", "身長　まだ伸びる"], ["口ぐせ", "「逆に」"],
-    ["次の一言", "「種はありません」"], ["検索", "さっきの人　名前"], ["口ぐせ", "「運動はしてる」"], ["次の一言", "「起きてたよ」（寝てた）"],
-    ["検索", "猫　飼う　口実"], ["次の一言", "「まだ眠くない」"], ["買った物", "花　1本"], ["検索", "文字　大きくする"],
-  ];
   // 絵の中で、その人がいる所（左・右・頭のてっぺん）。余白を描かないぶん、軽くなる。人の絵を焼き直したら、ここも測り直す
   const BOX = [0.23,0.79,0.79,0.27,0.75,0.75,0.23,0.75,0.69,0.3,0.69,0.55,0.15,0.79,0.76,0.32,0.75,0.62,0.16,0.84,0.93,0.29,0.73,0.66,0.26,0.78,0.78,0.21,0.8,0.84,0.11,0.75,0.62,0.21,0.78,0.71,0.21,0.77,0.8,0.29,0.75,0.67,0.2,0.78,0.73,0.26,0.72,0.7,0.21,0.79,0.81,0.32,0.73,0.6,0.19,0.81,0.83,0.28,0.74,0.65,0.21,0.8,0.8,0.24,0.73,0.79,0.22,0.78,0.69,0.31,0.75,0.68,0.22,0.77,0.77,0.11,0.74,0.61,0.13,0.82,0.85,0.18,0.75,0.74,0.21,0.8,0.87,0.33,0.71,0.54,0.24,0.78,0.74,0.29,0.75,0.67];
   const COLS = 8, ROWS = 4, ASPECT = 320 / 208;
@@ -168,7 +158,7 @@ var CrowdGL = (() => {
   precision mediump float; in float vA; uniform float uRed; out vec4 o;
   void main() { float r = length(gl_PointCoord - 0.5); o = vec4(mix(vec3(1.0, 0.6, 0.3), vec3(1.0, 0.3, 0.25), uRed) * vA * smoothstep(0.5, 0.1, r), 0.0); }`;
 
-  return (cv, tags) => {
+  return cv => {
     const gl = cv.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
     if (!gl) return null;
     const build = (v, f) => {
@@ -245,7 +235,7 @@ var CrowdGL = (() => {
         const row = {};
         for (const m of list) {
           const near = [row[`${m.i}|${m.u - 1}`], row[`${m.i}|${m.u - 2}`], row[`${m.i}|${m.u - 3}`], row[`${m.i - 1}|${m.u}`], row[`${m.i - 1}|${m.u - 1}`], row[`${m.i - 1}|${m.u + 1}`], row[`${m.i - 2}|${m.u}`]];
-          if (bag.length < 9) bag = bag.concat(WHO.map((_, k) => k).sort((a, b) => rnd(a + id * 3.1) - rnd(b + id * 3.1)));
+          if (bag.length < 9) bag = bag.concat([...Array(32).keys()].sort((a, b) => rnd(a + id * 3.1) - rnd(b + id * 3.1)));
           let j = bag.findIndex(k => !near.includes(k));
           if (j < 0) j = 0;
           m.who = row[`${m.i}|${m.u}`] = bag.splice(j, 1)[0];
@@ -273,7 +263,8 @@ var CrowdGL = (() => {
         for (let i = 0; i < N2; i++) { const z = (wide ? 1 : 0.6) + rnd(i) ** 2 * 7; d.push(((rnd(i + 0.3) * w - mid) * z) / step, z, rnd(i + 0.6), rnd(i + 0.9)); }
         gl.bindBuffer(gl.ARRAY_BUFFER, bufs[2]);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
-        me.wipe(1);
+        // 頭の上に「次の一言」が出る人（手前のほうから、ばらばらに）
+        me.heads = list.filter(m => m.i > (wide ? -1 : 1) && m.i < (wide ? 7 : 8)).map(m => ({ x: mid + (m.x * step) / m.z, y: hz + (low - hz) / m.z - (man / m.z) * m.t * BOX[m.who * 3 + 2], who: m.who, o: rnd(m.i * 7 + m.u) })).filter(o => o.y > hz * 0.5).sort((a, b) => a.o - b.o);
       },
       draw(t, { lv, gap, red, a = -1, b = -1 }) {
         if (!G) return;
@@ -296,33 +287,7 @@ var CrowdGL = (() => {
           if (k) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
           else gl.drawArrays(gl.POINTS, 0, N2);
         }
-        if (real && a > 0.7 && b < 0) me.talk(t, pan);
-        else if (b >= 0 && me.up?.length) me.wipe();
       },
-      // 灯った人の頭の上に、その人の記録が浮かぶ（一度に4つまで）
-      talk(t, pan) {
-        if (t < (me.next || (me.next = t + 0.05))) return;
-        const now = me.up || (me.up = []);
-        me.up = now.filter(a => a.el.isConnected);
-        if (me.up.length >= 4) { me.next = t + 0.2; return; }
-        const wide = innerWidth >= 900, ok = list.filter(m => {
-          const k = 1 / m.z, x = G.mid + (m.x * G.step) * k;
-          return m.i > (wide ? -1 : 1) && m.i < (wide ? 7 : 8) && x > 40 && x < G.w - 40 && !(me.past || []).includes(m.who);
-        });
-        const m = ok[Math.random() * ok.length | 0];
-        if (!m) { me.past = []; return; }
-        const k = 1 / m.z, el = document.createElement("p"), [a, b] = WHO[m.who];
-        el.innerHTML = `<small>${a}</small><b>${b}</b>`;
-        tags.append(el);
-        const W = el.offsetWidth, H = el.offsetHeight, x = Math.max(12, Math.min(G.w - W - 12, G.mid + (m.x * G.step + pan * 26) * k - W / 2)), y = G.hz + G.deep * k - G.man * k * BOX[m.who * 3 + 2] - H - 6;
-        if (y < G.hz - 70 || me.up.some(o => Math.abs(o.y - y) < H + 10 && x < o.x + o.w + 10 && o.x < x + W + 10)) { el.remove(); me.next = t + 0.1; return; }
-        el.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px)`;
-        me.up.push({ el, x, y, w: W });
-        me.past = [...(me.past || []), m.who].slice(-20);
-        el.addEventListener("animationend", () => el.remove());
-        me.next = t + 0.28 + Math.random() * 0.2;
-      },
-      wipe(now) { if (now) tags.innerHTML = ""; else for (const { el } of me.up) el.animate([{ opacity: 0 }], { duration: 350, fill: "forwards" }).onfinish = () => el.remove(); me.up = []; me.next = 0; },
       get size() { return n; },
     };
     return me;
