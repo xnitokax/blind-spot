@@ -895,6 +895,7 @@ var KOE = (() => {
             box.append(e);
           }
         }
+        AN?.above(deck.getBoundingClientRect().top, $("top").getBoundingClientRect().bottom); // 問いの箱に、案内の蝶ネクタイが隠れないように
       });
       $("opts").innerHTML = "";
       if (t.voice) VO.stop();
@@ -906,6 +907,7 @@ var KOE = (() => {
       if (o.say) await run(o.say);
       if (t.paper && o.ok) setTimeout(() => $("paper").classList.remove("on"), 1200);
       if (o.ok) {
+        AN?.above(0);
         await run(o.then || t.then);
         if (S.again) { S.again = false; await run(t.again); continue; } // 結末を選び直す
         return;
@@ -1122,7 +1124,7 @@ var KOE = (() => {
         if (AN?.rise()) { SND.fade(0.15); SND.play("toujou", AN.UP.open); }
         await wait(2150);
         deck.classList.remove("hide");
-      } else if (s.an === "rally") AN?.rally();
+      } else if (s.an === "rally" || s.an === "shimau") AN?.[s.an]();
       else if (s.an) AN?.show(...[].concat(s.an)); // 案内の姿
       if (s.eat) { // みんなの「次の一言」を、案内が食べる。さわれば、急ぐ
         deck.classList.add("hide");
@@ -1218,7 +1220,7 @@ var KOE = (() => {
     return {
       get T() { return a.T; }, get UP() { return a.UP; },
       wake(o) { if (!FAST) get()?.wake(o); },
-      eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
+      eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
       beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && ++idle >= 2) a.leave(); },
@@ -1538,7 +1540,8 @@ var KOE = (() => {
       d.append(h, r);
       $("pList").append(d);
     });
-    $("talk").addEventListener("click", tap);
+    // 話しているあいだは、画面のどこをさわっても次へ。言い分の札も、その下の空いた所も（2026/12/30 nitoka「ここで、下をタップで進まない」）
+    deck.addEventListener("click", e => { if ($("talk").contains(e.target) || deck.classList.contains("wait") || deck.classList.contains("tell")) tap(); });
     $("term").addEventListener("click", () => tapped?.());
     $("scene").addEventListener("click", tap);
     // いちばん長く手が止まっていた時間（一つの結末でだけ使う）
