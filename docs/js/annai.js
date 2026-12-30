@@ -21,21 +21,23 @@ var Annai = (() => {
     "なんでもない", "もう着く", "先に食べてて", "ここだけの話", "そんなつもりじゃ", "ちょっと待って", "好きにすれば", "おかわり",
     "お母さんには内緒", "あと5分だけ", "どっちでもいい", "うちは結構です", "聞いてるよ", "またいつか", "ありがとう", "ただいま",
   ];
+  // 出ている長さは、動きが終わってから1秒くらい見えるようにする（鼻がのびきるのは 1.45 秒・鳴き終わるのは 1.6 秒。node tools/annai-nagasa.mjs で一覧。2026/12/30 nitoka「全体的に長さをチェックしてほしい。出ている時間のこと」）
   // 台詞ごとのしぐさ：[声のどこで（0〜1）か、どの言葉で（字）, 何に化けるか, 表情や中身, 動き]
   //   言葉で書いた台詞は、字も声と同時に出る（koe.js の talk）
   const ACT = [
     ["すごく、身近", [0, "face", "smile"], [0.55, "face", "happy"], [0.9, "face", "wink"]],
     ["持ってますよ。いま", [0, "face", "smile"], [0.3, "mouth"], [0.97, "face", "smug", "tilt"]],
     ["駅のカメラ、", [0, "lens"], ["買い物", "regi"], ["夜中", "ken", "元カノ 今"]],
-    ["その人の全部", [0, "face", "smile"], ["次に", "face", "think"], ["何を", "ura"]],
+    ["その人の全部", [0, "face", "smile"], ["次に", "ura"]],
     ["つまり、人格を", [0, "beat"], ["人格", "beat", "go"]],
-    ["そう言うと", [0, "sign", "予測どおり　「AIに人格は宿らない。」"]],
+    // 自分が聞き返すあいだも、流しつづける（2026/12/30 nitoka「この間も予測どおりを出してほしい」）
+    ["そう言うと", [0, "sign", "予測どおり　「AIに人格は宿らない。」", "tome"]],
     ["はい。この国の", [0, "face", "smile", "nod"], [0.5, "face", "proud"]],
     ["申し遅れました", [0, "face", "calm", "bow"]],
     ["聞かれたら", [0, "face", "read"], [0.8, "face", "happy"]],
     ["それは、書いて", [0, "face", "hate", "hate"]],
-    ["人格の写しなら", [0, "face", "smile"], ["起こせ", "tori", "", "toki"], ["使う", "face", "ask", "tilt"]],
-    ["つきますよ。本人", [0, "hana"], ["隠したい", "face", "hide"], [0.92, "face", "peek"]],
+    ["人格の写しなら", [0, "face", "smile"], ["いつでも", "tori", "", "toki"], ["使う", "face", "ask", "tilt"]],
+    ["つきますよ。本人", [0, "hana"], ["写しも", "face", "hide"], [0.97, "face", "peek"]],
     ["本当のことを突き", [0, "face", "smile"], ["突き", "don", "ウソ！", "don"], ["認めます", "face", "mairi"], ["そういう", "katsu"]],
     ["AIですよ。", [0, "beat"], ["よく", "beat", "go"]],
     ["1億2千万人", [0, "mimi"], [0.9, "mimi", undefined, "nod"]],
@@ -47,8 +49,7 @@ var Annai = (() => {
     ["いますよ。呼ば", [0, "face", "happy", "nod"], ["待って", "face", "look"]],
     // 安藤・山口の潜る会話に、たまに顔を出す（小さく。2026/12/30 nitoka「出した方がいいと思う。ここで出すならね。」）
     ["呼びました？", [0, "obake"]],
-    ["正確には、1割", [0, "face", "doya", "doya"]],
-    ["いいと思います", [0, "face", "happy", "nod"]],
+    ["師匠さんは、1割", [0, "face", "doya", "doya"]],
     ["分かります。私", [0, "face", "sad"], ["断れ", "face", "smile"]],
     // 最後の望月（小さく出る）
     ["ありますよ。名前", [0, "face", "happy"], [0.5, "face", "smile", "nod"]],
@@ -65,7 +66,7 @@ var Annai = (() => {
     ["止められちゃっ", [0, "face", "sad"]],
     ["ね。当たってる", [0, "face", "doya", "doya"]],
     ["早かったですね", [0, "face", "think"], [0.45, "face", "wink"]],
-    ["そのほうが、話し", [0, "face", "ando"], [0.25, "face", "yamaguchi"], [0.5, "face", "shiori"], [0.75, "face", "mochizuki"], [0.98, "face", "smile"]],
+    ["そのほうが、話し", [0, "face", "ando"], [0.3, "face", "yamaguchi"], [0.6, "face", "shiori"], [0.88, "face", "mochizuki"]],
     ["はい。寝ぐせも", [0, "face", "mochizuki", "nod"]],
     ["私から見ると", [0, "face", "love"]],
     ["いいですよ。はい", [0, "face", "happy", "nod"]],
@@ -79,13 +80,19 @@ var Annai = (() => {
     ["はい。1件は", [0, "face", "happy", "nod"]],
     ["23時58分でした", [0, "sign", "9/11 23:58"], [0.6, "face", "smile"]],
     ["どうしてでしょう", [0, "face", "ask", "tilt"]],
+    ["次にあなたが", [0, "face", "smug", "tilt"]],
+    ["右でしょうか", [0, "face", "look"]],
+    ["はい。右です", [0, "face", "happy", "nod"]],
+    ["はい。左です", [0, "face", "happy", "nod"]],
+    ["はい。両方、", [0, "face", "proud"]],
+    ["押して、くれ", [0, "face", "sad"]],
     ["今の、書いて", [0, "face", "read"]],
     ["残念。", [0, "face", "smug", "tilt"]],
     ["それも、分かって", [0, "face", "proud", "nod"]],
     ["あ、それだけ", [0, "face", "wide"], [0.4, "face", "smile"]],
     ["…………", [0, "face", "stare"]],
     ["……すみません", [0, "face", "ask", "tilt"]],
-    ["いえ、だって", [0, "face", "wide"], [0.75, "sign", "97.1%　97.1%　97.1%　97.1%"]],
+    ["いえ、だって", [0, "face", "wide"], [0.17, "face", "read"], [0.52, "face", "ask", "tilt"], [0.75, "sign", "97.1%　97.1%　97.1%　97.1%"]],
     ["本人に、聞く", [0, "face", "stare", "tilt"]],
     ["そんなの……", [0, "face", "sad"]],
     ["見えない。", [0, "face", "blind"]],
@@ -94,8 +101,7 @@ var Annai = (() => {
   // 師匠や自分の一言への、顔の返事：[だれの、どの一言か, [何秒後に, 何に, 表情, 動き], …]（2026/12/30 nitoka「表情をころころ変える感じで」「ＡＩロボットみたいな感じ」。中身は Claude の叩き台）
   const HEN = [
     ["我:あの。.mind", [0, "face", "wide", "tilt"], [0.8, "face", "happy"], [2.4, "face", "smile"]],
-    ["我:持ってない、", [0.25, "batsu"], [1.5, "face", "smug"]],
-    ["我:……じゃあ、この1億", [0, "face", "happy"]],
+    ["我:持ってない、", [0.25, "batsu"], [1.9, "face", "smug"]],
     ["師:いま言うか", [0.2, "face", "teh"], [1.9, "face", "smile"]],
     ["師:やけに、素直", [0.1, "face", "proud"], [1.7, "face", "happy"]],
     ["師:律儀なことで", [0.15, "inu"]],
@@ -343,7 +349,8 @@ var Annai = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf[1]); gl.bufferData(gl.ARRAY_BUFFER, B, gl.DYNAMIC_DRAW);
     }
     // 化けたまま待つ長さ（秒）。次の案内の台詞が来たら、そこで替わる
-    const stay = k => ({ batsu: 1.3, kesu: 9, nozoki: 4, ura: 3.4, tori: 3, inu: 4, hana: 3, katsu: 4.2, sushi: 4.4, naifu: 3.4, zaru: 4, obake: 3.4, don: 4, sign: 5.5, mimi: 8, beat: 12, ken: 9, regi: 6 })[k] || 2.4;
+    const stay = k => ({ batsu: 1.7, kesu: 9, nozoki: 4, ura: 3.4, tori: 3, inu: 4, hana: 3, katsu: 4.2, sushi: 4.4, naifu: 3.4, zaru: 4, obake: 3.4, don: 4, sign: 5.5, mimi: 8, beat: 12, ken: 9, regi: 6 })[k] || 2.4;
+    let tome = false;
     function show(k, a, m) {
       if (k !== "face" || a !== "asobi") yame();
       if (k !== "face" || (a || "smile") !== name) nameAt = clock();
@@ -354,6 +361,7 @@ var Annai = (() => {
       if (KAO[k]) goal = { ...E0, tie, ...KAO[k] };
       if (k !== dev || (k !== "face" && k !== "beat" && a !== arg)) put(k);
       if (k !== "face") arg = a;
+      tome = m === "tome"; // 次の台詞を言うまで、顔に戻らない
       if (m) mv = { k: m, at: clock() };
     }
     // しぐさの出番か。言葉で書いてあれば、その言葉の少し前から（組みかわるのに 0.4 秒かかる）
@@ -876,8 +884,8 @@ var Annai = (() => {
       // 台詞に合わせて、しぐさを進める
       if (v?.raw && v.raw !== cur?.raw) { hen = null; kaiwa = 0; cur = { raw: v.raw, list: (ACT.find(a => v.raw.slice(2).startsWith(a[0])) || [0, [0, "face", "smile"]]).slice(1) }; step = 0; quiet = 0; rally = null; owari = 0; if (stow) stow.shut = Math.min(stow.shut, Math.max(t, stowIn())); if (mv.k === "bow") mv.at = Math.min(mv.at, t - 2.1); }
       if (!v?.raw) { if (cur) { cur.done = true; } } else if (cur) while (step < cur.list.length && due(cur.list[step][0], v)) { const [, k, a, m] = cur.list[step++]; show(k, a, m); }
-      if (cur?.done) { while (step < cur.list.length) { const [, k, a, m] = cur.list[step++]; if (step === cur.list.length) show(k, a, m); } if (dev !== "face" && t - Math.max(devAt, dev === "beat" && pulse < 1e8 ? pulse : 0) > stay(dev)) show("face", "smile"); cur = null; }
-      if (!cur && dev !== "face" && dev !== "pong" && t - devAt > Math.max(6.5, stay(dev) + 2)) show("face", "smile");
+      if (cur?.done) { while (step < cur.list.length) { const [, k, a, m] = cur.list[step++]; if (step === cur.list.length) show(k, a, m); } if (dev !== "face" && !tome && t - Math.max(devAt, dev === "beat" && pulse < 1e8 ? pulse : 0) > stay(dev)) show("face", "smile"); cur = null; }
+      if (!cur && !tome && dev !== "face" && dev !== "pong" && t - devAt > Math.max(6.5, stay(dev) + 2)) show("face", "smile");
       // 一言への、顔の返事
       if (hen && !cur && !gone) { const l = hen.list[hen.i]; if (!l) hen = null; else if (t - hen.at >= l[0]) { hen.i++; show(l[1], l[2], l[3]); } }
       // だれも話さないと、ひとり遊び → うとうと
