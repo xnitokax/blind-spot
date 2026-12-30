@@ -1,7 +1,7 @@
 # =========================================================
 #  三部のはじまり：1億2千万人の「次の一言」が読み込まれて、案内の一人の声になる音（docs/js/annai.js の時刻 T とそろえる）
 #    2026/12/29 nitoka「もっと次の一言、を出して、それが加速度的に、読み込まれていって」
-#    0.70 秒 一人ずつの声がぽつぽつ → 半分（3.6 秒あたり）まで、何を言っているか聞きとれる → 間が詰まって、ざわめきになる → 5.90 秒 ぜんぶの声が一つに吸いこまれる → 一瞬しずまって → 6.75 秒 低くやわらかい一打。このあと、案内が一人の声で名のる
+#    0.70 秒 一人ずつの声がぽつぽつ → 半分（3.6 秒あたり）まで、何を言っているか聞きとれる → 間が詰まって、ざわめきになる → 5.90 秒 ぜんぶの声が一つに吸いこまれる → 一瞬しずまって → 6.75 秒 電子の和音がひらく。このあと、案内が一人の声で名のる
 #      （2026/12/30 nitoka「もうちょっとAIで人の声するのさ、今最初だけだけど、もうちょい長くてもいいかも？半分くらいまで？」。前は、同時に鳴る「わっと広がる音」に、1.7 秒から声が埋もれていた）
 #    声：VOICEVOX（三部に出ている4人。クレジットは画面に出ている）。先にエンジンを立てておく（localhost:50021）
 #    楽器：VCSL（CC0）と、ここで作った風だけ
@@ -13,6 +13,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sfx_design as D
 from sfx_design import SR, bp, fade, hp, lp, noise, pad, reverb, sub, vc
+from denki import bloom
 import pyloudnorm, soundfile as sf
 from scipy.signal import resample_poly
 
@@ -77,13 +78,9 @@ m = (m + 1.75 * c * swell[:, None]) * gate[:, None]
 n = int((LAND - 0.05 - 4.3) * SR); w = bp(noise(n / SR), 160, 1100)[:n]
 u = np.linspace(0, 1, n); w = w / np.abs(w).max() * (u ** 4.2)[:, None]
 m[int(4.3 * SR):int(4.3 * SR) + n] += w * 0.36
-# 一打：広い部屋の、やわらかい太鼓。小さいスピーカーでも聞こえるよう、中くらいの高さを少し足す
-norm = lambda x: x / max(1e-9, np.abs(x).max())
-hit = np.zeros((int(2.6 * SR), 2))
-for x, g in ((lp(vc("Membranophones/Struck Membranophones/Bass Drum 2", "hit_mf1", None, 0), 1300), 0.62), (lp(vc("Membranophones/Struck Membranophones/Frame Drum", "HDrumL_Hit_v3"), 1500), 0.4), (sub(64, 42, 1.2), 0.26)):
-    x = norm(x)[:len(hit)]; hit[:len(x)] += x * g
-h = norm(bp(np.tanh(norm(hit) * 4), 280, 1400)); hit = reverb(hit + fade(h, 9, 0) * 0.22, 2.4, 0.4, 1500)
-i = int(LAND * SR); k = min(len(hit), len(m) - i); m[i:i + k] += norm(hit)[:k] * 0.95
+# 着地：ぜんぶの声が一つになって、電子の和音がふわっとひらく（はじめは太鼓だった。2026/12/30 nitoka「太鼓の音、AIっぽくないんだけど…笑」）
+hit = reverb(bloom("koe", 2.6), 2.4, 0.4, 1800)
+i = int(LAND * SR); k = min(len(hit), len(m) - i); m[i:i + k] += hit[:k] / np.abs(hit).max() * 0.62
 m = fade(m, 5, 500)
 meter = pyloudnorm.Meter(SR)
 m *= 10 ** ((-18 - meter.integrated_loudness(m)) / 20)

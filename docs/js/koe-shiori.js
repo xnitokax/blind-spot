@@ -363,7 +363,7 @@ var KOE_SHIORI = {
                     { clock: null },
                     { pause: 900 },
                     { body: "mochizuki" },
-                    { enter: { name: "望月 透", role: "所属　■■■■" } },
+                    { enter: { name: "望月 透", role: "所属　IT統括部" } },
                     "我:……望月さん。",
                     "望:…………はい。",
                     "我:聞いて、ましたよね。",

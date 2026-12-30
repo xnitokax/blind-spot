@@ -203,6 +203,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #app:has(#deck.coach) #pin { opacity: 0; }
 #nextmark { position: absolute; right: 2px; bottom: -9px; color: var(--o); font-size: 13px; line-height: 1; display: none; pointer-events: none; }
 #deck.wait #nextmark { display: block; animation: nod 1s steps(2) infinite; }
+#deck.auto #nextmark { display: none; }
 @keyframes nod { 50% { transform: translateY(4px); } }
 
 /* 暴く：証拠が、斜めの帯で切りこんでくる。当たると白く光る（.hit） */

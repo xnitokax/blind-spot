@@ -23,7 +23,7 @@ var Annai = (() => {
   const ACT = [
     ["すごく、身近", [0, "face", "smile"], [0.55, "face", "happy"], [0.9, "face", "wink"]],
     ["持ってますよ。いま", [0, "face", "smile"], [0.3, "mouth"], [0.97, "face", "smug", "tilt"]],
-    ["駅のカメラ、", [0, "lens"], ["買い物", "regi"], ["夜中", "ken", "眠れない"]],
+    ["駅のカメラ、", [0, "lens"], ["買い物", "regi"], ["夜中", "ken", "寝れない 理由|元カノ 今"]],
     ["その人の全部", [0, "face", "smile"], ["次に", "face", "think"], ["分かります", "face", "smug"]],
     ["つまり、人格を", [0, "beat"], ["人格", "beat", "go"]],
     ["そう言うと", [0, "face", "smug", "nod"], [0.45, "sign", "予測どおり　「AIに人格は宿らない。」"]],
@@ -281,7 +281,7 @@ var Annai = (() => {
       x.font = f; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText(text, 1, c.height / 2 + 0.5);
       const d = x.getImageData(0, 0, w, c.height).data, a = new Float32Array(w * c.height);
       for (let i = 0; i < a.length; i++) a[i] = ss(0.22, 0.75, d[i * 4 + 3] / 255);
-      return (strips[key] = { w, h: c.height, a });
+      return (strips[key] = { w, h: c.height, a, x: Array.from({ length: text.length + 1 }, (_, i) => (i === text.length ? w : x.measureText(text.slice(0, i)).width)) });
     }
     const box = (x, y, w, h, r) => { const a = Math.abs(x) - w + r, b = Math.abs(y) - h + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r; };
     const fill = d => clamp(0.5 - d);
@@ -297,23 +297,23 @@ var Annai = (() => {
       return [mix(a[0], b[0], u) + Math.sin(t * 2.7) * 0.7 + 30 * (1 - E.lupe), mix(a[1], b[1], u) + Math.sin(t * 3.9) * 0.6 - Math.sin(u * Math.PI) * 1.5 + 14 * (1 - E.lupe)];
     }
     let lens = [0, 0];
-    // ラリーの玉：話した人の側から、弧をかいて、もう一人の側へ。返事が来るまで、そこで小さくはずんで待つ
+    // ラリーの玉：もう一人の側から、弧をかいて、いま話している人の側へ。次の一言まで、そこで小さくはずむ（逆に飛ばしていて、2026/12/30 nitoka「左右がズレてるかな」）
     const ballAt = t => { const s = t - rally.at, u = clamp(s / 0.6), w = s - 0.6; return [mix(rally.from, rally.to, u), w < 0 ? mix(rally.y, 5, u) - 15 * Math.sin(u * Math.PI) : 5 - 4.6 * Math.abs(Math.sin(w * 4.4)) * (0.35 + 0.65 * Math.exp(-w * 1.3))]; };
     function faceAt(x, y, t) {
-      if (E.rally > 0.03 && rally && y < 18) {
+      if (E.rally > 0.03 && rally && y < 16) {
         const k = 1 - 0.3 * E.rally; // 顔をひと回り小さくして、玉の通り道をあける
         let v = face(x / k, (y - 4.4 * E.rally) / k, t) * clamp(Math.hypot(x - ball[0], y - ball[1]) - 2.2);
         for (let i = 3; i > 0; i--) { const b = ballAt(t - i * 0.035); v = Math.max(v, (0.62 - i * 0.14) * E.rally * fill(Math.hypot(x - b[0], y - b[1]) - 1.5)); }
         return Math.max(v, 1.25 * E.rally * fill(Math.hypot(x - ball[0], y - ball[1]) - 1.7));
       }
-      if (E.lupe < 0.03 || y > 18) return face(x, y, t);
+      if (E.lupe < 0.03 || y > 16) return face(x, y, t);
       const X = x - lens[0], Y = y - lens[1], d = Math.hypot(X, Y), a = (X + Y) * 0.7071, b = (X - Y) * 0.7071;
       if (d < LENS - 0.6) return Math.max(face(lens[0] + X / 1.75, lens[1] + Y / 1.75, t), 0.05, 0.5 * fill(Math.abs(d - LENS + 2.6) - 0.5) * (X < -2 && Y < -2 ? 1 : 0));
       const stick = fill(box(a - LENS - 5.4, b, 4.6, 1.5, 1));
       return Math.max(fill(Math.abs(d - LENS) - 0.75) * 1.15, stick * 0.7, d > LENS + 2.2 && stick < 0.1 && !(a > LENS && Math.abs(b) < 3) ? face(x, y, t) : 0);
     }
     function face(x, y, t) {
-      if (y > 18) return E.tie * (Math.abs(x) < 2 ? 1.05 : 0.66); // 蝶ネクタイ
+      if (y > 16) return E.tie * (Math.abs(x) < 2 ? 1.05 : 0.66); // 蝶ネクタイ
       const gx = E.x + gaze[0], gy = E.y + gaze[1];
       let v = 0;
       for (const s of [-1, 1]) {
@@ -331,7 +331,7 @@ var Annai = (() => {
         if (E.ch > 0.02) v = Math.max(v, E.ch * 0.42 * fill(box(x - s * 17.5, y - 3.2, 2.4, 1, 1)));
       }
       // 口：話すと、声の大きさで開く
-      const o_ = Math.max(E.mo, level * 6.6), w = Math.max(0.1, E.mw * (1 - 0.28 * clamp(o_ / 7)) + (level > 0.03 ? Math.sin(t * 17) * 0.7 : 0)), X = x - E.mx - gx * 0.35, my = 8.6 + gy * 0.35, bend = E.mc * (1 - (X / Math.max(1, w)) ** 2), top = my + bend * 0.55 - E.mc * 0.4;
+      const o_ = Math.max(E.mo, level * 6.6), w = Math.max(0.1, E.mw * (1 - 0.28 * clamp(o_ / 7)) + (level > 0.03 ? Math.sin(t * 17) * 0.7 : 0)), X = x - E.mx - gx, my = 8.6 + gy * 0.35, bend = E.mc * (1 - (X / Math.max(1, w)) ** 2), top = my + bend * 0.55 - E.mc * 0.4;
       if (Math.abs(X) < w + 1) {
         const side = clamp(w + 0.5 - Math.abs(X));
         if (o_ < 0.6) v = Math.max(v, side * clamp(1.5 - Math.abs(y - top)));
@@ -388,11 +388,15 @@ var Annai = (() => {
         v = Math.max(v, fill(box(x, y - 10.4, 24, 0.5, 0.4)) * 0.4 * (Math.floor(x + 100) % 2 ? 1 : 0));
         return v;
       },
-      ken(x, y, t) { // 夜中の検索：虫めがねと、打たれていく言葉
-        const s = clock() - devAt, st = strip(arg || "", 14), n = clamp(Math.floor((s - 0.3) * 9), 0, (arg || "").length), W = st.w * (n / Math.max(1, (arg || "").length)), off = Math.max(0, W - 56);
-        const X = x + 34, Y = y + 1; let v = Math.max(fill(Math.abs(Math.hypot(X, Y) - 3.3) - 0.75), fill(Math.abs(X - Y) * 0.7 - 0.8) * (X > 2.4 && X < 6.4 ? 1 : 0));
+      ken(x, y, t) { // 夜中の検索：打って、消して、打ち直す（arg は「はじめの言葉|打ち直した言葉」）
+        const s = clock() - devAt, [a, b = ""] = (arg || "").split("|"), X = x + 34, Y = y + 1;
+        let v = Math.max(fill(Math.abs(Math.hypot(X, Y) - 3.3) - 0.75), fill(Math.abs(X - Y) * 0.7 - 0.8) * (X > 2.4 && X < 6.4 ? 1 : 0));
+        const e1 = 0.25 + a.length / 10, back = e1 + 0.55, e2 = back + a.length / 30 + 0.2, second = b && s > e2, w = second ? b : a;
+        // 二つ目は、最後の一文字の前で、ちょっとためらう
+        const n = second ? Math.floor((s - e2) * 7.5 - (s - e2 > (b.length - 1) / 7.5 ? Math.min(1, (s - e2 - (b.length - 1) / 7.5) / 0.35) * 2.6 : 0)) + 1 : b && s > back ? a.length - Math.floor((s - back) * 30) : Math.floor((s - 0.25) * 10);
+        const k = second && s - e2 > (b.length - 1) / 7.5 + 0.35 ? b.length : clamp(n, 0, second ? b.length - 1 : a.length), st = strip(w, 14), W = st.x[k], off = Math.max(0, W - 60);
         const u = Math.floor(x + 24 + off), r = Math.floor(y + st.h / 2);
-        if (x > -25 && x < 33 && u >= 0 && u < W && r >= 0 && r < st.h) v = Math.max(v, st.a[r * st.w + u]);
+        if (x > -25 && x < 37 && u >= 0 && u < W && r >= 0 && r < st.h) v = Math.max(v, st.a[r * st.w + u]);
         if (Math.abs(x + 24 + off - W - 1.5) < 0.8 && Math.abs(y) < 6.5 && (t * 2.4) % 1 < 0.6) v = 1.1;
         return v;
       },
@@ -495,7 +499,7 @@ var Annai = (() => {
       // 体のかわりに、板ごと動く：息・うなずき・かしげる・お辞儀
       const m = t - mv.at, nod = mv.k === "nod" && m < 0.8 ? Math.sin(clamp(m / 0.8) * Math.PI * 2) * 0.2 * (1 - m / 0.9) : 0, tilt = mv.k === "tilt" ? ss(0, 0.3, m) * (1 - ss(1.6, 2.2, m)) * 0.16 : 0;
       const bow = mv.k === "bow" ? ss(0.1, 1.0, m) * (1 - ss(2.1, 3.3, m)) : 0, back = mv.k === "bow" ? Math.sin(clamp(m / 0.34) * Math.PI) * 0.16 : 0;
-      const pitch = Math.sin(t * 1.1) * 0.03 + nod - back + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + lens[0] * 0.008 * E.lupe + mix(look ? look[0] * 0.13 : 0, gaze[0] * 0.066, E.rally), roll = Math.sin(t * 0.63) * 0.016 + tilt;
+      const pitch = Math.sin(t * 1.1) * 0.03 + nod - back + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + lens[0] * 0.008 * E.lupe + mix(look ? look[0] * 0.13 : 0, gaze[0] * 0.045, E.rally), roll = Math.sin(t * 0.63) * 0.016 + tilt;
       const R = mm(rot([0, 0, 1], roll), mm(rot([0, 1, 0], yaw), rot([1, 0, 0], -pitch)));
       // 出てくる・散る・言葉を食べる
       let far = born ? 1 - ss(0, 1.1, t - born) : 0, see = born ? ss(0, 0.5, t - born) : 0, grow = 1, flash = 0;
@@ -555,7 +559,7 @@ var Annai = (() => {
       // だれかが話した：そちらを見る（左 師匠・右 自分）
       hear(side) {
         look = side; gazeAt = 0; quiet = 0;
-        if (rally && side && up < 0) { const s = side[0] < 0 ? -1 : 1, first = rally.at < 0; if (!first) ball = ballAt(clock()); rally = { from: first ? s * 27 : ball[0], y: first ? 5 : ball[1], to: -s * 21, at: clock() }; if (name !== "rally") show("face", "rally"); }
+        if (rally && side && up < 0) { const s = side[0] < 0 ? -1 : 1, first = rally.at < 0; if (!first) ball = ballAt(clock()); rally = { from: first ? -s * 27 : ball[0], y: first ? 5 : ball[1], to: s * 21, at: clock() }; if (name !== "rally") show("face", "rally"); }
         else if (dev === "pong") show("face", "smile");
       },
       // 言い合いを見る（案内が話すまで）

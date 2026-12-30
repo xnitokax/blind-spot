@@ -41,9 +41,9 @@ var KOE = (() => {
   // ---------------- 音 ----------------
   const SND = (() => {
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
-    const LEVEL = 0.18; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18）
+    const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -185,7 +185,7 @@ var KOE = (() => {
         bare.buffer = b;
         bare.loop = true;
         const bg = ac.createGain();
-        bg.gain.value = 0.5; // 一人で鳴る楽器（四幕の子守唄など）
+        bg.gain.value = 0.28; // 一人で鳴る楽器（四幕の子守唄など）
         bareG = bg;
         bare.connect(bg).connect(master);
         bare.start(0, at % b.duration);
@@ -200,7 +200,7 @@ var KOE = (() => {
         setTimeout(() => { try { b.stop(); } catch {} }, sec * 1000 + 300);
         bare = bareG = null;
       },
-      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.24 : 0.5, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
+      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.135 : 0.28, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
       get out() { return fx; },
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
@@ -498,7 +498,24 @@ var KOE = (() => {
     if (v === "shisho" || v === "me") AN?.hear(v === "me" ? [0.8, 0.9] : [-0.8, 0.9]); // 案内は、話している人のほうを見る
     else if (raw[0] === "千") AN?.hear(null);
     if (v === "you" && /！/.test(text)) SLICE.jolt();
-    await new Promise(ok => (tapped = ok));
+    const go = S.go;
+    S.go = 0;
+    await new Promise(ok => {
+      tapped = ok;
+      if (!go || FAST) return;
+      deck.classList.add("auto");
+      const t0 = performance.now(); let got = false, end = 0;
+      const f = now => {
+        if (tapped !== ok) return;
+        const on = VO.wave()?.raw === raw;
+        got ||= on;
+        if (!on && !end && (got || now - t0 > 2500)) end = now;
+        if (end && now - end > go) return ok();
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    deck.classList.remove("auto");
     tapped = null;
   }
   // ---------------- 会話をさかのぼる ----------------
@@ -1055,6 +1072,7 @@ var KOE = (() => {
   async function run(steps) {
     for (const s of steps || []) {
       if (typeof s === "string") { await say(s); continue; }
+      if (s.go) { S.go = s.go; VO.warm(steps.slice(steps.indexOf(s) + 1).filter(x => typeof x === "string").slice(0, 2)); } // 次の一文は、言い終わって go ミリ秒たったら、自動で進む（2026/12/30 nitoka「ここは、タップじゃなくて進もう。」）
       if (s.body) await body(s.body);
       if (s.lie) await strike(s.lie, s.soft);
       if (s.mood) { S.cry = s.mood === "cry"; SLICE.mood(s.mood); }
