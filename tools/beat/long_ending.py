@@ -8,6 +8,9 @@
 #  - そのあと、輪の頭（A1）で全員がもどる
 #  使い方：python3 tools/beat/long_ending.py <ステムのフォルダ（hum_after_kan.py の final）> <出力>
 #    → node finish.mjs <出力> <書き出し先> --loop 64 --straight --name skylady-long --bass -3
+#  ラッパを抜いた伴奏（悲しい場面用。2026/12/30 nitoka「ここ、悲しい感じだから、ラッパ（リード）の音消せる？」）
+#    python3 tools/beat/long_ending.py <同じステム> <出力2> --bed  → 上の finish.mjs に --bed <出力2> を足すと、skylady-long-bed.mp3 もできる
+#    トランペットと、それをなぞるビブラフォンのハモりを抜く。最後の1小節は、独唱がなくなって空かないよう、伴奏を止めずに続ける
 # =========================================================
 import glob, os, sys
 import numpy as np, soundfile as sf
@@ -36,6 +39,7 @@ def hall(x, sr, rt=2.4):
 
 def main():
     src, dst = sys.argv[1:3]
+    bed = "--bed" in sys.argv
     os.makedirs(dst, exist_ok=True)
     for f in glob.glob(os.path.join(src, "*.wav")):
         name = os.path.basename(f).split(" - ")[1][:-4]
@@ -43,7 +47,9 @@ def main():
         k = np.arange(len(x)) / sr / SPB  # こま
         s, e = SOLO * 16, END * 16
         ramp = lambda a, b: np.clip((k - a) / (b - a), 0, 1)
-        if name == "Lead":
+        if bed:  # 伴奏だけ：節を抜いて、輪の終わりで 45ms かけて消す（次の小節の頭は、輪の頭の音）
+            g = (1 - ramp(e - .4, e - .1)) * (name not in ("Lead", "Vib"))
+        elif name == "Lead":
             g = 10 ** (LEAD_UP / 20 * ramp(s - .5, s - .1))
         elif name in STOP:
             a, b = STOP[name]
@@ -52,7 +58,7 @@ def main():
             g = 1 - ramp(s - .35, s - .05)
         g = g * (k < e - .15)  # とぎれとぎれのこたえは、音の出だしから消す
         y = x * g[:, None]
-        if name == "Lead":
+        if name == "Lead" and not bed:
             y = y + HALL * hall(y * (k >= s - .3)[:, None], sr)
         sf.write(os.path.join(dst, os.path.basename(f)), y, sr, subtype="PCM_16")
 

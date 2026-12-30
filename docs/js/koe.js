@@ -40,7 +40,7 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
     const LAND = { okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
@@ -60,7 +60,7 @@ var KOE = (() => {
         player?.stop();
         if (song) BGM.forget(song);
         song = name;
-        player = name ? BGM.create(ac, deep, name, { stage: lv * 3, at: 0 }) : null;
+        player = name ? BGM.create(ac, deep, name, { stage: lv * 3, at: 0, lead }) : null;
       },
       // at：曲のどこ（秒）から
       build(at) {
@@ -87,7 +87,7 @@ var KOE = (() => {
         deep.Q.value = 0.5;
         deep.frequency.value = 20000;
         deep.connect(bus);
-        player = song ? BGM.create(ac, deep, song, { stage: lv * 3, at }) : null;
+        player = song ? BGM.create(ac, deep, song, { stage: lv * 3, at, lead }) : null;
         files = SFX.player(ac, fx);
         files.preload();
         synth = SFX.synth(ac, fx);
@@ -174,6 +174,10 @@ var KOE = (() => {
       send(who, quiet) { if (ac && on && !FAST) text.send(who, quiet); },
       stage(x) { lv = x; player?.setStage?.(x * 3); }, // 言い分が消えるたびに、曲の楽器が増える
       music(v, sec = 0.9) { vol = v; if (ac) bus.gain.setTargetAtTime(LEVEL * v, ac.currentTime, sec); },
+      get vol() { return vol; },
+      // 節（ラッパ）を抜く・戻す。悲しい場面用（2026/12/30 nitoka「ラッパ（リード）の音消せる？」）。台本は { lead: false }
+      lead(v) { lead = v; player?.setLead?.(v); },
+      get player() { return player; },
       // 最後：飾りが取れて、同じ節がピアノ一本になる
       async bare(url, at = 0) {
         if (!ac) return;
@@ -714,12 +718,13 @@ var KOE = (() => {
     G.stat.miss++;
     await wait(700); // 「外れ」の音と、見返す動きを見せてから、口を開く
     if (S.link <= 0) {
+      const vol = SND.vol; // つなぎ直したら、その場面の大きさに戻す
       SND.music(0, 0.1);
       await wait(900);
       $("caught").classList.add("on");
       await new Promise(ok => ($("cGo").onclick = ok));
       $("caught").classList.remove("on");
-      SND.music(1);
+      SND.music(vol);
       // つなぎ直す：音が駆けあがるあいだに、回線が1本ずつ戻る
       const w = wake();
       for (let i = 1; i <= LINK; i++) { await wait([800, 510, 330, 215, 145][i - 1]); link(i); } // 間も、音に合わせて詰まっていく
@@ -1098,6 +1103,7 @@ var KOE = (() => {
       if (s.lie) await strike(s.lie, s.soft);
       if (s.mood) { S.cry = s.mood === "cry"; SLICE.mood(s.mood); }
       if (s.music != null) SND.music(s.music, s.sec);
+      if (s.lead !== undefined) SND.lead(s.lead);
       if (s.song !== undefined) SND.song(s.song);
       if (s.sfx) SND.play(s.sfx, s.from);
       if (s.voice !== undefined) S.vo = s.voice; // 声の段だけ変える（最後の一言は、線の体のまま、人の声で話す）
@@ -1427,6 +1433,7 @@ var KOE = (() => {
     });
     $("tCode").textContent = D.code || "";
     SND.bareOff();
+    SND.lead(true);
     SND.start(D.song || null, S.total ? S.lies / S.total : 0);
     SND.music(D.quiet ?? 1);
     link(LINK);

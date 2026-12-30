@@ -148,6 +148,8 @@ var BGM = (() => {
       bpm: 99,
       level: 0.62,
       file: "bgm/skylady-long.mp3?v=5",
+      // ラッパを抜いた伴奏（2026/12/30 nitoka「ここ、悲しい感じだから、ラッパ（リード）の音消せる？」。作り方は tools/beat/long_ending.py --bed）
+      bed: "bgm/skylady-long-bed.mp3?v=1",
       introSec: 9.69696,
       loopSec: 155.15138,
       leadSec: 0.01039,
@@ -381,7 +383,7 @@ var BGM = (() => {
     const mute = Object.assign({}, opts.mute);
     const S = SONGS[name] || SONGS.a;
     if (S.layers) return createLayers(ac, out, S, opts.stage || 0, opts.at || 0);
-    if (S.file) return createFile(ac, out, S, opts.at || 0);
+    if (S.file) return createFile(ac, out, S, opts.at || 0, opts.lead !== false);
     const SPB = 60 / S.bpm / 4;
     const now = () => ac.currentTime;
     const lp = (freq, q = 0.7) => {
@@ -790,11 +792,29 @@ var BGM = (() => {
 
   // 書き出した曲を輪にして鳴らす
   const bufCache = {};
-  function createFile(ac, out, S, at = 0) {
+  //   lead：節（ラッパ）を鳴らすか。S.bed（節を抜いた伴奏）のある曲だけ、同じ位置のまま入れかえられる
+  function createFile(ac, out, S, at = 0, lead = true) {
     const bus = ac.createGain();
     bus.gain.value = 0.0001;
     bus.connect(out);
-    let src = null, stopped = false, t0 = 0;
+    const top = ac.createGain(), low = ac.createGain(); // 節あり・節なし
+    top.connect(bus);
+    low.connect(bus);
+    low.gain.value = 0;
+    let src = null, bed = null, stopped = false, t0 = 0;
+    const pos = () => { const p = ac.currentTime - t0, len = src.loopEnd - src.loopStart; return p < src.loopEnd ? p : src.loopStart + ((p - src.loopStart) % len); };
+    // 消すときは、すぐ、なめらかに。戻すときは、節の途中から入らないよう、次の小節の頭から
+    const swap = sec => {
+      if (!bed) return;
+      const bar = 240 / S.bpm, p = pos() - (src.loopStart - S.introSec), t = ac.currentTime + (lead && sec ? Math.ceil(p / bar) * bar - p : 0);
+      for (const [g, v] of [[top.gain, lead ? 1 : 0], [low.gain, lead ? 0 : 1]]) {
+        const now = g.value;
+        g.cancelScheduledValues(ac.currentTime);
+        g.setValueAtTime(now, ac.currentTime);
+        g.setValueAtTime(now, t);
+        g.linearRampToValueAtTime(v, t + sec);
+      }
+    };
     const url = new URL(S.file, BASE || location.href).href;
     (bufCache[url + "@" + ac.sampleRate] ||= fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))))
       .then(buf => {
@@ -813,16 +833,31 @@ var BGM = (() => {
           src.loopStart = Math.max(0, off / buf.sampleRate - (S.leadSec || 0)) + (S.introSec || 0);
           src.loopEnd = src.loopStart + S.loopSec;
         }
-        src.connect(bus);
+        src.connect(top);
         const end = src.loopEnd || buf.duration, len = S.loopSec || buf.duration;
         t0 = ac.currentTime - at;
         src.start(0, at < end ? at : end - len + ((at - end) % len));
         bus.gain.setTargetAtTime(S.level, ac.currentTime, 0.4);
+        // 伴奏だけの版は、曲が鳴り始めてから読む（はじまりを待たせない）。同じ道具で書き出したので、位置はぴったり重なる
+        if (S.bed) return load(ac, S.bed).then(b => {
+          if (stopped) return;
+          const s = ac.createBufferSource();
+          s.buffer = b;
+          s.loop = true;
+          s.loopStart = src.loopStart;
+          s.loopEnd = src.loopEnd;
+          s.connect(low);
+          s.start(0, pos());
+          bed = s;
+          if (!lead) swap(0.05);
+        });
       })
       .catch(() => {});
     return {
       name: S.name,
       groove: false,
+      setLead(v, sec = 1.2) { if (v !== lead) { lead = v; swap(sec); } },
+      get lead() { return bed ? [+top.gain.value.toFixed(2), +low.gain.value.toFixed(2)] : null; }, // 確かめ用：節あり・節なしの今の大きさ
       get at() { return src ? Math.max(0, ac.currentTime - t0) : at; }, // 今、曲のどこ（秒）
       setMute() {},
       duck(ms, to = 0.03) {
@@ -836,7 +871,7 @@ var BGM = (() => {
         const t0 = ac.currentTime;
         bus.gain.cancelScheduledValues(t0);
         bus.gain.setTargetAtTime(0.0001, t0, 0.15);
-        setTimeout(() => { try { src?.stop(); } catch {} bus.disconnect(); }, 900);
+        setTimeout(() => { for (const s of [src, bed]) try { s?.stop(); } catch {} bus.disconnect(); }, 900);
       },
     };
   }
@@ -949,6 +984,6 @@ var BGM = (() => {
   const PICK_KEY = "trial-bgm5";
   const creditOf = k => (SONGS[k]?.file || SONGS[k]?.layers ? SONGS[k].credit ?? CREDIT : "");
   // もう鳴らさない曲のデータを捨てる（何曲も続けて鳴らす画面で、iPhone のメモリがいっぱいにならないように）
-  const forget = k => { for (const f of [SONGS[k]?.file, ...(SONGS[k]?.layers || []), ...(SONGS[k]?.always || [])]) if (f) for (const k2 of Object.keys(bufCache)) if (k2.startsWith(new URL(f, BASE || location.href).href + "@")) delete bufCache[k2]; };
+  const forget = k => { for (const f of [SONGS[k]?.file, SONGS[k]?.bed, ...(SONGS[k]?.layers || []), ...(SONGS[k]?.always || [])]) if (f) for (const k2 of Object.keys(bufCache)) if (k2.startsWith(new URL(f, BASE || location.href).href + "@")) delete bufCache[k2]; };
   return { SONGS, create, forget, CREDIT, creditOf, pick: () => localStorage.getItem(PICK_KEY) || "layers", PICK_KEY };
 })();

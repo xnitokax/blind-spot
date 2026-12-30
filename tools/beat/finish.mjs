@@ -280,9 +280,11 @@ function build(stems, melKey, sr, fixed = null) {
 // ---------- 実行 ----------
 const [dir = ".", outDir = "out"] = ARGS.filter((a, i) => !a.startsWith("--") && !(i > 0 && ARGS[i - 1].startsWith("--") && ARGS[i - 1] !== "--straight"));
 fs.mkdirSync(outDir, { recursive: true });
+let sr = 44100;
+const { stems, mels } = readStems(dir);
+function readStems(dir) {
 const files = fs.readdirSync(dir).filter(f => /\.wav$/i.test(f) && !/\(\d+\)\.wav$/i.test(f));
 const stems = {}, mels = [];
-let sr = 44100;
 for (const f of files) {
   const nm = f.replace(/^.* - /, "").replace(/\.wav$/i, "");
   const w = readWav(path.join(dir, f)); sr = w.sr;
@@ -297,6 +299,8 @@ for (const f of files) {
     stems["part_" + nm.match(/^(Lead|Vib|Lick)/i)[1].toLowerCase()] = w.ch;
   }
   if (key) stems[key] = w.ch;
+}
+return { stems, mels };
 }
 // 節の大きさ：nitoka が「いいじゃん」と言ったミュートトランペットの大きさにそろえ、少しだけ控えめに
 const ref = stems.mel_mute ? rms(stems.mel_mute) : null;
@@ -380,6 +384,15 @@ for (const k of mels) {
   }
   const { all, introSec, loopSec } = built;
   const name = OUT_NAME || "skylady-" + k.replace("mel_", "");
+  // --bed <ステム>：ラッパを抜いた伴奏も、同じ大きさの基準で書き出す（long_ending.py --bed。ゲームは同じ位置のまま入れかえる）
+  const bedDir = opt("--bed", null);
+  if (bedDir) {
+    const b = readStems(bedDir).stems;
+    if (bassDb) scale(b.bass, Math.pow(10, bassDb / 20));
+    const bed = build(b, k, sr, { bodyGain: built.bodyGain, finalScale: built.finalScale, r2gain: built.r2gain ?? undefined });
+    save(name + "-bed", bed.all);
+    console.log(name + "-bed", +rms(bed.all).toFixed(4), +peak(bed.all).toFixed(3));
+  }
   if (lame) {
     const enc = new lame.Mp3Encoder(2, sr, 160), toI = c => Int16Array.from(c, v => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
     const L = toI(all[0]), R = toI(all[1]), parts = [];

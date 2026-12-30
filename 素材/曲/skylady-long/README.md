@@ -28,6 +28,7 @@
 ## 終わり方（2026/12/26 nitoka「キラーフレーズのラッパだけ残して終わりにしよう。」）
 
 - `python3 tools/beat/long_ending.py <final のステム> <出力>` → その出力を `node finish.mjs <出力> <書き出し先> --loop 64 --straight --name skylady-long --bass -3`（輪は 64 小節になる）
+- 悲しい場面用の、ラッパを抜いた伴奏（2026/12/30 nitoka「ラッパ（リード）の音消せる？」）：`python3 tools/beat/long_ending.py <final のステム> <出力2> --bed` → 上の `finish.mjs` に `--bed <出力2>` を足すと、`skylady-long-bed.mp3` もいっしょにできる（大きさと位置は完成版とぴったり同じ）
 - 書き出したあと、`docs/js/bgm.js` の long の `loopSec`（155.15138）と `leadSec`（0.01039）を確かめる
 - 層に分けた版は、この終わり方にしていない（66 小節のまま）
 
