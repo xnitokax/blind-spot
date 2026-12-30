@@ -672,17 +672,15 @@ var KOE = (() => {
     await run([].concat(list[Math.min(n, list.length - 1)] || "師:……考えてる。"));
   }
   // 使い方を、言い分とボタンを見せたまま話す。話しているボタンだけが光る。最後の一言が出たら、もう押せる（押すか、ほかをさわると消える）
-  async function coach(list, go) {
+  async function coach(list) {
     deck.classList.add("coach");
     lit("");
     await wait(700); // まず、画面が出たのを見せる
     for (const [k, s] of list.entries()) {
       const { v, who, text } = parse(s.t);
       if (!s.keep) $("talk").innerHTML = "";
-      if (s.line != null) go(s.line);
       lit(s.on);
       S.log.push([v, who, text]);
-      if (s.open) { await pointAt(s, v, who, text); if (!deck.classList.contains("coach")) return; continue; }
       talk(v, who, text);
       deck.classList.toggle("free", k === list.length - 1);
       await new Promise(ok => (tapped = ok));
@@ -690,31 +688,6 @@ var KOE = (() => {
       if (!deck.classList.contains("coach")) return;
     }
     uncoach();
-  }
-  // 証拠を開いて、師匠が「ここだ」と指しながら話す（2026/12/29 nitoka「証拠を見る場所で、これだよって指し示しながら、2個目を言うならわかる」）
-  async function pointAt(s, v, who, text) {
-    const el = $("files"), here = $("fHere"), say = $("fSay");
-    openFiles("", null, { view: true, f: s.open });
-    el.classList.add("teach");
-    await wait(620);
-    const box = $("app").getBoundingClientRect(), rs = [...$("turn").querySelectorAll("[data-s]")].filter(x => s.at.includes(x.dataset.s)).map(x => x.getBoundingClientRect());
-    const l = Math.min(...rs.map(r => r.left)) - 7, t = Math.min(...rs.map(r => r.top)) - 5, r = Math.max(...rs.map(r => r.right)) + 7, b = Math.max(...rs.map(r => r.bottom)) + 5;
-    Object.assign(here.style, { left: l - box.left + "px", top: t - box.top + "px", width: r - l + "px", height: b - t + "px" });
-    here.classList.add("on");
-    SND.play("add");
-    await wait(520);
-    const [m, p] = bubble(v, who, text);
-    words(p, text);
-    const d = $("turn").firstChild.getBoundingClientRect(); // 吹き出しは、紙のすぐ下
-    say.style.top = Math.min(d.bottom - box.top + 16, box.height - 104) + "px";
-    say.style.left = Math.max(18, d.left - box.left) + "px";
-    say.replaceChildren(m);
-    SND.send("s");
-    await new Promise(ok => { const f = e => { e.stopPropagation(); el.removeEventListener("click", f, true); ok(); }; setTimeout(() => el.addEventListener("click", f, true), FAST ? 0 : 350); });
-    here.classList.remove("on");
-    say.replaceChildren();
-    closeFiles(null);
-    el.classList.remove("teach");
   }
   const lit = on => { for (const id of ["hDive", "hShow", "hSee", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); };
   const uncoach = () => { if (!deck.classList.contains("coach")) return; deck.classList.remove("coach", "free"); lit(""); const f = tapped; tapped = null; f?.(); };
@@ -760,7 +733,7 @@ var KOE = (() => {
         $("hSee").onclick = async () => { const p = await openFiles(lines[i].t, null, { see: true }); if (p) ok(p); };
         $("hHint").onclick = () => ok("hint");
         draw();
-        if (t.teach && !taught) { taught = true; coach(t.teach, go); }
+        if (t.teach && !taught) { taught = true; coach(t.teach); }
       });
       uncoach();
       S.go = null;

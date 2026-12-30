@@ -163,7 +163,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #tray { display: none; }
 
 /* 会話：写しは声（大きな字）、師匠は緑のチャット、自分は右 */
-#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding-top: 34px; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
+#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 34px 0 2px; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
 #deck.wait #talk { display: flex; }
 .m { flex: none; transition: opacity .4s; }
 #talk::-webkit-scrollbar { display: none; }
@@ -270,17 +270,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #fClr { position: absolute; right: 0; top: 0; width: 44px; height: 46px; font-size: 18px; color: var(--mid); text-align: center; }
 #desk { flex: 1; position: relative; overflow: hidden; touch-action: none; min-height: 0; }
 #turn { position: absolute; left: 50%; top: 50%; width: 330px; transform-origin: 0 0; }
-/* 師匠が、証拠の行を指しながら話す */
-#fHere { position: absolute; z-index: 3; opacity: 0; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(5,4,3,.66); }
 #files { overflow: hidden; }
-#fHere.on { animation: here .5s cubic-bezier(.7,0,.9,.4) both; }
-#fHere::before { content: ""; position: absolute; inset: 0; border: 2.5px solid var(--o); animation: lit 1.3s .5s ease-in-out infinite; }
-#fHere i { position: absolute; left: 50%; bottom: 100%; margin: 0 0 9px -11px; border: 11px solid transparent; border-bottom: 0; border-top: 15px solid var(--o); animation: herei .8s ease-in-out infinite alternate; }
-@keyframes here { from { opacity: 0; transform: scale(1.5, 2.6); } to { opacity: 1; transform: none; } }
-@keyframes herei { from { transform: translateY(-7px); } to { transform: none; } }
-#fSay { position: absolute; z-index: 4; left: var(--pad); right: var(--pad); max-width: 540px; pointer-events: none; }
-#fSay .m { animation: slidein .35s var(--ease) both; }
-#files.teach #fFoot, #files.teach #fX, #files.teach #fFind { visibility: hidden; }
 #fFoot { flex: none; padding: 0 var(--pad) calc(12px + var(--sb)); }
 #fSrc { white-space: pre-line; font-size: 12px; line-height: 1.65; color: var(--mid); min-height: 42px; margin-bottom: 8px; }
 #fGo { width: 100%; min-height: 60px; padding: 6px 14px; font-size: 18px; font-weight: 700; text-align: center; color: var(--dim); background: #1a1310; transition: background .2s, color .2s; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
