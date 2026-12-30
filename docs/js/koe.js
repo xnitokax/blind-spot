@@ -385,13 +385,14 @@ var KOE = (() => {
   }
   // 言い分を話すところ：会話の続きにはしないで、あとで「潜る・暴く」を選ぶときと同じ札に、一つずつ出す
   //   （2026/12/30 nitoka「どこからが証言か分からない。」。前は、ふつうの会話と同じ見た目で、下に続けて出していた）
-  function tell(v, who, text, [t, k]) {
-    put("言い分", t.title, text);
+  function tell(v, who, text, [t, k, tag, of]) {
+    put(tag || "言い分", t.title, text);
+    $("deck").classList.toggle("more", !!tag);
     const step = FAST ? 0 : 38, line = $("line"), rail = $("rail");
     let n = 0;
     for (const s of line.children) s.innerHTML = [...s.textContent].map(ch => { const h = `<b style="animation-delay:${n}ms">${ch}</b>`; n += /[、。？！]/.test(ch) ? step * 5 : ch === "…" ? step * 4 : step; return h; }).join("");
     rail.innerHTML = "";
-    for (let i = 0; i <= k; i++) rail.append(Object.assign(document.createElement("button"), { type: "button", tabIndex: -1, className: "seen" + (i === k ? " on" : "") }));
+    for (let i = 0; i < (of || k + 1); i++) rail.append(Object.assign(document.createElement("button"), { type: "button", tabIndex: -1, className: "seen" + (i === k ? " on" : "") }));
     window.KOE_LOG?.push([performance.now(), "文字", v, text]);
     const end = performance.now() + n + 60;
     typing = () => {
@@ -659,6 +660,42 @@ var KOE = (() => {
       $("plSeg").append(x);
     }
   }
+  // 名札の所属が、その場で書きかわる（2026/12/30 nitoka「所属IT統括部だけど、ＩＴ統括部じゃなかったですってなって」「所属が変わって」）
+  async function role(text) {
+    const el = $("plRole"), was = [...el.textContent], to = [...text];
+    S.plate = { name: S.plate?.name ?? D.name, role: text };
+    if (FAST) return plate();
+    deck.classList.add("hide");
+    $("plate").classList.remove("hide");
+    $("plate").classList.add("turn");
+    await wait(500);
+    SND.play("sen");
+    el.classList.add("cut"); // 前の所属に、線が引かれる
+    await wait(780);
+    el.classList.remove("cut");
+    const noise = "■▓▒░";
+    for (let f = 0; f <= to.length + 5; f++) {
+      el.textContent = Array.from({ length: Math.max(to.length, f > to.length ? 0 : was.length) }, (_, i) => (i < f - 5 ? to[i] ?? "" : i < f ? noise[(i * 7 + f) % 4] : was[i] ?? "")).join("");
+      await wait(46);
+    }
+    plate();
+    await wait(1100);
+    $("plate").classList.remove("turn");
+    deck.classList.remove("hide");
+  }
+  // 30分の帯：カメラが止まっていたあいだに、望月がどこにいたかを、時刻の上に並べる
+  //   { obi: { door, car, cam, shift, hole } } … 出しておくもの。shift で、カメラの帯だけ31分前へすべる　{ obi: null } でしまう
+  async function obi(o) {
+    const el = $("obi");
+    if (!o) { el.classList.remove("on"); SLICE.dim(1, FAST ? 1 : 500); return wait(400); }
+    const first = !el.classList.contains("on"), had = el.dataset.k || "";
+    if (first) SLICE.dim(0.35, FAST ? 1 : 500);
+    el.classList.add("on");
+    for (const k of ["door", "car", "cam", "shift", "hole"]) el.classList.toggle(k, !!o[k]);
+    el.dataset.k = Object.keys(o).join();
+    if (o.shift && !/shift/.test(had)) SND.play("break"); else if (!o.still) SND.play("sen");
+    await wait(first ? 900 : o.shift && !/shift/.test(had) ? 1500 : 750);
+  }
   // 記録を、言い分にぶつける：斜めの帯で切りこむ（2026/12/22 nitoka「あの突きつけるのカットインとかよかった」）
   //   当たると、帯が白く光って、写しの動きが止まる
   async function overlay(act, liText, good) {
@@ -769,22 +806,41 @@ var KOE = (() => {
     }
     uncoach();
   }
-  const lit = on => { for (const id of ["hDive", "hShow", "hSee", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); };
+  const lit = on => { for (const id of ["hDive", "hShow", "hSee", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); $("tray").classList.toggle("lit", on === "hSee"); }; // パソコンには「証拠」のボタンがない。左上の記録が光る
   const uncoach = () => { if (!deck.classList.contains("coach")) return; deck.classList.remove("coach", "free"); lit(""); const f = tapped; tapped = null; f?.(); };
   // t.each があれば、暴ける言い分がいくつもある。好きな順に崩せて、崩した言い分は札から消える（ラスボス）
   async function test(t) {
     const all = t.lines.map((l, k) => ({ ...l, k, src: l })), done = new Set(), parts = t.each || [{ ans: t.ans, then: null }];
-    VO.warm(t.lines.map(l => `${D.who}:${l.t}`));
+    // 潜る深さ：一度目は dive。deep がある言い分だけ、もう一度、奥へ潜れる。そこで、言い分が増えたり、こちらが聞かれたりする
+    //   （2026/12/30 nitoka「全部寄り道なのはおかしいって。オモシロボタンじゃん。ただの」「こっからどう考えるかはそっち次第！！！」）
+    const depth = new Map(), whole = l => (depth.get(l.k) || 0) >= (l.deep ? 2 : 1);
+    let order = all.filter(l => !l.hide), stuck = !t.stuck;
+    const ex = (S.exam = {
+      k: 0, to: null,
+      async add(k, drop) { // hide の言い分が、いま潜っている言い分のすぐあとに増える（drop … その言い分と入れかわる）
+        const l = all[k];
+        if (order.includes(l)) return;
+        order.splice(order.findIndex(x => x.k === ex.k) + 1, 0, l);
+        if (drop != null) order = order.filter(x => x.k !== drop);
+        ex.to = k;
+        if (!FAST) { deck.classList.add("hide"); await wait(350); deck.classList.remove("hide"); }
+        SND.play("add");
+        await say(`${D.who}:${l.t}`, [t, order.indexOf(l), drop != null ? "言い分が、変わった" : "言い分が、増えた", order.length]);
+      },
+    });
+    VO.warm(order.map(l => `${D.who}:${l.t}`));
     if (S.opened !== S.act) await wake(t.title);
     else await titled(t.title);
-    for (const [k, l] of t.lines.entries()) { if (l.body) await body(l.body); await say(`${D.who}:${l.t}`, [t, k]); }
+    for (const [k, l] of [...order].entries()) { if (l.body) await body(l.body); await say(`${D.who}:${l.t}`, [t, k]); }
     await run(t.after);
     VO.warm(t.lines.flatMap(l => l.dive || []).filter(x => typeof x === "string"));
     let i = 0, taught = false;
     const seen = new Set();
     for (;;) {
-      const lines = all.filter(l => !done.has(l.k));
-      i = Math.min(i, lines.length - 1);
+      const lines = order.filter(l => !done.has(l.k));
+      if (ex.to != null) i = lines.findIndex(l => l.k === ex.to);
+      ex.to = null;
+      i = Math.max(0, Math.min(i, lines.length - 1));
       const act = await new Promise(ok => {
         const draw = () => {
           mode("exam");
@@ -796,7 +852,7 @@ var KOE = (() => {
             const b = document.createElement("button");
             b.type = "button";
             b.setAttribute("aria-label", `${k + 1}つ目の言い分`);
-            b.className = (seen.has(l.k) ? "seen " : "") + (k === i ? "on" : "");
+            b.className = (seen.has(l.k) ? "seen " : "") + (depth.get(l.k) && !whole(l) ? "under " : "") + (k === i ? "on" : "");
             const tx = document.createElement("span"); // パソコンでは、言い分を全部並べて見せる
             tx.textContent = l.t;
             b.append(tx);
@@ -804,6 +860,9 @@ var KOE = (() => {
             rail.append(b);
           });
           put("言い分", t.title, lines[i].t);
+          const under = !!depth.get(lines[i].k) && !whole(lines[i]); // 一度潜って、まだ奥がある
+          $("hDive").classList.toggle("under", under);
+          $("hDive").innerHTML = under ? "<span>奥へ<small>もっと潜る</small></span>" : "<span>潜る<small>問いつめる</small></span>";
           $("pN").textContent = `${i + 1} / ${lines.length}`;
         };
         const go = k => { i = (k + lines.length) % lines.length; draw(); };
@@ -818,16 +877,23 @@ var KOE = (() => {
       uncoach();
       S.go = null;
       const line = lines[i];
+      ex.k = line.k;
       if (act === "hint") { await hint(line.src, line.t, t); continue; }
       if (act === "dive") {
-        about("潜っている言い分", line.t);
+        const under = !!depth.get(line.k) && !whole(line);
+        depth.set(line.k, under ? 2 : Math.max(1, depth.get(line.k) || 0));
+        about(under ? "もっと潜っている言い分" : "潜っている言い分", line.t);
         G.stat.dive++;
         SND.play("press");
         SND.sink();
-        SLICE.zoom(true);
+        SLICE.zoom(true, under ? 0.56 : undefined);
+        $("app").classList.toggle("under", under);
         if (!S.cry) SLICE.mood("guard");
-        await run(line.dive);
+        await run(under ? line.deep : line.dive);
         SLICE.zoom(false);
+        $("app").classList.remove("under");
+        // 手詰まり：全部潜っても、崩す所がない
+        if (!stuck && order.every(whole)) { stuck = true; about(); $("talk").innerHTML = ""; await run(t.stuck); }
         continue;
       }
       const part = parts.find(p => !p.done && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k));
@@ -847,6 +913,13 @@ var KOE = (() => {
       const n = nearOf(t.near, act, line.k);
       n ? await run(n) : await miss(t.miss);
     }
+  }
+  // 選んだ言葉で、こちらが足をすくわれる：回線が一本減る（はじめてなら、師匠が回線の説明だけする）
+  async function lose() {
+    const told = G.warned;
+    G.warned = true;
+    await miss([[]]);
+    if (!told && S.link < LINK && D.firstMiss) await run(D.firstMiss.filter(x => x[0] === "師"));
   }
   async function point(t) {
     for (;;) {
@@ -871,6 +944,8 @@ var KOE = (() => {
       const o = await new Promise(ok => {
         mode("choosing");
         put(t.tag, "", t.q, t.ask);
+        deck.classList.toggle("foe", !!t.foe); // 写しに、聞き返されている（札の白黒が、ひっくり返る）
+        if (t.foe) { SND.hush(1800); SLICE.zoom(true, 0.5); }
         if (t.voice && !used.size) (VO.has(t.voice) ? VO.play(t.voice) : t.voice[0] === "千" && VO.hum(t.voice), AN?.hear(null)); // 問いを、その人が声で聞く（はじめの1回だけ。2026/12/29 nitoka「これ案内の声入れてあげて。笑」）
         if (t.paper) paper(t.paper);
         const box = $("opts");
@@ -903,6 +978,7 @@ var KOE = (() => {
         AN?.above(deck.getBoundingClientRect().top, $("top").getBoundingClientRect().bottom); // 問いの箱に、案内の蝶ネクタイが隠れないように
       });
       $("opts").innerHTML = "";
+      deck.classList.remove("foe");
       if (t.voice) VO.stop();
       if (o === "hint") { await hint(t, t.q); continue; }
       used.add(o);
@@ -921,9 +997,10 @@ var KOE = (() => {
     }
   }
 
+  const gaki = t => (typeof GAKI === "function" && [...t].every(GAKI.has) ? GAKI(t, { h: 27, w: 2 }) : t);
   // 電話の再現：言ったとおりに、守衛のメモが一字ずつ書かれる。本物の一行と同じになるか
   function paper(real) {
-    $("paper").querySelector(".real b").textContent = real;
+    $("paper").querySelector(".real b").innerHTML = gaki(real);
     $("paper").classList.add("on");
   }
   async function write(text, ok, said) {
@@ -934,7 +1011,7 @@ var KOE = (() => {
     el.classList.remove("ok", "ng");
     b.textContent = "";
     await wait(500);
-    for (const ch of text) { b.textContent += ch; await wait(ch === "　" ? 200 : 75); }
+    for (let i = 1; i <= text.length; i++) { b.innerHTML = gaki(text.slice(0, i)); await wait(text[i - 1] === "　" ? 200 : 75); }
     await wait(350);
     el.classList.add(ok ? "ok" : "ng");
     SND.play(ok ? "show" : "press");
@@ -1101,6 +1178,10 @@ var KOE = (() => {
       if (s.go) { S.go = s.go; VO.warm(steps.slice(steps.indexOf(s) + 1).filter(x => typeof x === "string").slice(0, 2)); } // 次の一文は、言い終わって go ミリ秒たったら、自動で進む（2026/12/30 nitoka「ここは、タップじゃなくて進もう。」）
       if (s.body) await body(s.body);
       if (s.lie) await strike(s.lie, s.soft);
+      if (s.role) await role(s.role);
+      if (s.add != null) await S.exam?.add(s.add, s.drop);
+      if (s.lose) await lose();
+      if (s.obi !== undefined) await obi(s.obi);
       if (s.mood) { S.cry = s.mood === "cry"; SLICE.mood(s.mood); }
       if (s.music != null) SND.music(s.music, s.sec);
       if (s.lead !== undefined) SND.lead(s.lead);
@@ -1423,6 +1504,7 @@ var KOE = (() => {
     CROWD.set(false);
     if (c === 0) CROWD.load(); // 群れの絵を、先に読んでおく
     $("clock").classList.remove("on");
+    $("obi").className = "";
     $("scene").classList.remove("on");
     SLICE.off = !!D?.device;
     if (D.pin && from === 0 && !G.pin) G.pin = D.pin;
@@ -1481,7 +1563,7 @@ var KOE = (() => {
     deck.classList.add("hide");
     const vol = SND.vol, first = ST.chapters.find(x => x.person === D.person && x.verdict);
     await HANTEI.show({
-      code: D.code, no: D.pick.split("　")[0], name: D.name, role: D.role, why: D.why, verdict: D.verdict, was: first, person: D.person, swap: S.body !== D.person,
+      code: D.code, no: D.pick.split("　")[0], name: D.name, role: D.cover ?? D.role, why: D.why, verdict: D.verdict, was: { ...first, role: first.cover ?? first.role }, person: D.person, swap: S.body !== D.person,
       lies: [...$("lies").children].map(p => ({ t: p.dataset.t, true: S.truth.has(p.dataset.t) })),
       fast: FAST, play: k => SND.play(k), music: v => SND.music(vol * v, 0.4),
     });

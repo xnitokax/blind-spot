@@ -15,7 +15,7 @@ export async function play(p, o) {
     const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms));
     const out = { near: 0, dive: 0, wrap: 0, bad: [], ends: [], verdict: [], chapters: [] }, log = [], tried = new Set(), seen = new Set();
     let D = null, flat = [], S = null;
-    const collect = () => { flat = []; (function w(ss) { for (const s of ss || []) if (typeof s === "object") { for (const k of ["test", "point", "choose"]) if (s[k]) { const t = s[k]; flat.push([k, t]); w(t.after); w(t.then); (t.each || []).forEach(e => w(e.then)); (t.opts || []).forEach(x => { w(x.say); w(x.then); }); } w(s.then); w(s.else); } })(D.acts.flatMap(a => a.steps)); };
+    const collect = () => { flat = []; (function w(ss) { for (const s of ss || []) if (typeof s === "object") { for (const k of ["test", "point", "choose"]) if (s[k]) { const t = s[k]; flat.push([k, t]); w(t.after); (t.lines || []).forEach(l => { w(l.dive); w(l.deep); }); w(t.stuck); Object.values(t.near || {}).forEach(v => w([].concat(v))); w(t.then); (t.each || []).forEach(e => w(e.then)); (t.opts || []).forEach(x => { w(x.say); w(x.then); }); } w(s.then); w(s.else); } })(D.acts.flatMap(a => a.steps)); };
     const has = (q, c) => $(q).classList.contains(c);
     const vis = c => has("#deck", c) && !has("#deck", "hide") && !has("#files", "on") && !has("#deck", "coach");
     let seed = o.style.length * 7919 + o.style.charCodeAt(0);
@@ -103,17 +103,18 @@ export async function play(p, o) {
       if (!tried.has(t)) {
         tried.add(t);
         let todo = [];
-        if (k === "test") t.lines.forEach(l => { todo.push(["dive", l.t]); for (const h of l.hint) todo.push(["hint", l.t]); });
+        if (k === "test") t.lines.forEach(l => { todo.push(["dive", l.t]); if (l.deep) todo.push(["dive", l.t]); for (const h of l.hint) todo.push(["hint", l.t]); });
         for (const h of t.hint || []) todo.push(["hint"]);
         if (k === "choose") t.opts.filter(x => !x.ok).forEach(x => todo.push(["opt", x.t]));
         else for (const key of Object.keys(t.near || {})) { const q = key.split("|"), l = q.length === 3 || /^\d$/.test(q[0]) ? +q.shift() : null; todo.push(["near", l, q[0], q[1]]); }
         if (k === "test" && t === flat.find(x => x[0] === "test")?.[1]) for (let i = 0; i < 6; i++) todo.push(["miss"]);
+        if (k === "test") todo.sort((x, y) => (y[0] === "dive") - (x[0] === "dive")); // 先に全部潜る（言い分が増える・手詰まりになる）
         t._todo = todo.filter(keep);
         t._each = (t.each || []).slice();
       }
       const a = t._todo.shift();
       if (a) {
-        if (a[0] === "dive") { if (rail(a[1])) { $("#hDive").click(); out.dive++; } }
+        if (a[0] === "dive") { if (rail(a[1])) { $("#hDive").click(); out.dive++; } else if (!a[2]) t._todo.splice(t._todo.findLastIndex(x => x[0] === "dive") + 1, 0, ["dive", a[1], 1]); /* まだ出ていない言い分は、あとで */ }
         else if (a[0] === "hint") { if (k !== "test" || rail(a[1])) (k === "choose" ? $("#opts .hint") : $("#hHint")).click(); }
         else if (a[0] === "opt") [...$("#opts").children].find(b => b.textContent === a[1]).click();
         else if (a[0] === "miss") { // 返事の用意がない記録を、わざとぶつける
@@ -124,7 +125,8 @@ export async function play(p, o) {
           if (!KOE.state.files.includes(f)) { out.bad.push(`near の記録がまだ無い ${f}`); continue; }
           // 言い分の番号がない返事は、正解にならない言い分にぶつけて確かめる
           const hit = i => [...(t.ans || []), ...(t._each || []).flatMap(e => e.ans.map(x => ({ l: [e.l], ...x })))].some(x => x.f === f && (!x.s || !s || x.s.includes(s)) && (!x.l || x.l.includes(i)));
-          if (k === "test") rail(t.lines[l ?? Math.max(0, t.lines.findIndex((_, i) => !hit(i)))].t);
+          if (k === "test" && l != null && !rail(t.lines[l].t)) continue; // もう無い・まだ無い言い分
+          if (k === "test" && l == null) rail(t.lines[Math.max(0, t.lines.findIndex((_, i) => !hit(i)))].t);
           await show(f, s); out.near++;
         }
         await sleep(30);
@@ -135,7 +137,15 @@ export async function play(p, o) {
         [...$("#opts").children].find(b => b.textContent === pickOne.t).click();
       } else {
         const part = t.each ? t._each.splice(o.style === "wrong" ? -1 : 0, 1)[0] : t, n = part.ans[0];
-        if (k === "test") rail(t.lines[t.each ? part.l : n.l[0]].t);
+        if (k === "test" && !(t.each ? [part.l] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
+          if (t.each) t._each.unshift(part);
+          t._dig ||= t.lines.flatMap(l => [l.t, l.t]);
+          const x = t._dig.shift();
+          if (!x) throw new Error("暴く言い分が、出てこない：" + t.title);
+          if (rail(x)) { $("#hDive").click(); out.dive++; }
+          await sleep(30);
+          continue;
+        }
         await show(n.f, n.s?.[0], n.turn);
       }
       await sleep(30);

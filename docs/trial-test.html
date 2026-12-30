@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@600&family=M+PLUS+1+Code:wght@400;500;700;800&family=Yomogi&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/koe.css?v=202612301231" />
+    <link rel="stylesheet" href="css/koe.css?v=202612301339" />
   </head>
   <body>
     <div id="app">
@@ -30,6 +30,14 @@
         <button id="bLog" type="button">会話</button>
       </header>
       <div id="clock"><p><small>会社の時計</small><b></b></p><p><small>本当の時刻</small><b></b></p></div>
+      <div id="obi">
+        <div class="bd">
+          <i class="cam"><small>カメラが止まっていた<b class="t1">1:30〜2:00</b><b class="t2">0:59〜1:29</b></small></i>
+          <span class="wh">望月</span>
+          <i class="door"><b>扉の中</b><small>1:14〜1:34</small></i><i class="ev"></i><i class="car"><b>車の中</b><small>1:36〜2:09</small></i><i class="hole"><b>？</b></i>
+        </div>
+        <div class="ax"><span style="left:11.76%">1:00</span><span style="left:47.06%">1:30</span><span style="left:82.35%">2:00</span></div>
+      </div>
       <div id="lies"></div>
       <div id="tray" class="hide"><small>手もとの記録</small><div></div></div>
       <div id="pin"><small>保留</small><b></b></div>
@@ -89,22 +97,23 @@
       </section>
       <section id="pick"><div class="lh"><span>どこから</span><button id="pX" type="button">閉じる</button></div><div id="pList"></div></section>
     </div>
-    <script src="3d/slice.js?v=202612301231"></script>
-    <script src="js/bgm.js?v=202612301231"></script>
-    <script src="js/sfx-list.js?v=202612301231"></script>
-    <script src="js/sfx.js?v=202612301231"></script>
-    <script src="voice/koe/index.js?v=202612301231"></script>
-    <script src="js/koe-docs.js?v=202612301231"></script>
-    <script src="js/koe-mochizuki.js?v=202612301231"></script>
-    <script src="js/koe-ando.js?v=202612301231"></script>
-    <script src="js/koe-yamaguchi.js?v=202612301231"></script>
-    <script src="js/koe-shiori.js?v=202612301231"></script>
-    <script src="js/koe-last.js?v=202612301231"></script>
-    <script src="js/koe-story.js?v=202612301231"></script>
-    <script src="js/annai.js?v=202612301231"></script>
-    <script src="js/crowd.js?v=202612301231"></script>
-    <script src="js/hantei.js?v=202612301231"></script>
-    <script src="js/koe.js?v=202612301231"></script>
+    <script src="3d/slice.js?v=202612301339"></script>
+    <script src="js/bgm.js?v=202612301339"></script>
+    <script src="js/sfx-list.js?v=202612301339"></script>
+    <script src="js/sfx.js?v=202612301339"></script>
+    <script src="voice/koe/index.js?v=202612301339"></script>
+    <script src="js/koe-docs.js?v=202612301339"></script>
+    <script src="js/koe-mochizuki.js?v=202612301339"></script>
+    <script src="js/koe-tegaki.js?v=202612301339"></script>
+    <script src="js/koe-ando.js?v=202612301339"></script>
+    <script src="js/koe-yamaguchi.js?v=202612301339"></script>
+    <script src="js/koe-shiori.js?v=202612301339"></script>
+    <script src="js/koe-last.js?v=202612301339"></script>
+    <script src="js/koe-story.js?v=202612301339"></script>
+    <script src="js/annai.js?v=202612301339"></script>
+    <script src="js/crowd.js?v=202612301339"></script>
+    <script src="js/hantei.js?v=202612301339"></script>
+    <script src="js/koe.js?v=202612301339"></script>
     <script>KOE.boot(KOE_STORY);</script>
   </body>
 </html>

@@ -56,19 +56,21 @@ for (const [ch, D] of ST.chapters.entries()) {
       const t = s.test || s.point || s.choose;
       if (!t) continue;
       const n0 = n;
-      for (const l of t.lines || []) add(D.who + ":" + l.t, [n]);
-      walk(t.after);
+      for (const l of t.lines || []) if (!l.hide) add(D.who + ":" + l.t, [n]);
+      walk(t.after, ns);
       for (const e of t.each || []) walk(e.then);
       // 潜る・外す・相談は、いくつ消えたところでも起こる
       const at = Array.from({ length: n - n0 + 1 }, (_, i) => n0 + i).filter(k => k < n || k === n0);
-      for (const l of t.lines || []) { add(D.who + ":" + l.t, at); walk(l.dive, at); }
+      if (ns) at.splice(0, at.length, ...ns); // 潜っている会話の中の問い
+      for (const l of t.lines || []) { add(D.who + ":" + l.t, at); walk(l.dive, at); walk(l.deep, at); }
+      walk(t.stuck, at);
       for (const v of Object.values(t.near || {})) walk([].concat(v), at);
       for (const h of t.hint || []) walk([].concat(h), at);
-      if (t.voice) add(t.voice, [n]);
-      for (const o of t.opts || []) { walk(o.say, at); walk(o.then); }
+      if (t.voice) add(t.voice, ns || [n]);
+      for (const o of t.opts || []) { walk(o.say, at); walk(o.then, ns); }
       for (const m of [...(D.miss || ST.miss), D.firstMiss, D.relink || ST.relink]) walk(m, at);
       walk(t.miss, at);
-      walk(t.then);
+      walk(t.then, ns);
       walk(t.again);
     }
   };
