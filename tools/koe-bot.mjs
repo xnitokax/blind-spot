@@ -74,7 +74,7 @@ export async function play(p, o) {
       if ($("#line").scrollWidth > $("#line").clientWidth + 1) out.wrap++;
       if (has("#files", "on")) { if ($("#fGo").textContent === "閉じる") { if (!seen.has($("#turn").textContent)) { seen.add($("#turn").textContent); await snap("doc"); } $("#fGo").click(); } continue; }
       if (has("#caught", "on")) { await snap("caught"); $("#cGo").click(); out.caught = 1; continue; }
-      if (has("#end", "on")) { await snap("end"); out.verdict.push(D.name + " " + $("#eV").textContent + "：" + [...document.querySelectorAll("#eL li")].map(x => (x.className ? "○" : "×") + x.textContent).join(" ")); $("#eGo").click(); await sleep(60); if (o.only) break; continue; }
+      if (has("#end", "on")) { await snap("end"); out.verdict.push(D.name + " " + $("#eV").textContent + "：" + [...document.querySelectorAll("#eL li")].map(x => (x.classList.contains("true") ? "○" : "×") + x.textContent).join(" ")); $("#eGo").click(); await sleep(60); if (o.only) break; continue; }
       if (has("#fin", "on")) { await snap("fin"); const n = $("#fin b").textContent; out.ends.push(n); if (o.slow) return { ...out, log }; (out.ends.length < (o.ends || 1) ? $("#nAgain") : $("#nTop")).click(); await sleep(60); continue; }
       if (has("#term", "on")) { if (has("#term", "done")) { const x = $("#term").textContent; if (!seen.has(x)) { seen.add(x); log.push("［画面］" + $("#term > div").innerText.replace(/\n+/g, " / ")); await snap("term"); } } if (o.slow) { if (!has("#term", "done")) { o._term = 0; continue; } if (!o._term) o._term = performance.now(); if (performance.now() - o._term < 2200) continue; o._term = 0; } /* 音を録るときは、読み終わるまで待つ（曲が鳴る間もなく飛ばしてしまうので） */ $("#term").click(); continue; }
       if (vis("wait") || vis("tell")) {

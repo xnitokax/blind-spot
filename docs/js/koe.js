@@ -43,7 +43,7 @@ var KOE = (() => {
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -1476,24 +1476,17 @@ var KOE = (() => {
     save(c + 1, 0);
     VO.stop();
     if (!D.verdict) return;
-    // 章の終わり：消えた言い分を並べて、シロかクロか
+    // 章の終わり：シロ・クロの表紙（hantei.js）。はずれた言い分に線を引いて、画面がまるごと白か黒になる
     for (const x of ["top", "plate", "frame", "pin", "tray"]) $(x).classList.add("hide");
     deck.classList.add("hide");
-    $("eL").innerHTML = "";
-    for (const p of $("lies").children) {
-      const li = document.createElement("li"), sp = document.createElement("span");
-      sp.textContent = p.dataset.t;
-      li.append(sp);
-      li.classList.toggle("true", S.truth.has(p.dataset.t));
-      $("eL").append(li);
-    }
-    $("eN").textContent = D.name;
-    $("eV").textContent = D.verdict;
-    $("end").classList.toggle("black", D.verdict === "クロ");
-    $("end").classList.add("on");
-    await new Promise(ok => ($("eGo").onclick = ok));
-    SLICE.dim(0, 300);
-    $("end").classList.remove("on");
+    const vol = SND.vol, first = ST.chapters.find(x => x.person === D.person && x.verdict);
+    await HANTEI.show({
+      code: D.code, no: D.pick.split("　")[0], name: D.name, role: D.role, why: D.why, verdict: D.verdict, was: first, person: D.person, swap: S.body !== D.person,
+      lies: [...$("lies").children].map(p => ({ t: p.dataset.t, true: S.truth.has(p.dataset.t) })),
+      fast: FAST, play: k => SND.play(k), music: v => SND.music(vol * v, 0.4),
+    });
+    S.body = D.person;
+    place();
     await wait(500);
     deck.classList.remove("hide");
   }

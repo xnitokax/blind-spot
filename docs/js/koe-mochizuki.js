@@ -105,7 +105,7 @@ var KOE_HAJIMARI = {
 var KOE_MOCHI = {
   who: "望", person: "mochizuki", pick: "一人目　望月 透",
   name: "望月 透", code: "S-0322", role: "所属　IT統括部",
-  song: "long", quiet: 0.8, look: [1, 5, 6, 8], verdict: "シロ",
+  song: "long", quiet: 0.8, look: [1, 5, 6, 8], verdict: "シロ", why: "1:16〜1:49　タクシーの中", // why … シロの表紙に出る一行。最後の章で、この一行に線が引かれて、クロに変わる
   files: KOE_DOCS, have: ["jihan", "taxi", "himo", "camera", "yakan", "zaikan"],
   firstMiss: ["望:えっと……それ、どういう意味ですか。", "師:見られたな。……右上、回線が一本減ってるだろ。", "師:外すたびに減る。全部なくなったら、つなぎ直しだ。"],
   relink: ["師:……つなぎ直した。練習でよかったな。"],

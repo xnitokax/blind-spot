@@ -31,6 +31,8 @@ const U = {
   uTop: { value: -0.2 }, // この高さより上は、まだ写っていない
   uEdge: { value: 0 }, // 走る線の明るさ
   uWave: { value: 0 }, // 線の乱れ（動揺）
+  uExp: { value: 1 }, // 昼の光の強さ（肌だけ、人ごとに。顔が墨でつぶれないように）
+  uDay: { value: -1 }, // この高さ（画素）より下は、昼の光（白い表紙の前に立つとき）
 };
 const P = {
   tMap: { value: null },
@@ -39,8 +41,10 @@ const P = {
   uSeed: { value: 0 },
   uDim: { value: 1 },
   uGlow: { value: new THREE.Vector2(0.5, 0.6) },
-  uPx: { value: new THREE.Vector2(1, 1) },
+  uPx: { value: new THREE.Vector3(1, 1, 1) }, // 1px の大きさ（画面の幅・高さに対して）・画素の細かさ
   uBand: { value: 0.2 }, // うしろの斜めの帯の濃さ（鮮明になるほど濃い）
+  // シロ・クロの表紙（章の終わり）：uWipe より下が uMode.x、上が uMode.y の見た目（0 いつもの画面　1 白い紙　2 黒い紙　3 まっ黒）
+  tWord: { value: null }, uWipe: { value: -0.1 }, uMode: { value: new THREE.Vector2(0, 0) }, uFoot: { value: new THREE.Vector2(0.4, 0.8) }, uFill: { value: 0 }, uLine: { value: 0 },
 };
 // 段ごとの見た目：[体, 線の細かさ, 線の途切れ, 線の太さ, ゆれ, 面の濃さ, 服や髪の明るさのちがい, つや, 色]
 const LOOK = [
@@ -65,7 +69,7 @@ function setLook(k, n) {
   U["uK" + k].value.set(...l.K);
   U.uWho.value[k === "A" ? "x" : "y"] = l.who;
 }
-const st = { frozen: 0, camZ: 5.1, camZGoal: 5.1, lookY: 1.27, lookYGoal: 1.27, bow: 0, bowGoal: 0, shake: 0, shakeGoal: 0, stare: 0, stareGoal: 0, yaw: 0, vel: 0, drag: false, last: 0, vx: 0, vy: 0, back: null, calm: "idle_neutral" };
+const st = { frozen: 0, camZ: 5.1, camZGoal: 5.1, lookY: 1.27, lookYGoal: 1.27, bow: 0, bowGoal: 0, shake: 0, shakeGoal: 0, stare: 0, stareGoal: 0, yaw: 0, vel: 0, drag: false, last: 0, vx: 0, vy: 0, back: null, next: [], calm: "idle_neutral" };
 let renderer, scene, camera, root, target, post, postCam, el;
 let bodies = [], current = null; // bodies：人形と安藤（{ model, mixer, act, hip, head, neck, spine }）
 const clips = {};
@@ -100,7 +104,7 @@ const VERT = `
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const FRAG = `
-  uniform float uTime, uSweep, uTop, uEdge, uWave, uMe;
+  uniform float uTime, uSweep, uTop, uEdge, uWave, uMe, uDay, uExp;
   uniform vec4 uLA, uLB, uKA, uKB;
   uniform vec2 uWho;
   varying vec3 vW; varying vec3 vN; varying vec3 vV;
@@ -157,6 +161,10 @@ const FRAG = `
     float soft = pow(max(dot(n, kd) * 0.7 + 0.3, 0.0), 1.6);
     vec3 skin = alb * (mix(key * 0.92 + 0.03, soft * 0.98 + 0.05, K.z)) + orange * (rim * 0.62 + fr * 0.13) * (0.35 + 0.65 * tone) + white * gloss;
     c = mix(c, skin * mix(0.82 + 0.18 * line, 1.0, K.z * K.x), K.x);
+    if (gl_FragCoord.y < uDay) {
+      float wrap = dot(n, kd) * 0.5 + 0.5;
+      c = mix(c, alb * uExp * (0.30 + 0.78 * wrap * wrap) + orange * rim * 0.16 + white * gloss * 0.6, K.x);
+    }
     // 走る線
     float e = abs(vW.y - uSweep) , t = abs(vW.y - uTop);
     c += (orange * 1.6 + 0.35) * uEdge * exp(-e * e * 9000.0);
@@ -164,9 +172,28 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 const POST = `
-  uniform sampler2D tMap; uniform float uTime, uShear, uSeed, uDim; uniform vec2 uGlow, uPx; uniform float uBand;
+  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uSeed, uDim, uWipe, uFill, uLine; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
   varying vec2 vUv;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+  // 表紙：字も人も、写しと同じ「水平の線」で刷った、2色の印刷物。人は、字の前に立つ
+  float bar(float y, float period, float th) { float aa = uPx.z / period; return 1.0 - smoothstep(th - aa, th + aa, abs(fract(y / period) - 0.5) * 2.0); }
+  vec3 cover(float mode, vec4 a) {
+    vec3 night = vec3(0.043, 0.035, 0.031), pap = vec3(0.957, 0.937, 0.906), orange = vec3(1.0, 0.478, 0.122);
+    if (mode > 2.5) return night;
+    bool dark = mode > 1.5;
+    vec2 w = texture2D(tWord, vUv).rg;
+    float y = vUv.y / uPx.y; // 下からの高さ（画面の 1px が 1）
+    // 字：線が太って面になる。下へいくほど、線がほどける
+    float th = clamp(uFill * 1.5 - 0.5 * h1(floor(y / 7.0) * 1.7), 0.0, 1.0) * mix(0.34, 1.25, smoothstep(uFoot.x, uFoot.y, vUv.y));
+    vec3 c = mix(dark ? night : pap, orange, (dark ? w.g : w.r) * bar(y, 7.0, th));
+    if (dark) return c * (1.0 - a.a); // クロ：人の形に、穴があく
+    // 人：明るさを、墨の線の太さに変える。足もとは、紙に溶ける
+    float foot = smoothstep(0.10, 0.36, vUv.y), g = dot(a.rgb, vec3(0.3, 0.55, 0.15)) / max(a.a, 0.01);
+    float ink = 1.0 - smoothstep(0.03, 0.84, g);
+    float l = bar(y, 3.0, ink * 1.5 * foot) * mix(1.0, 0.0, step(ink * foot, 0.02));
+    vec3 p = mix(pap, vec3(0.09, 0.07, 0.06), max(l, smoothstep(0.86, 0.98, ink * foot)));
+    return mix(c, p, a.a * smoothstep(0.0, 0.5, foot));
+  }
   void main() {
     vec2 uv = vUv;
     // 割れる：太さのちがう横の帯ごとに、左右へずれる
@@ -197,6 +224,10 @@ const POST = `
     bg += vec3(0.62, 0.20, 0.035) * band * hatch * fade_ * uBand;
     bg += vec3(0.05, 0.02, 0.007) * smoothstep(0.93, 1.0, fract((q.x + q.y * 0.47) * 15.0)) * (0.4 + 0.6 * vUv.y);
     c = bg * (1.0 - a.a) + c;
+    float m = vUv.y < uWipe ? uMode.x : uMode.y;
+    if (m > 0.5) c = cover(m, texture2D(tMap, vUv));
+    float ln = (vUv.y - uWipe) / uPx.y;
+    c += (vec3(1.0, 0.42, 0.09) * 1.4 + 0.5) * uLine * exp(-ln * ln * 0.10) + vec3(1.0, 0.42, 0.09) * uLine * 0.5 * exp(-abs(ln) * 0.03);
     c *= uDim;
     c += (fract(sin(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.016;
     gl_FragColor = vec4(c, 1.0);
@@ -259,6 +290,7 @@ async function init(container) {
     fragmentShader: `varying float vA; void main(){ gl_FragColor = vec4(vec3(1.0, 0.5, 0.16), vA); }`,
   }));
   pts.frustumCulled = false;
+  st.pts = pts;
   scene.add(pts);
   resize();
   await play(st.calm, 0);
@@ -270,7 +302,7 @@ const hairOf = (t, gloss = 0.34) => ({ tint: t, cut: 0.42, gloss });
 const PEOPLE = {
   ando: { tall: 1.71, suit: { tint: [1.35, 1.3, 1.28], cut: 0.3 }, hair: hairOf([0.3, 0.235, 0.2]) },
   mochizuki: { tall: 1.76, suit: {}, hair: hairOf([0.27, 0.22, 0.2], 0.3) },
-  yamaguchi: { tall: 1.69, suit: {}, himo: {}, hair: hairOf([0.62, 0.6, 0.58], 0.16), brow: { cut: 0.35, tint: [1.1, 1, 0.95], late: 0.5 } },
+  yamaguchi: { tall: 1.69, day: 1.42, suit: {}, himo: {}, hair: hairOf([0.62, 0.6, 0.58], 0.16), brow: { cut: 0.35, tint: [1.1, 1, 0.95], late: 0.5 } },
   shiori: { tall: 1.64, suit: {}, hair: hairOf([0.2, 0.17, 0.165], 0.4), bang: hairOf([0.2, 0.17, 0.165], 0.4) },
 };
 const models = {};
@@ -311,7 +343,7 @@ function add(model, me, tall) {
         map.colorSpace = THREE.NoColorSpace;
         map.anisotropy = 4;
         o.material = new THREE.ShaderMaterial({
-          uniforms: { ...U, uMe: { value: me }, uTex: { value: map }, uTint: { value: new THREE.Vector3(...(q.tint || [1, 1, 1])) }, uCut: { value: q.cut || 0 }, uGloss: { value: q.gloss || 0 }, uShine: { value: q.shine || 26 }, uLate: { value: q.late || 0 } },
+          uniforms: { ...U, uMe: { value: me }, uExp: { value: (PART[o.name === "face" ? "skin" : o.name] === SKIN && PART.day) || 1 }, uTex: { value: map }, uTint: { value: new THREE.Vector3(...(q.tint || [1, 1, 1])) }, uCut: { value: q.cut || 0 }, uGloss: { value: q.gloss || 0 }, uShine: { value: q.shine || 26 }, uLate: { value: q.late || 0 } },
           defines: { HUMAN: 1, ...(o.geometry.attributes._blink ? { FACE: 1 } : {}) },
           vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide,
         });
@@ -329,7 +361,7 @@ function resize() {
   const w = el.clientWidth || 1, h = el.clientHeight || 1, pr = renderer.getPixelRatio();
   renderer.setSize(w, h, false);
   target.setSize(Math.round(w * pr), Math.round(h * pr));
-  P.uPx.value.set(1 / w, 1 / h);
+  P.uPx.value.set(1 / w, 1 / h, 1 / pr);
   camera.aspect = w / h;
   place();
 }
@@ -433,6 +465,34 @@ function spin(dx, end) {
   st.yaw += dx * 0.009;
   st.vel = (dx * 0.009) / 0.016;
 }
+// ---------------- シロ・クロの表紙（2026/12/30 nitoka「だっさ笑笑　おしゃれな演出入れるところじゃないの？笑笑」） ----------------
+//   poster({ lo, hi, wipe, fill, line })　pose({ x, y, z, look }, ms)　word(絵)
+let word = null;
+function poster(o) {
+  if (o.word) { word?.dispose(); word = new THREE.CanvasTexture(o.word); word.colorSpace = THREE.NoColorSpace; word.minFilter = THREE.LinearFilter; word.generateMipmaps = false; P.tWord.value = word; }
+  if (o.lo != null) P.uMode.value.x = o.lo;
+  if (o.hi != null) P.uMode.value.y = o.hi;
+  if (o.wipe != null) P.uWipe.value = o.wipe;
+  if (o.foot) P.uFoot.value.set(...o.foot);
+  if (o.fill != null) P.uFill.value = o.fill;
+  if (o.line != null) P.uLine.value = o.line;
+  // 昼の光は、白い表紙の前にいるところだけ
+  const h = target ? target.height : 0, w = P.uWipe.value;
+  U.uDay.value = P.uMode.value.x === 1 ? w * h : -1;
+  if (st.pts) st.pts.visible = P.uMode.value.x === 0; // 白い紙に、光の粒は写さない
+}
+// 立つ場所とカメラを、なめらかに変える（ms が 0 なら、すぐ）
+function pose({ x, y, z, look: l = 1.27 }, ms = 0) {
+  const a = [st.vx, st.vy, st.camZGoal, st.lookYGoal], b = [x, y, z, l];
+  const set = t => {
+    [st.vx, st.vy, st.camZGoal, st.lookYGoal] = a.map((v, i) => lerp(v, b[i], t));
+    if (renderer) place();
+  };
+  if (!ms) { set(1); st.camZ = z; st.lookY = l; return Promise.resolve(); }
+  return tween("pose", set, 0, 1, ms);
+}
+// 顔だけ、こちらへ向ける（見返す stare とちがって、寄ってこない・乱れない）
+const gaze = v => { st.stareGoal = v; if (v) { st.vel = 0; st.last = 0; } };
 const dim = (v, ms = 500) => tween("dim", x => (P.uDim.value = x), P.uDim.value, v, ms);
 
 const q = new THREE.Quaternion(), e = new THREE.Euler(), v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q2 = new THREE.Quaternion();
@@ -448,6 +508,7 @@ function face(now, dt) {
 }
 let last = performance.now();
 function loop(now) {
+  for (const f of st.next.splice(0)) f(now); // 表紙の光の線：字や紙（CSS）と 3D を、同じコマで動かす
   if (window.SLICE.off) return requestAnimationFrame(loop); // 自動のテスト用：描かない
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -505,6 +566,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, get wave() { return U.uWave.value; },
+window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, poster, pose, gaze, frame: f => st.next.push(f), get wave() { return U.uWave.value; },
   // テスト用：いま見えている人の頭が、画面のどこにあるか（左右・上下とも、-1〜1 が画面の中）
   get head() { const m = bodies.find(b => b.model.visible); return m ? m.head.getWorldPosition(new THREE.Vector3()).project(camera).toArray().slice(0, 2).map(x => +x.toFixed(2)) : null; } };

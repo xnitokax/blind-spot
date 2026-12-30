@@ -21,6 +21,9 @@ window.SFX = (() => {
     toujou: ["案内の登場", "はじまりで、一粒の光がきょろきょろして、板が開いて、目をさますとき"],
     hiroga: ["1億2千万人が広がる", "はじまりで、わっと広がって、一人ずつの人になるとき"],
     annai: ["みんなの一言", "1億2千万人の「次の一言」が加速して、案内に吸いこまれるとき"],
+    shiro: ["シロ", "章の終わりで、光の線が下から走って、画面が白い紙になるとき"],
+    kuro: ["クロ", "最後の章の終わりで、上から黒が落ちて、シロがクロに変わるとき"],
+    sen: ["線を引く", "シロ・クロの画面で、崩した言い分に線が引かれるとき"],
     human: ["人に近づいた", "写しの姿が一段、人に近づいたとき"],
     extract: ["写しを取り出す", "写しを呼び出すとき・出力開始（OUTPUT）"],
   };
@@ -34,7 +37,7 @@ window.SFX = (() => {
     }
   };
   // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
-  const CHOSEN = { toujou: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
+  const CHOSEN = { shiro: "1", kuro: "1", sen: "1", toujou: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";

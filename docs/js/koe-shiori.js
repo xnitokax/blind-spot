@@ -76,7 +76,7 @@ var KOE_KYUKEI = {
 var KOE_SHIORI = {
   who: "し", person: "shiori", pick: "四人目　真壁 しおり",
   name: "真壁 しおり", code: "C-3311", role: "依頼人",
-  song: "shiori", verdict: "シロ", look: [2, 5, 7, 8],
+  song: "shiori", verdict: "シロ", why: "あの夜は、眠っていた", look: [2, 5, 7, 8],
   files: { ...KOE_DOCS, memo: KOE_ANDO.files.memo }, have: ["phone", "camera", "gate2", "memo", "taxi", "yakan", "zaikan"],
   relink: ["師:……つなぎ直した。依頼人相手に、雑に当てるな。"],
   miss: [

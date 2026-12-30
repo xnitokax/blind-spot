@@ -356,16 +356,39 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #pList button { min-width: 46px; min-height: 46px; padding: 0 12px; text-align: center; font-weight: 700; color: var(--o2); border: 1.5px solid rgba(255,122,31,.45); }
 #pList button:active { background: var(--o); color: #000; }
 #boot .credit { font-size: 11px; line-height: 1.7; color: var(--dim); margin-top: 14px; }
-#end { position: absolute; z-index: 35; inset: 0; background: var(--bg); padding: calc(28px + var(--st)) var(--pad) calc(22px + var(--sb)); display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity 2.4s; }
+#end { position: absolute; z-index: 35; inset: 0; padding-top: var(--st); opacity: 0; pointer-events: none; --w: 0; }
 #end.on { opacity: 1; pointer-events: auto; }
-#end ol { list-style: none; margin: 0 0 40px; padding: 0; font-size: 15px; line-height: 2.3; color: var(--dim); }
-#end ol span { background: linear-gradient(var(--o), var(--o)) no-repeat 0 54% / 100% 1.5px; }
-#end ol .true { font-size: 18px; font-weight: 700; }
-#end ol .true span { background: none; color: var(--ink); }
-#end h2 { margin: 0; font-size: 22px; font-weight: 800; }
-#end strong { display: block; width: fit-content; margin: 2px 0 34px; font-size: 64px; line-height: 1.2; font-weight: 800; color: var(--o); }
-#end.black strong { color: #000; background: var(--ink); padding: 0 18px; }
-#end button, #caught button, #fin button { background: var(--o); color: #000; font-size: 18px; font-weight: 800; min-height: 62px; text-align: center; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+/* 光の線（--w：下からの高さ 0〜1）を境に、下が白い紙、上が夜。紙の上の字は紙のあるところ、夜の字は夜のところだけ見える */
+#end > div { position: absolute; inset: 0; }
+#end .dark { clip-path: inset(0 0 calc(var(--w) * 100%) 0); }
+#end .paper { color: #17110d; clip-path: inset(calc(100% - var(--w) * 100%) 0 0 0); }
+#end .night { visibility: hidden; clip-path: inset(0 0 calc(var(--w) * 100%) 0); }
+#end.black .night { visibility: visible; } #end.black .dark, #end.out .dark { display: none; }
+#end ol { position: absolute; left: var(--pad); right: var(--pad); bottom: calc(46px + var(--sb)); list-style: none; margin: 0; padding: 0; font-size: 15px; line-height: 2.2; }
+#end li { opacity: 0; transform: translateY(6px); transition: opacity .28s, transform .4s var(--ease), color .3s .3s; }
+#end li.on { opacity: 1; transform: none; color: #94867b; }
+#end li.true.on { color: var(--ink); }
+#end li span { background: linear-gradient(var(--o), var(--o)) no-repeat 0 54% / 0 1.5px; transition: background-size .3s cubic-bezier(.75, 0, .9, .35) .2s; }
+#end li.on:not(.true) span { background-size: 100% 1.5px; }
+#end .hd { position: absolute; left: var(--pad); right: var(--pad); top: calc(14px + var(--st)); margin: 0; display: flex; justify-content: space-between; font-size: 12px; letter-spacing: .04em; }
+#end .ft { position: absolute; left: var(--pad); right: 96px; bottom: calc(26px + var(--sb)); }
+#end .ft > * { margin: 0; opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .7s var(--ease); }
+#end.lit .ft > *, #end.black .night .ft > * { opacity: 1; transform: none; }
+#end.lit .ft > :nth-child(2) { transition-delay: .12s; } #end.lit .ft > :nth-child(3) { transition-delay: .2s; } #end.lit .ft > :nth-child(4) { transition-delay: .42s; }
+#end #eT { font-size: 16px; font-weight: 700; line-height: 1.6; margin: 0 -84px 12px -8px; } #end #eT:empty { display: none; }
+#end #eT span { display: block; width: fit-content; background: #f4efe7; padding: 3px 10px 3px 8px; } /* 服の線の上でも読めるよう、字のところだけ紙を抜く */
+#end .rl { display: block; font-size: 12px; line-height: 1.6; }
+#end .nm { font-size: 36px; font-weight: 800; line-height: 1.25; letter-spacing: .02em; }
+#end .why { font-size: 13px; line-height: 1.7; min-height: 22px; }
+#end .why b { font-weight: 500; background: linear-gradient(var(--o), var(--o)) no-repeat 0 54% / 0 2px; transition: background-size .5s cubic-bezier(.75, 0, .9, .35); }
+#end.cut .why b { background-size: 100% 2px; }
+#end .night .ft { padding-bottom: 22px; } /* 理由の一行のぶん。名前の高さを、白い紙とそろえる */
+#end .nx { position: absolute; right: var(--pad); bottom: calc(28px + var(--sb)); font-style: normal; font-size: 13px; font-weight: 700; opacity: 0; transition: opacity .5s; }
+#end .nx u { text-decoration: none; color: var(--o); margin-left: 7px; font-size: 12px; display: inline-block; animation: nod 1s steps(2) infinite; }
+#end.go .nx { opacity: 1; }
+#end #eV { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#end #eGo { position: absolute; inset: 0; width: 100%; height: 100%; }
+#caught button, #fin button { background: var(--o); color: #000; font-size: 18px; font-weight: 800; min-height: 62px; text-align: center; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
 #fin { position: absolute; z-index: 36; inset: 0; background: #070605; padding: calc(28px + var(--st)) var(--pad) calc(22px + var(--sb)); display: flex; flex-direction: column; justify-content: flex-end; opacity: 0; pointer-events: none; transition: opacity 1.8s; }
 #fin.on { opacity: 1; pointer-events: auto; }
 #fin small { font-size: 14px; font-weight: 700; color: var(--o); }
@@ -515,8 +538,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #cut .band b { font-size: 48px; }
   #cut .to { font-size: 24px; right: 10%; }
   #fHead, #fTabs, #fFind, #fFoot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
-  #boot, #end { padding: 48px; }
-  #boot .go, #end button, #fin button { max-width: 540px; }
+  #boot { padding: 48px; }
+  #end { --pad: 48px; } #end .nm { font-size: 48px; } #end ol { font-size: 17px; }
+  #boot .go, #fin button { max-width: 540px; }
   #bPick { width: fit-content; }
   #fin { padding: 48px; }
   #fin b { font-size: 60px; }

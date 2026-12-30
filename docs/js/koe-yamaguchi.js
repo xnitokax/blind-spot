@@ -7,7 +7,7 @@
 var KOE_YAMA = {
   who: "山", person: "yamaguchi", pick: "三人目　山口 史郎",
   name: "山口 史郎", code: "S-0061", role: "総務部　設備係",
-  song: "yama", verdict: "シロ",
+  song: "yama", verdict: "シロ", why: "23:21　会社を出て、戻らず",
   files: KOE_DOCS, have: ["tenken", "kogu", "gate2", "neji", "genba"],
   relink: ["師:……つなぎ直した。怒ってなかったな、あっちは。"],
   miss: [
