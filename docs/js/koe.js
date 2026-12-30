@@ -483,12 +483,12 @@ var KOE = (() => {
     SND.play("extract");
     if (D.device && !AN?.on) setTimeout(() => AN?.wake({ tie: 1 }), FAST ? 0 : 1050); // 千里眼は、体を持たない。ドットの表示器で出る（annai.js）
     SLICE.dim(1, FAST ? 1 : 500);
-    SLICE.show(FAST ? 1 : 2000, rush);
+    SLICE.tune(FAST ? 1 : 2000, rush);
     const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
     const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : 2000, fill: "both" });
     await hold(2000);
     a.cancel();
-    SLICE.jolt();
+    SLICE.clear(FAST ? 1 : 650); // 「とーん」で、ノイズが引いて、くっきりする
     el.classList.add("land");
     await hold(title ? 1000 : 750, 350);
     el.classList.remove("on", "land");
@@ -518,7 +518,7 @@ var KOE = (() => {
     if (voiced) VO.play(raw);
     else if (raw[0] === "千") VO.hum(raw);
     if (!D.device && !CROWD.on) AN?.beside(raw);
-    if (v === "shisho" || v === "me") AN?.hear(v === "me" ? [0.8, 0.9] : [-0.8, 0.9]); // 案内は、話している人のほうを見る
+    if (v === "shisho" || v === "me") AN?.hear(v === "me" ? [0.8, 0.9] : [-0.8, 0.9], raw); // 案内は、話している人のほうを見て、顔で返事をする（パソコンでは、待ちくたびれると一人で遊ぶ）
     else if (raw[0] === "千") AN?.hear(null);
     if (v === "you" && /！/.test(text)) SLICE.jolt();
     const go = S.go;
@@ -1160,7 +1160,7 @@ var KOE = (() => {
         SLICE.show(FAST ? 1 : 2400);
         await wait(2600);
       }
-      if (s.leave) { S.gone = true; if (D.device) AN?.leave(); deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
+      if (s.leave) { S.gone = true; if (D.device) AN?.leave(true); deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
       if (s.doc) { if (!s.file) SND.play("add"); await openFiles("", s.doc); }
     }
   }
@@ -1226,10 +1226,10 @@ var KOE = (() => {
     return {
       get T() { return a.T; }, get UP() { return a.UP; },
       wake(o) { if (!FAST) get()?.wake(o); },
-      eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
+      eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: (...x) => a?.on && a.hear(...x), leave: x => a?.leave(x),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
-      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && ++idle >= 2) a.leave(); },
+      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.leave(), 700); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、すぐに
       aside() { if (a?.small) a.leave(); },
     };
   })();
@@ -1461,12 +1461,12 @@ var KOE = (() => {
       if (a === from) {
         S.gone = !!act.empty; // "plate" … 写しがいないだけで、記録は並んでいる
         for (const x of ["plate", "frame", "tray"]) $(x).classList.toggle("hide", act.empty === "plate" ? x !== "tray" : !!act.empty);
-        // はじめは暗い影だけ。写しが話し始めるときに、音といっしょに描かれる（wake）
+        // はじめは、何も映っていない（うすいノイズだけ）。写しが話し始めるときに、音といっしょに現れる（wake）
         // （問いから始まって写しがなかなか話さない幕（lit）は、はじめから明るく）
         S.awake = !!act.lit;
         // （写しがいないだけの幕は、体だけ消して、背景は見せる。つづきから始めても、続けて遊んだときと同じ画面にする）
-        SLICE.dim(act.empty === "plate" ? 1 : act.empty ? 0 : S.awake ? 1 : 0.3, 1);
-        act.empty === "plate" ? SLICE.hide(1) : SLICE.show(FAST ? 1 : 1200);
+        SLICE.dim(act.empty && act.empty !== "plate" ? 0 : 1, 1);
+        if (act.empty === "plate") SLICE.hide(1); else { SLICE.standby(); if (S.awake) SLICE.tune(FAST ? 1 : 700).then(() => SLICE.clear(FAST ? 1 : 800)); }
         if (D.device && act.lit) { SND.play("okiru"); AN?.wake({ tie: 1 }); await wait(1500); }
         await wait(700);
       }

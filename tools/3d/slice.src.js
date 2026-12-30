@@ -8,6 +8,7 @@
 //    呼び出し口：window.SLICE（init・show・hide・res・freeze・cut・mood・stare・zoom・spin・view・voice）
 //      res(n)     … 段 0〜8（すぐ変える。小数なら、あいだの見た目）
 //      cut(n)     … 体が横にずれて割れ、下から上へ線が走って、段 n に描き直される
+//      standby()  … 何も映っていない（うすいノイズだけ）　tune(ms) … ノイズが強くなり、その中に写しが現れる　clear(ms) … ノイズが引いて、くっきりする
 //      view(x, y) … 写しを画面のどこに置くか（中心からのずれ。画面の幅・高さに対する割合）
 //      voice      … いまの声の大きさ 0〜1 を返す関数を入れておくと、口が動く
 // =========================================================
@@ -38,6 +39,8 @@ const P = {
   tMap: { value: null },
   uTime: U.uTime,
   uShear: { value: 0 },
+  uStat: { value: 0 }, // ノイズの強さ 0〜1
+  uSeen: { value: 1 }, // 写しが、ノイズの中からどれだけ見えているか 0〜1
   uSeed: { value: 0 },
   uDim: { value: 1 },
   uGlow: { value: new THREE.Vector2(0.5, 0.6) },
@@ -172,7 +175,7 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 const POST = `
-  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uSeed, uDim, uWipe, uFill, uLine; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
+  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uStat, uSeen, uSeed, uDim, uWipe, uFill, uLine; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
   varying vec2 vUv;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   // 表紙：字も人も、写しと同じ「水平の線」で刷った、2色の印刷物。人は、字の前に立つ
@@ -202,7 +205,16 @@ const POST = `
     float k = (h1(slab + uSeed * 3.1) - 0.5);
     float off = sign(k) * pow(abs(k) * 2.0, 1.4) * uShear;
     uv.x += off;
-    vec4 a = texture2D(tMap, uv);
+    // ノイズ：細い走査線ごとに揺れて、横長のつぶが光る。引くと、くっきりする
+    //   （2026/12/30 nitoka「今トンで横に切れたのが左右に出てるけど、ノイズが走ってクリアになる形で作れんかな？」）
+    vec2 px = vUv / uPx.xy; float tick = floor(uTime * 24.0), roll = smoothstep(0.35, 1.0, sin(vUv.y * 8.0 - uTime * 9.0 + sin(uTime * 3.7) * 2.0));
+    vec2 cell = floor(px / vec2(9.0, 3.0));
+    float snow = h1(cell.x * 0.137 + cell.y * 0.731 + fract(tick * 0.377) * 19.0), keep = 1.0;
+    if (uStat > 0.001) {
+      uv.x += (h1(floor(px.y / 3.0) * 0.173 + fract(tick * 0.619) * 23.0) - 0.5) * uStat * (0.012 + 0.05 * roll);
+      keep = step(h1(cell.x * 0.311 + cell.y * 0.177 + fract(tick * 0.211) * 31.0), uSeen * (1.0 - 0.45 * uStat * roll));
+    } else keep = step(0.5, uSeen);
+    vec4 a = texture2D(tMap, uv) * keep;
     vec3 c = a.rgb * a.a;
     // にじみ：横に薄く流れる
     vec3 g = vec3(0.0);
@@ -211,7 +223,7 @@ const POST = `
       vec4 p = texture2D(tMap, uv + vec2(o, 0.0)), q = texture2D(tMap, uv - vec2(o, 0.0));
       g += (p.rgb * p.a + q.rgb * q.a) / (float(i) + 1.5);
     }
-    c += g * vec3(0.12, 0.07, 0.04);
+    c += g * vec3(0.12, 0.07, 0.04) * uSeen;
     // 背景：ほとんど黒。写しのうしろに、ごく薄い暖かい光
     vec2 b = (vUv - uGlow) * vec2(uPx.y / uPx.x, 1.0);
     vec3 bg = vec3(0.030, 0.027, 0.026) + vec3(0.062, 0.027, 0.009) * exp(-dot(b, b) * 7.0);
@@ -224,6 +236,11 @@ const POST = `
     bg += vec3(0.62, 0.20, 0.035) * band * hatch * fade_ * uBand;
     bg += vec3(0.05, 0.02, 0.007) * smoothstep(0.93, 1.0, fract((q.x + q.y * 0.47) * 15.0)) * (0.4 + 0.6 * vUv.y);
     c = bg * (1.0 - a.a) + c;
+    if (uStat > 0.001) { // つぶは、写しの立つ所に集まる
+      float col = exp(-pow(abs(q.x) / 0.27, 4.0)) * smoothstep(-0.66, -0.2, q.y) * smoothstep(0.6, 0.3, q.y);
+      float s = smoothstep(1.0 - 0.36 * uStat * col * (0.55 + 0.9 * roll), 1.0, snow);
+      c += mix(vec3(1.0, 0.42, 0.10), vec3(1.0, 0.93, 0.86), step(0.93, h1(cell.x * 0.53 + cell.y * 0.29 + tick * 0.07))) * s * (0.25 + 0.75 * uStat);
+    }
     float m = vUv.y < uWipe ? uMode.x : uMode.y;
     if (m > 0.5) c = cover(m, texture2D(tMap, vUv));
     float ln = (vUv.y - uWipe) / uPx.y;
@@ -233,8 +250,24 @@ const POST = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
+// 肩：ふだんの立ち姿（idle_neutral）の動きは、左の鎖骨だけ上がったままで、左肩が右より 7〜10cm 高い（2026/12/30 nitoka「左肩変じゃない？ずっとこうだし。」）
+//   鎖骨の骨を下げて、腕は、そのぶん戻して向きを変えない。値は、骨の高さを測って決めた（左右の差が 3cm くらいになるように）
+const KATA = {
+  idle_neutral: { Left: [0.1912, 0, -0.0182, 0.9814], Right: [-0.0464, 0, 0, 0.9989] },
+  idle_breathing: { Left: [0.0849, 0, 0.0013, 0.9964], Right: [0.1156, 0, -0.0041, 0.9933] },
+};
+function kata(c, name) {
+  for (const [side, d] of Object.entries(KATA[name] || {})) {
+    const D = new THREE.Quaternion(...d), back = D.clone().invert(), k = new THREE.Quaternion();
+    for (const t of c.tracks) {
+      const s = t.name.endsWith(`${side}Shoulder.quaternion`), a = t.name.endsWith(`${side}Arm.quaternion`);
+      if (s || a) for (let i = 0; i < t.values.length; i += 4) { k.fromArray(t.values, i); s ? k.multiply(D) : k.premultiply(back); k.toArray(t.values, i); }
+    }
+  }
+  return c;
+}
 async function clip(name) {
-  return (clips[name] ||= (await load(`${BASE}motion/${name}.glb`)).animations[0]);
+  return (clips[name] ||= kata((await load(`${BASE}motion/${name}.glb`)).animations[0], name));
 }
 async function play(name, fade = 0.8) {
   const c = await clip(name);
@@ -393,7 +426,12 @@ function tween(name, set, a, b, ms, e = ease) {
     f();
   });
 }
-const show = (ms = 2200, e) => tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e); // e：動きの加速のしかた（0〜1 → 0〜1）
+const signal = (stat, seen) => { for (const k of ["stat", "seen"]) tw[k] = (tw[k] || 0) + 1; P.uStat.value = stat; P.uSeen.value = seen; };
+const show = (ms = 2200, e) => (signal(0, 1), tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e)); // e：動きの加速のしかた（0〜1 → 0〜1）
+// 出てくる：何も映っていない → ノイズが走る → くっきり（前は、暗い影が先に映ってから、いったん消えて描かれていた。同じ日 nitoka「一瞬模型が映って、暗くなってみたいな感じなんだよね」）
+const standby = () => { top(2); signal(0.14, 0); };
+const tune = (ms = 2000, e = ease) => { tween("seen", v => (P.uSeen.value = v), 0, 0.72, ms, e); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 1, ms, t => t * t); };
+const clear = (ms = 620) => { tween("seen", v => (P.uSeen.value = v), Math.max(0.72, P.uSeen.value), 1, ms * 0.7); tween("dim", v => (P.uDim.value = v), 1.4, 1, ms * 1.2); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 0, ms, t => 1 - (1 - t) ** 3); };
 const top = v => { tw.top = (tw.top || 0) + 1; U.uTop.value = v; };
 const hide = (ms = 2600) => tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms);
 const bandOf = n => 0.16 + 0.042 * n;
@@ -451,10 +489,9 @@ function stare() {
   tween("wave", v => (U.uWave.value = v), 0.5, 0, 1200);
   setTimeout(() => { st.stareGoal = 0; zoom(false); }, 1500);
 }
-// びくっとする：横に一瞬ずれて、線が乱れる
+// びくっとする：一瞬ノイズが走って、線が乱れる
 function jolt() {
-  P.uSeed.value = Math.random() * 90 + 1;
-  tween("shear", v => (P.uShear.value = v), 0.13, 0, 420);
+  if (P.uSeen.value > 0.99) tween("stat", v => (P.uStat.value = v), 0.7, 0, 460);
   U.uWave.value = 0.55;
   tween("wave", v => (U.uWave.value = v), 0.55, 0, 900);
 }
@@ -566,6 +603,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, poster, pose, gaze, frame: f => st.next.push(f), get wave() { return U.uWave.value; },
+window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, standby, tune, clear, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, poster, pose, gaze, frame: f => st.next.push(f), get wave() { return U.uWave.value; },
   // テスト用：いま見えている人の頭が、画面のどこにあるか（左右・上下とも、-1〜1 が画面の中）
   get head() { const m = bodies.find(b => b.model.visible); return m ? m.head.getWorldPosition(new THREE.Vector3()).project(camera).toArray().slice(0, 2).map(x => +x.toFixed(2)) : null; } };
