@@ -15,5 +15,6 @@ await p.waitForFunction(() => document.querySelector("#stage canvas"));
 if (!+N) await p.evaluate(() => Object.defineProperty(SLICE, "off", { get: () => true, set() {} }));
 const { log, bad, ...r } = await play(p, { c: +C, style: STYLE, every: +N, ends: STYLE === "plain" ? 1 : 4, limit: 1500 });
 console.log(STYLE, W + "x" + H, JSON.stringify(r, null, 1), [...new Set(bad || [])].join("\n"), errs.length ? errs : "エラーなし", `写した ${shots}`);
+fs.writeFileSync(`${OUT}/${STYLE}_${W}.txt`, log.join("\n")); // 画面に出た順の会話。何も知らない人のつもりで、頭から読む
 await b.close();
 process.exit(r.fail || errs.length ? 1 : 0);

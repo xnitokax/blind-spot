@@ -52,7 +52,7 @@ export async function play(p, o) {
     const snap = async tag => { if (!o.every) return; SLICE.off = false; await sleep(260); await snapN(tag || ""); SLICE.off = !!D && !$("#scene").classList.contains("on") ? true : true; };
     const check = () => { // 台詞が切れていないか・重なっていないか
       const t = $("#talk").getBoundingClientRect(), m = [...document.querySelectorAll("#talk .m")].at(-1); if (!m) return;
-      const r = m.getBoundingClientRect(), tx = m.textContent.slice(0, 24);
+      const r = m.getBoundingClientRect(), tx = m.textContent.slice(0, 24); log.push(m.innerText.trim().replace(/\n+/g, "：")); // 出た順の会話
       if (r.bottom > t.bottom + 2 || r.top < t.top - 2) out.bad.push("切れ " + tx);
       if (r.right > innerWidth + 1 || r.left < -1) out.bad.push("はみ出し " + tx);
       for (const id of ["paper", "pin"]) { const e = $("#" + id); if (!e.classList.contains("on") || getComputedStyle(e).opacity === "0") continue; const q = e.getBoundingClientRect(); if (q.bottom > r.top && q.top < r.bottom && q.right > r.left && q.left < r.right) out.bad.push(id + "と重なる " + tx); }
@@ -90,7 +90,7 @@ export async function play(p, o) {
           o._done = T; o._at = performance.now();
           KOE_LOG.push([performance.now(), "送る", ""]);
         }
-        if (vis("wait")) check(); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
+        if (vis("wait")) check(); else if ($("#line").getAttribute("aria-label")) log.push("｜" + $("#line").getAttribute("aria-label")); if (o.every && ++said % o.every === 0) await snap(); $("#talk").click(); continue; }
       if (has("#deck", "coach") && !has("#deck", "hide")) { // 使い方の説明。ボタンが見えたまま、師匠が話す
         if (!$("#talk .m")) continue;
         if (o.slow && performance.now() - (o._coach || 0) < 2600) continue;
