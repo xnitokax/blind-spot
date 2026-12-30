@@ -111,6 +111,9 @@ const YF = "tools/voice/yomi.json", YOMI = fs.existsSync(YF) ? JSON.parse(fs.rea
 // どの読みで作った声か。読みを直したら、その台詞だけ作り直す
 const MF = "tools/voice/made.json", MADE = fs.existsSync(MF) ? JSON.parse(fs.readFileSync(MF, "utf8")) : {};
 const markOk = process.argv.includes("--ok"), fresh = [];
+// 「、」の間（秒）。案内のドットが機械に化けるのを、言葉ごとにちゃんと見せる（2026/12/30 nitoka「買い物のところとか、人格の心電図とかが短いかな。もうちょい長くてもいい。かといって、文字に合わせても欲しい」）
+const GAP = { "駅のカメラ、買い物、夜中に検索した言葉。": [0.8, 1.05], "つまり、人格を宿しています。": [0.5], "AIですよ。よく、間違えられます。": [0.55, 0.2] };
+const print = t => hash(YOMI.ok[t] + (GAP[t] || ""));
 // 数字が「じゅう・にかい」と切れないように、つなげる
 const joinNum = k => k.replace(/ニ'ジュウ\/サン'ジ/g, "ニジュウサ'ンジ").replace(/((?:^|[\/、？])(?:[^\/、？]*?)(?:ジュ|ヒャ|セ)(?:ウ|_?ク|ン))'\/(?=(?:イ|ニ|サ|ヨ|ゴ|ロ|ナ|シ|ハ|キュ|ク|レ)[^\/、？]*(?:カイ|ニチ|ヨッカ|ジ(?!ュ)|フン|プン|ド|コ|ダン|バン|エン|ニン|ケン|ネン))/g, "$1");
 const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [], wi = process.argv.indexOf("--who"), whose = wi > 0 ? process.argv[wi + 1] : null;
@@ -120,7 +123,7 @@ async function worker() {
     const j = jobs.shift();
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
-    if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === hash(YOMI.ok[w.text]) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
+    if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === print(w.text) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
     if ((kanaOnly || markOk) && seen.has(w.text)) continue;
     seen.add(w.text);
     const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });
@@ -130,11 +133,12 @@ async function worker() {
     if (!kanaOnly && YOMI.ok[w.text] !== kana) { fresh.push(`${w.who} ${w.text}\n    ${kana.replace(/_/g, "")}`); continue; }
     if (kanaOnly) { if (!process.argv.includes("--new") || YOMI.ok[w.text] !== kana) console.log(`${w.who} ${w.text}\n    ${q.kana.replace(/_/g, "")}`); continue; }
     Object.assign(q, { intonationScale: m.intonation, speedScale: m.speed * (vv.speed || 1), pitchScale: m.pitch, pauseLengthScale: m.pause, prePhonemeLength: 0.04, postPhonemeLength: 0.18 });
+    if (GAP[w.text]) { const ps = q.accent_phrases.filter(a => a.pause_mora); if (ps.length !== GAP[w.text].length) throw new Error("間の数がちがう " + w.text); ps.forEach((a, i) => (a.pause_mora.vowel_length = (GAP[w.text][i] * q.speedScale) / q.pauseLengthScale)); }
     const wav = await post("/synthesis", { speaker }, q);
     // 大きさは、大声だけ少し大きく。ほかはそろえる
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "pipe:0", "-af", `loudnorm=I=${m.style === "angry" && /！/.test(w.text) ? -15 : -18}:TP=-1.5`, "-ac", "1", "-ar", "24000", "-b:a", "48k", file], { input: wav });
     made++;
-    MADE[key] = hash(kana);
+    MADE[key] = print(w.text);
     if (made % 40 === 0) fs.writeFileSync(MF, JSON.stringify(MADE));
   }
 }

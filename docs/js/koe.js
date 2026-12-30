@@ -41,9 +41,9 @@ var KOE = (() => {
   // ---------------- 音 ----------------
   const SND = (() => {
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
-    const LEVEL = 0.26; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」。0.44 から下げた）
+    const LEVEL = 0.18; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { okiru: [1.3, 1.9], annai: [5.45, 6.0], card: [0.6, 1.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.3, 1.15], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -185,7 +185,7 @@ var KOE = (() => {
         bare.buffer = b;
         bare.loop = true;
         const bg = ac.createGain();
-        bg.gain.value = 0.72;
+        bg.gain.value = 0.5; // 一人で鳴る楽器（四幕の子守唄など）
         bareG = bg;
         bare.connect(bg).connect(master);
         bare.start(0, at % b.duration);
@@ -200,7 +200,7 @@ var KOE = (() => {
         setTimeout(() => { try { b.stop(); } catch {} }, sec * 1000 + 300);
         bare = bareG = null;
       },
-      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.34 : 0.72, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
+      duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.24 : 0.5, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
       get out() { return fx; },
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
@@ -223,6 +223,27 @@ var KOE = (() => {
     const load = k => {
       if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => (bufs.delete(k), null)));
       return bufs.get(k);
+    };
+    // 台詞の何文字目を、いつ話すか（秒）：声の中の長い切れ目を「、。」に当てはめて、あいだは等分する
+    const HALT = /[、。？！…\s]+/g, maps = new WeakMap();
+    const beats = (raw, buf, sec) => {
+      if (buf && maps.has(buf)) return maps.get(buf);
+      const s = raw.slice(2), cut = [...s.matchAll(HALT)].map(m => [m.index, m.index + m[0].length]).filter(c => c[0] > 0 && c[1] < s.length);
+      // [文字, 秒]。声がないときは、「、。」を7文字ぶんの間とみなす
+      let pts = [[0, 0]], z0 = 0, i0 = 0;
+      for (const c of cut) { z0 += c[0] - i0; pts.push([c[0], z0]); z0 += 7; i0 = c[1]; pts.push([i0, z0]); }
+      z0 += s.length - i0; pts.push([s.length, z0]); for (const q of pts) q[1] *= (sec || 1) / z0;
+      if (buf) {
+        const d = buf.getChannelData(0), n = Math.round(buf.sampleRate / 100), lv = [];
+        for (let i = 0; i + n <= d.length; i += n) { let v = 0; for (let k = 0; k < n; k += 2) v += d[i + k] ** 2; lv.push(Math.sqrt(v / (n / 2))); }
+        const th = Math.max(...lv) * 0.03, on = i => lv[i] > th, a = lv.findIndex((_, i) => on(i)); let z = lv.length - 1; while (z > a && !on(z)) z--;
+        const gaps = []; for (let i = a, q = -1; i <= z; i++) { if (!on(i)) { if (q < 0) q = i; } else if (q >= 0) { gaps.push([q / 100, i / 100]); q = -1; } }
+        const got = gaps.sort((x, y) => y[1] - y[0] - x[1] + x[0]).slice(0, cut.length).sort((x, y) => x[0] - y[0]);
+        pts = [[0, a / 100], ...(got.length === cut.length ? cut.flatMap((c, i) => [[c[0], got[i][0]], [c[1], got[i][1]]]) : []), [s.length, z / 100]];
+      }
+      const f = i => { let k = 1; while (k < pts.length - 1 && pts[k][0] < i) k++; const [a, b] = [pts[k - 1], pts[k]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (i - a[0]) / Math.max(1, b[0] - a[0]))); };
+      if (buf) maps.set(buf, f);
+      return f;
     };
     const stop = () => { turn++; if (now) { try { now.stop(); } catch {} now = null; SND.duck(1); } };
     return {
@@ -267,7 +288,7 @@ var KOE = (() => {
         return Math.min(1, Math.sqrt(v / 300) * 6);
       },
       // 案内の声の波と、台詞のどこを話しているか（annai.js）。声を切っているときは、字の長さだけ、口を動かす
-      hum(raw) { hum = { raw, at: performance.now(), sec: raw.length * 0.13 }; },
+      hum(raw) { hum = { raw, at: performance.now(), sec: (raw.length + (window.Annai?.words(raw) ? 6 * (raw.slice(2, -1).match(HALT) || []).length : 0)) * 0.13 }; },
       wave() {
         const w = new Float32Array(64);
         if (now && said[0] === "千") {
@@ -276,13 +297,13 @@ var KOE = (() => {
           if (at < 0) return null;
           let v = 0;
           for (let k = 0; k < 64; k++) { w[k] = (d[i + k * 9] || 0) * 3.2 * Math.sin(((k + 0.5) / 64) * Math.PI); v += (d[i + k * 14] || 0) ** 2; }
-          return { raw: said, at, dur: now.buffer.duration, level: Math.min(1, Math.sqrt(v / 64) * 5), wave: w };
+          return { raw: said, at, dur: now.buffer.duration, when: beats(said, now.buffer), level: Math.min(1, Math.sqrt(v / 64) * 5), wave: w };
         }
         const t = hum ? (performance.now() - hum.at) / 1000 : 1e9;
         if (!hum || t > hum.sec) return null;
         const l = 0.3 + 0.5 * Math.abs(Math.sin(t * 10.5)) * Math.abs(Math.sin(t * 2.4 + 1));
         for (let k = 0; k < 64; k++) w[k] = l * Math.sin(k * 0.9 + t * 60) * Math.sin(k * 0.31 + t * 9) * Math.sin(((k + 0.5) / 64) * Math.PI);
-        return { raw: hum.raw, at: t, dur: hum.sec, level: l, wave: w };
+        return { raw: hum.raw, at: t, dur: hum.sec, when: beats(hum.raw, null, hum.sec), level: l, wave: w };
       },
       toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) stop(); return on; },
     };
@@ -367,7 +388,7 @@ var KOE = (() => {
     m.append(p);
     return [m, p];
   }
-  function talk(v, who, text) {
+  function talk(v, who, text, sync) {
     const [m, p] = bubble(v, who, text), box = $("talk");
     for (const x of box.children) x.classList.add("past");
     box.append(m);
@@ -389,6 +410,22 @@ var KOE = (() => {
     if (v === "shisho" || v === "me") SND.send(v === "shisho" ? "s" : "m", !/[^、。,.\s…！？!?─]/.test(text));
     window.KOE_LOG?.push([performance.now(), "文字", v, text]);
     const end = performance.now() + t + 60;
+    // 案内が、言葉ごとに機械へ化ける台詞：字も、声と同時に出す（2026/12/30 nitoka「文字に合わせても欲しい」）
+    if (sync) {
+      const bs = [...p.querySelectorAll("b")], t0 = performance.now(); let n = 0, got = false, done = false;
+      for (const b of bs) { b.style.animation = "none"; b.style.animationDelay = "0s"; }
+      const out = k => { for (; n < Math.min(k, bs.length); n++) bs[n].style.animation = ""; if (n >= bs.length) done = true; };
+      const f = () => {
+        if (done || !p.isConnected) return;
+        const w = VO.wave();
+        if (w?.raw === sync) { got = true; let k = n; while (k < bs.length && w.when(k) <= w.at + 0.04) k++; out(k); }
+        else if (w || got || performance.now() - t0 > 1800) return out(bs.length);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+      typing = () => { if (done) return false; out(bs.length); return true; };
+      return;
+    }
     typing = () => {
       if (performance.now() >= end) return false;
       p.querySelectorAll("b").forEach(b => { b.style.animation = "none"; b.style.opacity = 1; });
@@ -453,7 +490,7 @@ var KOE = (() => {
     // 前の効果音が落ちてから（声なら、鳴り終わりかけてから）話し始める。急ぐ人は、さわれば待たない
     const left = SND.left(voiced);
     if (left > 60) await hold(left, 250);
-    talk(v, who, text);
+    talk(v, who, text, !FAST && raw[0] === "千" && AN?.on && window.Annai.words(raw) ? raw : null);
     if (voiced) VO.play(raw);
     else if (raw[0] === "千") VO.hum(raw);
     if (!D.device && !CROWD.on) AN?.beside(raw);
@@ -1039,8 +1076,16 @@ var KOE = (() => {
       if (s.spot) await spot();
       if (s.fin) await fin(s.fin);
       if (s.file && !S.files.includes(s.file)) { S.files.push(s.file); S.lastFile = s.file; SND.play("add"); tray(); }
-      if (s.an === "wake" && AN) SND.play("okiru");
-      if (s.an) s.an === "wake" ? AN?.wake() : AN?.show(...[].concat(s.an)); // 案内の姿（annai.js）
+      if (s.an === "wake") { // 案内の登場（annai.js の UP）。さわれば、板が開くところへ
+        deck.classList.add("hide");
+        if (AN) SND.play("toujou");
+        AN?.wake({ first: true });
+        await hold(2300, 600);
+        if (AN?.rise()) { SND.fade(0.15); SND.play("toujou", AN.UP.open); }
+        await wait(2150);
+        deck.classList.remove("hide");
+      } else if (s.an === "rally") AN?.rally();
+      else if (s.an) AN?.show(...[].concat(s.an)); // 案内の姿
       if (s.eat) { // みんなの「次の一言」を、案内が食べる。さわれば、急ぐ
         deck.classList.add("hide");
         if (AN?.on) { const T = AN.T; SND.play("annai"); await hold(T.suck * 1000, 700); if (CROWD.hurry()) { SND.fade(0.2); SND.play("annai", T.suck); } await wait((T.land - T.suck) * 1000 + 450); } else await wait(4300);
@@ -1128,15 +1173,14 @@ var KOE = (() => {
     el.classList.add("off31");
     await wait(1100);
   }
-  // 案内（千里眼の声）の姿：ドットの表示器（annai.js）。読み込んだ数は、下に出す
+  // 案内（千里眼の声）の姿：ドットの表示器（annai.js）
   const AN = typeof Annai === "undefined" ? null : (() => {
     let a = null, made = false, idle = 0;
-    const box = $("eaten"), b = box.querySelector("b");
-    const get = () => { if (!made) { made = true; a = Annai($("an"), { voice: () => VO.wave(), count: n => { box.classList.toggle("on", n > 0); if (n) b.textContent = n.toLocaleString("en-US"); } }); } return a; };
+    const get = () => { if (!made) { made = true; a = Annai($("an"), { voice: () => VO.wave() }); } return a; };
     return {
-      T: { words: 0.7, suck: 4.55, land: 5.4 },
+      get T() { return a.T; }, get UP() { return a.UP; },
       wake(o) { if (!FAST) get()?.wake(o); },
-      eat: h => get()?.eat(h), hurry: () => a?.hurry(), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
+      eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), show: (...x) => a?.on && a.show(...x), hear: x => a?.on && a.hear(x), leave: () => a?.leave(),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
       beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && ++idle >= 2) a.leave(); },
@@ -1285,22 +1329,17 @@ var KOE = (() => {
     await wait(400);
     deck.classList.remove("hide");
   }
-  // 幕の変わり目：幕の名前を出す（2026/12/27 nitoka が斜めの帯に「オレンジのが斜めにかかったんだけど。あれなに？？」→ 帯をやめて、章の題だと分かる形に）
-  async function card({ no, title, sub }, mid) {
+  // 幕の変わり目：すっと暗くなって、次が始まるだけ。題も音も出さない（2026/12/30 nitoka「「二つのコーヒー」どーんとかいらんと思う。ああいうの消して欲しい。」）
+  async function dusk(mid) {
     deck.classList.add("hide");
     VO.stop();
     mode("wait");
     $("talk").innerHTML = "";
-    $("card").querySelector("small").textContent = sub ?? `第${no}幕`;
-    $("card").querySelector("b").textContent = title;
-    const hit = SFX.hitOf("card"); // 題の字は、一打といっしょに出る
-    $("card").style.setProperty("--hit", hit + "s");
-    $("card").classList.add("on");
-    SND.play("card");
-    await wait(600 + hit * 1000);
+    $("dusk").classList.add("on");
+    await wait(550);
     await mid?.();
-    await wait(1300);
-    $("card").classList.remove("on");
+    await wait(250);
+    $("dusk").classList.remove("on");
     await wait(450);
     deck.classList.remove("hide");
   }
@@ -1362,7 +1401,7 @@ var KOE = (() => {
       link(LINK);
       S.act = a;
       save(c, a);
-      await card({ no: act.no, title: act.title, sub: act.sub ?? (a === from || a === 0 ? `${D.name || ""}　第${act.no}幕`.trim() : undefined) }, a === from ? async () => {
+      await dusk(a === from ? async () => {
         await ready;
         SLICE.show(1);
         SLICE.top(0.2);

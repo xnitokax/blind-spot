@@ -18,22 +18,24 @@ var Annai = (() => {
     "なんでもない", "もう着く", "先に食べてて", "ここだけの話", "そんなつもりじゃ", "ちょっと待って", "好きにすれば", "おかわり",
     "お母さんには内緒", "あと5分だけ", "どっちでもいい", "うちは結構です", "聞いてるよ", "またいつか", "ありがとう", "ただいま",
   ];
-  // 台詞ごとのしぐさ：[声のどこで（0〜1）, 何に化けるか, 表情や中身, 動き]
+  // 台詞ごとのしぐさ：[声のどこで（0〜1）か、どの言葉で（字）, 何に化けるか, 表情や中身, 動き]
+  //   言葉で書いた台詞は、字も声と同時に出る（koe.js の talk）
   const ACT = [
     ["すごく、身近", [0, "face", "smile"], [0.55, "face", "happy"], [0.9, "face", "wink"]],
     ["持ってますよ。いま", [0, "face", "smile"], [0.3, "mouth"], [0.97, "face", "smug", "tilt"]],
-    ["駅のカメラ、", [0, "lens"], [0.115, "regi"], [0.21, "ken", "眠れない　理由"], [0.4, "face", "smile"], [0.74, "face", "think"], [0.9, "face", "smug"]],
-    ["つまり、人格を", [0, "beat"], [0.8, "face", "calm"]],
+    ["駅のカメラ、", [0, "lens"], ["買い物", "regi"], ["夜中", "ken", "眠れない"]],
+    ["その人の全部", [0, "face", "smile"], ["次に", "face", "think"], ["分かります", "face", "smug"]],
+    ["つまり、人格を", [0, "beat"], ["人格", "beat", "go"]],
     ["そう言うと", [0, "face", "smug", "nod"], [0.45, "sign", "予測どおり　「AIに人格は宿らない。」"]],
     ["はい。この国の", [0, "face", "smile", "nod"], [0.5, "face", "proud"]],
     ["申し遅れました", [0, "face", "calm", "bow"]],
     ["聞かれたら", [0, "face", "read"], [0.8, "face", "happy"]],
-    ["それは、書いて", [0, "face", "away"]],
+    ["それは、書いて", [0, "face", "lupe"]],
     ["人格の写しなら", [0, "face", "smile"], [0.5, "face", "ask", "tilt"]],
     ["つきますよ。本人", [0, "face", "smile"], [0.3, "face", "hide"], [0.92, "face", "peek"]],
     ["本当のことを突き", [0, "face", "wide"], [0.42, "face", "calm", "nod"], [0.75, "face", "smile"]],
-    ["AIですよ。", [0, "face", "proud"], [0.5, "beat"], [0.95, "face", "wink"]],
-    ["1億2千万人", [0, "wave", 9], [0.85, "face", "proud"]],
+    ["AIですよ。", [0, "beat"], ["よく", "beat", "go"]],
+    ["1億2千万人", [0, "mimi"], [0.9, "mimi", undefined, "nod"]],
     ["はい。じゃあ", [0, "face", "happy", "nod"], [0.4, "face", "look"]],
     ["消されてる", [0, "face", "sad"], [0.62, "face", "blank"]],
     ["望月 透ですね", [0, "face", "smile", "nod"], [0.55, "face", "wink"]],
@@ -53,7 +55,7 @@ var Annai = (() => {
     ["あなたが来てくれ", [0, "face", "mochizuki"]],
     ["止めてほしいって", [0, "face", "away"]],
     ["みなさんに。", [0, "face", "proud"], [0.35, "wave", 9]],
-    ["そうなんです。1", [0, "regi", "-1200"], [0.55, "regi", "1"], [0.95, "face", "smile"]],
+    ["そうなんです。1", ["1,200件", "regi", "-1200"], ["1件だけ", "regi", "1"]],
     ["23時58分でした", [0, "sign", "9/11 23:58"], [0.6, "face", "smile"]],
     ["どうしてでしょう", [0, "face", "ask", "tilt"]],
     ["今の、書いて", [0, "face", "read"]],
@@ -68,12 +70,14 @@ var Annai = (() => {
     ["見えない。", [0, "face", "blind"]],
     ["そこだけ、見え", [0, "face", "blind2"]],
   ];
-  const T = { words: 0.7, suck: 4.55, land: 5.4 }; // 群れの場面の時刻（秒）。効果音（tools/beat/annai_sfx.py）も、これに合わせる
-  const TIMES = (() => { const a = []; let t = T.words, d = 0.5; while (a.length < 640) { a.push(t); t += d; d *= d > 0.022 ? 0.835 : 0.981; } return a; })();
+  const T = { words: 0.7, suck: 5.9, land: 6.75 }; // 群れの場面の時刻（秒）。効果音（tools/beat/annai_sfx.py）も、これに合わせる
+  const TIMES = (() => { const a = []; let t = T.words, d = 0.5; while (a.length < 640) { a.push(t); t += d; d *= d > 0.022 ? 0.887 : 0.981; } return a; })();
+  // 登場（秒）：光が一粒だけ灯って、きょろきょろする → 横に線が走る → 板が開く → 目をさます（2026/12/30 nitoka「AIの登場の時もうちょいなんかあったらいいかもね」）。効果音は tools/beat/toujou_sfx.py
+  const UP = { spot: 0.25, line: 1.72, open: 2.42, eye: 3.05, wide: 3.4, smile: 3.95 };
   const N = 1760, NW = 640;
   // 機械の形：横・縦のドットの数、間、かどの丸み（ドット）
   const DEV = {
-    face: [48, 30, 6.7, 9], mouth: [56, 30, 5.9, 14], sign: [84, 20, 4.05, 2], ken: [84, 18, 4.05, 9], regi: [56, 26, 5.6, 3], beat: [64, 27, 5.1, 4], wave: [64, 26, 5.2, 12], pong: [56, 30, 5.7, 3], lens: [46, 46, 5.0, 23, 1],
+    face: [48, 30, 6.7, 9], mouth: [56, 30, 5.9, 14], sign: [84, 20, 4.05, 2], ken: [84, 18, 4.05, 9], regi: [56, 26, 5.6, 3], beat: [64, 27, 5.1, 4], wave: [64, 26, 5.2, 12], pong: [56, 30, 5.7, 3], lens: [46, 46, 5.0, 23, 1], mimi: [32, 23, 5.75, 8],
   };
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   const rnd = s => { const x = Math.sin(s * 91.7 + 1.3) * 43758.5453; return x - Math.floor(x); };
@@ -81,11 +85,13 @@ var Annai = (() => {
   const mm = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(r => a[r] * b[c * 3] + a[r + 3] * b[c * 3 + 1] + a[r + 6] * b[c * 3 + 2]));
 
   // ---- 表情。目：w h 幅と高さ（半分）・open 開き・arc 笑った目・lid 上まぶた・sl まぶたの傾き・x y 視線　口：mw 幅・mc 上がりぐあい・mo 開き・mx 左右のずれ　extra 飾り ----
-  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0, hole: 0, ando: 0, yama: 0, shio: 0, mochi: 0 };
+  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0, hole: 0, lupe: 0, rally: 0, ando: 0, yama: 0, shio: 0, mochi: 0 };
   const FACE = {
     smile: {}, happy: { arc: 1, mw: 7.5, mc: 3.6, ch: 1 }, wink: { r: 0.08, mw: 7, mc: 3, mx: 1.5, ch: 0.5 }, smug: { lid: 0.44, sl: -0.03, mw: 5.5, mc: 2, mx: 3.5 }, proud: { arc: 1, mw: 5, mc: 2.4, y: -2 },
     calm: { l: 0.09, r: 0.09, mw: 4.5, mc: 1.2 }, wide: { w: 5, h: 7, mw: 2.6, mc: 0, mo: 3 }, think: { x: 4, y: -4, mw: 3, mc: -0.4, mx: 3, h: 5 }, read: { h: 4.6, y: 1.5, mw: 4, mc: 1 }, away: { x: -7, y: -2.5, h: 4.6, mw: 1.7, mc: 0, mo: 1.5, mx: -7, sw: 1 },
     ask: { x: -4, h: 6.2, mw: 3.6, mc: 1, q: 1 }, hide: { cover: 1, mw: 4, mc: 1 }, peek: { cover: 0.55, mw: 4, mc: 1.6, h: 6 }, look: { mw: 5, mc: 1.6 }, sad: { lid: 0.34, sl: 0.17, y: 2, mw: 4.2, mc: -2 }, blank: { on: 0.12, mw: 0.1, mc: 0 }, stare: { mw: 3, mc: 0 }, blind: { hole: 6, w: 4.8, h: 6.6, mw: 2.6, mc: -0.6 }, blind2: { hole: 15, w: 4.8, h: 6.6, mw: 2.6, mc: -1.6 },
+    lupe: { lupe: 1, w: 4.3, h: 5.2, mw: 2.6, mc: 0.3, mo: 1.1 }, // 虫めがねで、書いてある所をさがす（2026/12/30 nitoka「ここは虫眼鏡かな！」）
+    rally: { rally: 1, w: 4.4, h: 6, mw: 2.8, mc: 0.6, mo: 0.9 }, // 師匠と自分の言い合いを、テニスのラリーみたいに目で追う（2026/12/30 nitoka「ここラリーを見てるから、テニスのラリーみたいに見るとか？」）
     // 人の顔まね
     ando: { ando: 1, w: 3.9, h: 4.8, lid: 0.16, sl: -0.03, mw: 3.8, mc: 2 }, yamaguchi: { yama: 1, w: 3.8, h: 3.6, mw: 6, mc: 1 }, shiori: { shio: 1, w: 4.3, h: 6, mw: 3.4, mc: 1.3 }, mochizuki: { mochi: 1, w: 3.4, h: 4.2, mw: 4.2, mc: 1.1 },
     sleepy: { l: 0.3, r: 0.22, mw: 2.6, mc: 0, y: 2 },
@@ -157,14 +163,14 @@ var Annai = (() => {
     o = vec4(col * t, t * 0.9);
   }`;
 
-  return (cv, o = {}) => {
+  const make = (cv, o = {}) => {
     const gl = cv.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
     if (!gl) return null;
     const FONT = "'M PLUS 1 Code', 'M PLUS Rounded 1c', sans-serif";
     let P = null, buf = null, vaoD, vaoW, vaoP, tex = null, ok = false, raf = 0, on = false, G = null, t0 = 0;
     // いまの様子
     let dev = "face", arg = null, devAt = 0, prev = [48, 30, 6.7, 9], E = { ...E0 }, goal = { ...E0 }, name = "smile", cur = null, step = 0, ate = -1, born = 0, gone = 0, fly = 1, level = 0, soft = 0, wave = new Float32Array(64), seen = 0;
-    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, mini = false;
+    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, mini = false, up = -1, upStep = 0, lupeAt = 0, rally = null, ball = [0, 0], pulse = 1e9;
     const L = new Float32Array(N * 2), A = new Float32Array(N * 3), B = new Float32Array(N * 4), S = Float32Array.from({ length: N }, (_, i) => rnd(i + 0.37));
     const lay = {}, bmp = new Float32Array(48 * 48 * 2), strips = {};
     const TIE = []; for (let x = -8; x <= 8; x++) for (let y = -3; y <= 3; y++) if ((Math.abs(x) > 1 ? Math.abs(y) <= Math.abs(x) * 0.42 + 0.3 : Math.abs(y) <= 1)) TIE.push([x, y]); // 蝶ネクタイ
@@ -210,6 +216,13 @@ var Annai = (() => {
     cv.addEventListener("webglcontextlost", e => { e.preventDefault(); ok = false; tex = null; });
     cv.addEventListener("webglcontextrestored", () => { try { setup(); size_(); put(dev, true); } catch {} });
 
+    // 冠（聖徳太子のような）：下から、ふち・本体・後ろの高い所
+    const crown = (x, y) => {
+      const X = Math.abs(x), net = (Math.floor(x + 40) + y) % 2 ? 0.36 : 0.2; // うすい網
+      if (y >= -14.5) return X < 9 ? 1.05 : 0;
+      const w = y >= -20 ? 8.6 - Math.max(0, -17 - y) ** 2 * 0.22 : 4.2 - Math.max(0, -23.5 - y) ** 2 * 0.24;
+      return y < -26.5 || X > w ? 0 : X > w - 1.1 || y === -26 || (y === -20 && X > 4) ? 0.8 : net;
+    };
     // ---- 機械の形 ----
     function layout(k) {
       if (lay[k]) return lay[k];
@@ -218,6 +231,8 @@ var Annai = (() => {
       else for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = x - (w - 1) / 2, Y = y - (h - 1) / 2, dx = Math.abs(X) - w / 2 + r, dy = Math.abs(Y) - h / 2 + r; if (dx > 0 && dy > 0 && Math.hypot(dx, dy) > r - 0.7) continue; c.push([X, Y]); }
       const main = c.length;
       if (k === "face") for (const [x, y] of TIE) c.push([x, y + h / 2 + 5.2, 1]);
+      // 大きな耳：板を頭に見立てて、上に冠、左右の外に、耳と声のためのドット（光ったときだけ見える）
+      if (k === "mimi") { for (const [x, y] of TIE) c.push([x, y + h / 2 + 5.2, 1]); for (let y = -12; y <= 12; y++) for (let x = 17.5; x < 33; x++) c.push([x, y, 2], [-x, y, 2]); for (let y = -27; y < -12; y++) for (let x = -9.5; x < 10; x++) if (crown(x, y) > 0) c.push([x, y, 3]); }
       c.forEach((d, i) => (d[3] = i));
       const sorted = [...c].sort((a, b) => a[0] * DEV[k][2] + a[1] * 1.3 - b[0] * DEV[k][2] - b[1] * 1.3);
       const map = new Int16Array(N), dup = new Uint8Array(N);
@@ -239,12 +254,19 @@ var Annai = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf[0]); gl.bufferData(gl.ARRAY_BUFFER, A, gl.DYNAMIC_DRAW);
       gl.bindBuffer(gl.ARRAY_BUFFER, buf[1]); gl.bufferData(gl.ARRAY_BUFFER, B, gl.DYNAMIC_DRAW);
     }
+    // 化けたまま待つ長さ（秒）。次の案内の台詞が来たら、そこで替わる
+    const stay = k => ({ sign: 5.5, mimi: 8, beat: 12, ken: 9, regi: 6 })[k] || 2.4;
     function show(k, a, m) {
+      if (k === "beat") pulse = a === "go" ? clock() : 1e9;
+      if (a === "lupe" && name !== "lupe") lupeAt = clock();
       if (k === "face") { name = a || "smile"; goal = { ...E0, tie, ...FACE[name] }; }
-      if (k !== dev || (k !== "face" && a !== arg)) put(k);
+      if (k === "mimi") goal = { ...E0, tie, ...FACE.happy, ch: 0 };
+      if (k !== dev || (k !== "face" && k !== "beat" && a !== arg)) put(k);
       if (k !== "face") arg = a;
       if (m) mv = { k: m, at: clock() };
     }
+    // しぐさの出番か。言葉で書いてあれば、その言葉の少し前から（組みかわるのに 0.4 秒かかる）
+    const due = (x, v) => (typeof x === "number" ? v.at / Math.max(0.1, v.dur) >= x : v.at >= (v.when ? v.when(Math.max(0, v.raw.indexOf(x) - 2)) : 0) - (dev === "beat" ? 0.02 : 0.24));
     const clock = () => performance.now() / 1000 + (me.skew || 0);
 
     // ---- 絵：ドットの明るさ（0〜1.3） ----
@@ -268,12 +290,34 @@ var Annai = (() => {
     const BAR = { a: [0, -6, 2.6, 0.9], g: [0, 0, 2.6, 0.9], d: [0, 6, 2.6, 0.9], f: [-3.6, -3, 0.9, 2.4], b: [3.6, -3, 0.9, 2.4], e: [-3.6, 3, 0.9, 2.4], c: [3.6, 3, 0.9, 2.4] };
     const digit = (x, y, ch) => { let v = 0; for (const k of NUM[ch] || "") { const [a, b, w, h] = BAR[k]; v = Math.max(v, fill(box(x - a, y - b, w, h, 0.8))); } return v; };
 
+    // 虫めがね：右目 → 左目 → 口もと、とのぞいていく。レンズの中は、大きく見える
+    const LENS = 9.3, WAY = [[11, -4], [-11, -4], [0, 5.8]];
+    function lensAt(t) {
+      const s = Math.max(0, t - lupeAt), k = Math.floor(s / 1.05), u = ss(0, 0.5, s - k * 1.05), a = k ? WAY[(k - 1) % 3] : [30, 16], b = WAY[k % 3];
+      return [mix(a[0], b[0], u) + Math.sin(t * 2.7) * 0.7 + 30 * (1 - E.lupe), mix(a[1], b[1], u) + Math.sin(t * 3.9) * 0.6 - Math.sin(u * Math.PI) * 1.5 + 14 * (1 - E.lupe)];
+    }
+    let lens = [0, 0];
+    // ラリーの玉：話した人の側から、弧をかいて、もう一人の側へ。返事が来るまで、そこで小さくはずんで待つ
+    const ballAt = t => { const s = t - rally.at, u = clamp(s / 0.6), w = s - 0.6; return [mix(rally.from, rally.to, u), w < 0 ? mix(rally.y, 5, u) - 15 * Math.sin(u * Math.PI) : 5 - 4.6 * Math.abs(Math.sin(w * 4.4)) * (0.35 + 0.65 * Math.exp(-w * 1.3))]; };
     function faceAt(x, y, t) {
+      if (E.rally > 0.03 && rally && y < 18) {
+        const k = 1 - 0.3 * E.rally; // 顔をひと回り小さくして、玉の通り道をあける
+        let v = face(x / k, (y - 4.4 * E.rally) / k, t) * clamp(Math.hypot(x - ball[0], y - ball[1]) - 2.2);
+        for (let i = 3; i > 0; i--) { const b = ballAt(t - i * 0.035); v = Math.max(v, (0.62 - i * 0.14) * E.rally * fill(Math.hypot(x - b[0], y - b[1]) - 1.5)); }
+        return Math.max(v, 1.25 * E.rally * fill(Math.hypot(x - ball[0], y - ball[1]) - 1.7));
+      }
+      if (E.lupe < 0.03 || y > 18) return face(x, y, t);
+      const X = x - lens[0], Y = y - lens[1], d = Math.hypot(X, Y), a = (X + Y) * 0.7071, b = (X - Y) * 0.7071;
+      if (d < LENS - 0.6) return Math.max(face(lens[0] + X / 1.75, lens[1] + Y / 1.75, t), 0.05, 0.5 * fill(Math.abs(d - LENS + 2.6) - 0.5) * (X < -2 && Y < -2 ? 1 : 0));
+      const stick = fill(box(a - LENS - 5.4, b, 4.6, 1.5, 1));
+      return Math.max(fill(Math.abs(d - LENS) - 0.75) * 1.15, stick * 0.7, d > LENS + 2.2 && stick < 0.1 && !(a > LENS && Math.abs(b) < 3) ? face(x, y, t) : 0);
+    }
+    function face(x, y, t) {
       if (y > 18) return E.tie * (Math.abs(x) < 2 ? 1.05 : 0.66); // 蝶ネクタイ
       const gx = E.x + gaze[0], gy = E.y + gaze[1];
       let v = 0;
       for (const s of [-1, 1]) {
-        const X = x - s * 11 - gx, Y = y + 4 - gy, op = (s < 0 ? E.l : E.r) * (1 - blink);
+        const X = x - s * 11 - gx, Y = y + 4 - gy, op = (s < 0 ? E.l : E.r) * (1 - blink) * (1 - 0.5 * E.lupe * ss(5, 11, Math.abs(lens[0] - s * 11)));
         const h = Math.max(0.75, E.h * op);
         let e = fill(box(X, Y, E.w, h, Math.min(E.w, h, 3.4)));
         const lid = -E.h + E.lid * E.h * 2 + E.sl * X * s * 2.2;
@@ -305,6 +349,16 @@ var Annai = (() => {
     }
     // 声の波（64こ）のまんなか寄りを、横の位置で読む
     const waveAt = (a, u) => { const i = clamp(u, 0, 0.999) * 63, k = Math.floor(i); return mix(a[k], a[Math.min(63, k + 1)], i - k); };
+    // 耳に入っていく声：片耳に五人ずつ。小さな波になって、いろいろな向きから
+    let koe = [];
+    function koeAt(t) {
+      koe = [];
+      if (t - devAt < 0.55) return;
+      for (let i = 0; i < 10; i++) {
+        const s = i % 2 ? 1 : -1, z = t * 0.75 + i * 0.1 + rnd(i) * 0.05, u = (z % 1) ** 1.4, y0 = (((((i >> 1) + Math.floor(z)) * 2) % 5) - 2) * 5;
+        for (let j = 0; j < 9; j++) { const q = 19 * (1 - u) + j * 0.9, k = Math.min(1, q / 12); koe.push(s * (20.5 + q), y0 * k + Math.sin(t * 15 - j * 1.1 + i * 2) * 1.7 * ss(1, 6, q) * Math.sin(((j + 0.5) / 9) * Math.PI), 1.2 * ss(0.2, 1.6, q)); }
+      }
+    }
     const PIC = {
       face: faceAt,
       mouth(x, y, t) { // 画面いっぱいの口
@@ -327,7 +381,7 @@ var Annai = (() => {
       },
       regi(x, y, t) { // レジ：数字が回って、止まる
         const s = clock() - devAt, neg = arg?.[0] === "-", num = (arg ? arg.replace("-", "") : "1284").padStart(4, " "); let v = 0;
-        for (let i = 0; i < 4; i++) { if (num[i] === " ") continue; const run = s < 0.5 + i * 0.12, ch = run ? String(Math.floor(t * 30 + i * 3) % 10) : num[i]; v = Math.max(v, digit(x - (-9 + i * 11 + (i ? 1 : -1.5)), y + 1, ch) * (run ? 0.7 : 1.1)); }
+        for (let i = 0; i < 4; i++) { if (num[i] === " ") continue; const run = s < 0.42 + i * 0.08, ch = run ? String(Math.floor(t * 30 + i * 3) % 10) : num[i]; v = Math.max(v, digit(x - (-10 + i * 10.8 + (i ? 1 : -1.5)), y + 1, ch) * (run ? 0.7 : 1.1)); }
         const X = x + 21.5, Y = y + 1; // ￥
         if (neg) v = Math.max(v, fill(box(X, Y, 2.8, 0.9, 0.6)));
         if (!arg) v = Math.max(v, Y < 0 ? fill(Math.abs(Math.abs(X) - (-Y) * 0.62) - 0.85) * (Y > -7 ? 1 : 0) : fill(Math.abs(X) - 0.7) * (Y < 7 ? 1 : 0), fill(box(X, Y - 1.4, 3.4, 0.55, 0.4)), fill(box(X, Y - 4, 3.4, 0.55, 0.4)));
@@ -350,9 +404,24 @@ var Annai = (() => {
       beat(x, y, t) { // 心電図：平らな線が、言葉といっしょに打ちはじめる
         const s = clock() - devAt, head = ((s * 46) % 74) - 37, age = (head - x + 74) % 74, at = s - age / 46;
         if (age > 62 || at < 0) return Math.abs(y - 3) < 0.6 ? 0.1 : 0;
-        const p = (at % 0.86) / 0.86, amp = ss(0.25, 0.5, at), h = amp * (-3 * Math.exp(-(((p - 0.2) / 0.05) ** 2)) + 3 * Math.exp(-(((p - 0.36) / 0.022) ** 2)) - 14 * Math.exp(-(((p - 0.42) / 0.026) ** 2)) + 6 * Math.exp(-(((p - 0.48) / 0.024) ** 2)) - 3.6 * Math.exp(-(((p - 0.68) / 0.07) ** 2)));
+        const q = at - (pulse - devAt) + 0.3, p = (q % 0.86) / 0.86, amp = q > 0 ? 1 : 0, h = amp * (-3 * Math.exp(-(((p - 0.2) / 0.05) ** 2)) + 3 * Math.exp(-(((p - 0.36) / 0.022) ** 2)) - 14 * Math.exp(-(((p - 0.42) / 0.026) ** 2)) + 6 * Math.exp(-(((p - 0.48) / 0.024) ** 2)) - 3.6 * Math.exp(-(((p - 0.68) / 0.07) ** 2)));
         const slope = 1 + Math.min(7, Math.abs(h) * 0.5) * (p > 0.33 && p < 0.52 ? 1 : 0.1), v = clamp(1.4 - Math.abs(y - 3 - h) / slope);
         return v * (0.25 + 1.05 * (1 - age / 62)) + (age < 1.5 ? 0.5 * v : 0);
+      },
+      // 大きな耳：十人の話を、いっぺんに聞く（2026/12/30 nitoka「耳かなあ。聖徳太子みたいな感じで？」「聖徳太子っぽい頭のやつつけると可愛いかな？」）
+      mimi(x, y, t) {
+        const X = Math.abs(x);
+        if (y < -12.2) return crown(x, y);
+        if (y > 13 && X < 10) return E.tie * (X < 2 ? 1.05 : 0.66);
+        if (X < 17) { // 顔と、ひげ（あごひげは、口が開くと下がる）
+          const k = 0.72, v = face(x / k, (y + 1.6) / k, t), b = y - 8.6 - level * 2.6;
+          return Math.max(v, X > 1.2 && X < 6.6 ? 0.55 * fill(Math.abs(y - 1.6 - (X - 1.2) * 0.26) - 0.42) : 0, 0.55 * fill(box(x, b - 1, 1.5 - b * 0.4, 1.6, 0.5)));
+        }
+        // 耳
+        const u = clamp((t - devAt - 0.3) / 0.45), g = (1 - (1 - u) ** 3 + 0.28 * Math.sin(u * Math.PI)) * (1 + 0.035 * Math.sin(t * 13 + (x > 0 ? 1.6 : 0))), a = (X - 17) / g, b = y / g, w = 4.5 - 1.5 * ss(-1, 9, b), d = Math.hypot((a - 4) / w, b / 8.6) - 1, e = Math.hypot((a - 3) / (w - 2), (b + 1) / 5.2) - 1;
+        let v = u ? Math.max(1.1 * fill(Math.abs(d) * w - 0.75), 0.6 * fill(Math.abs(e) * (w - 2) - 0.4) * (a > 2 ? 1 : 0), d < 0 ? 0.13 : 0) : 0;
+        for (let i = 0; i < koe.length; i += 3) { const p = x - koe[i], q = y - koe[i + 1]; if (p < 1.5 && p > -1.5 && q < 1.5 && q > -1.5) v = Math.max(v, koe[i + 2] * fill(Math.hypot(p, q) - 0.7)); }
+        return v;
       },
       wave(x, y, t) { // 声の波。arg 本ぶん重ねる
         let v = 0; const n = arg || 1, u = x / 64 + 0.5;
@@ -403,25 +472,30 @@ var Annai = (() => {
       if (v?.wave) for (let i = 0; i < 64; i++) { trail[i] += (wave[i] - trail[i]) * f(9); wave[i] = v.wave[i]; }
       const eating = ate >= 0 ? t - ate : -1;
       // 台詞に合わせて、しぐさを進める
-      if (v?.raw && v.raw !== cur?.raw) { cur = { raw: v.raw, list: (ACT.find(a => v.raw.slice(2).startsWith(a[0])) || [0, [0, "face", "smile"]]).slice(1) }; step = 0; quiet = 0; if (mv.k === "bow") mv.at = Math.min(mv.at, t - 2.1); }
-      if (!v?.raw) { if (cur) { cur.done = true; } } else if (cur) while (step < cur.list.length && v.at / Math.max(0.1, v.dur) >= cur.list[step][0]) { const [, k, a, m] = cur.list[step++]; show(k, a, m); }
-      if (cur?.done) { while (step < cur.list.length) { const [, k, a, m] = cur.list[step++]; if (step === cur.list.length) show(k, a, m); } if (dev !== "face" && t - devAt > (dev === "sign" ? 5.5 : 2.4)) show("face", "smile"); cur = null; }
-      if (!cur && dev !== "face" && dev !== "pong" && t - devAt > 6.5) show("face", "smile");
+      if (v?.raw && v.raw !== cur?.raw) { cur = { raw: v.raw, list: (ACT.find(a => v.raw.slice(2).startsWith(a[0])) || [0, [0, "face", "smile"]]).slice(1) }; step = 0; quiet = 0; rally = null; if (mv.k === "bow") mv.at = Math.min(mv.at, t - 2.1); }
+      if (!v?.raw) { if (cur) { cur.done = true; } } else if (cur) while (step < cur.list.length && due(cur.list[step][0], v)) { const [, k, a, m] = cur.list[step++]; show(k, a, m); }
+      if (cur?.done) { while (step < cur.list.length) { const [, k, a, m] = cur.list[step++]; if (step === cur.list.length) show(k, a, m); } if (dev !== "face" && t - Math.max(devAt, dev === "beat" && pulse < 1e8 ? pulse : 0) > stay(dev)) show("face", "smile"); cur = null; }
+      if (!cur && dev !== "face" && dev !== "pong" && t - devAt > Math.max(6.5, stay(dev) + 2)) show("face", "smile");
       // だれも話さないと、ひとり遊び → うとうと
       quiet = lv > 0.02 || eating >= 0 ? 0 : quiet + dt;
-      if (!cur && !o.still) { if (!mini && quiet > 9 && quiet < 9.2 && dev === "face" && E.hole < 0.5) show("pong"); if (quiet > 16 && dev === "pong") show("face", "sleepy"); if (quiet > 21) { quiet = 3; show("face", "wide"); setTimeout(() => name === "wide" && !cur && show("face", "smile"), 500); } }
+      if (!cur && !o.still && name !== "rally") { if (!mini && quiet > 9 && quiet < 9.2 && dev === "face" && E.hole < 0.5) show("pong"); if (quiet > 16 && dev === "pong") show("face", "sleepy"); if (quiet > 21) { quiet = 3; show("face", "wide"); setTimeout(() => name === "wide" && !cur && show("face", "smile"), 500); } }
+      // 登場：目をさます
+      if (up >= 0) { const s = t - up, W = [[UP.eye, "sleepy"], [UP.wide, "wide"], [UP.smile, "smile", "nod"]]; while (upStep < 3 && s >= W[upStep][0]) { const w = W[upStep++]; if (!cur) show("face", w[1], w[2]); } if (upStep > 2 && s > 5) up = -1; }
       // 表情
       for (const k in E0) E[k] += (goal[k] - E[k]) * f(k === "cover" ? 9 : k === "hole" ? 1.5 : 15);
-      E.tie += ((dev === "face" ? tie : 0) - E.tie) * f(6);
+      E.tie += ((dev === "face" || dev === "mimi" ? tie : 0) - E.tie) * f(6);
       if (t > gazeAt) { gazeTo = look ? [look[0] * 4.5, look[1] * 2.5] : [(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6]; gazeAt = t + 0.9 + Math.random() * 2; }
       if (name === "read") gazeTo = [((t * 0.8) % 1) * 9 - 4.5, 0];
+      if (dev === "mimi") koeAt(t);
+      if (E.lupe > 0.02) { lens = lensAt(t); if (name === "lupe") gazeTo = [Math.sin(t * 6.5) * 1.5, 0]; }
+      if (name === "rally" && rally) { ball = ballAt(t); gazeTo = [ball[0] * 0.26, clamp(ball[1] * 0.3, -3.4, 1.4)]; gazeAt = t + 0.3; }
       if (name === "look") gazeTo = [Math.sin(t * 3.4) * 6.5, 1];
       for (const i of [0, 1]) gaze[i] += (gazeTo[i] - gaze[i]) * f(20);
       if (t > blinkAt) { const k = (t - blinkAt) / 0.17; blink = k < 1 ? Math.sin(k * Math.PI) : 0; if (k >= 1) blinkAt = t + (Math.random() < 0.2 ? 0.08 : 1.8 + Math.random() * 3); } else blink = 0;
       // 体のかわりに、板ごと動く：息・うなずき・かしげる・お辞儀
       const m = t - mv.at, nod = mv.k === "nod" && m < 0.8 ? Math.sin(clamp(m / 0.8) * Math.PI * 2) * 0.2 * (1 - m / 0.9) : 0, tilt = mv.k === "tilt" ? ss(0, 0.3, m) * (1 - ss(1.6, 2.2, m)) * 0.16 : 0;
       const bow = mv.k === "bow" ? ss(0.1, 1.0, m) * (1 - ss(2.1, 3.3, m)) : 0, back = mv.k === "bow" ? Math.sin(clamp(m / 0.34) * Math.PI) * 0.16 : 0;
-      const pitch = Math.sin(t * 1.1) * 0.03 + nod - back + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + (look ? look[0] * 0.13 : 0), roll = Math.sin(t * 0.63) * 0.016 + tilt;
+      const pitch = Math.sin(t * 1.1) * 0.03 + nod - back + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + lens[0] * 0.008 * E.lupe + mix(look ? look[0] * 0.13 : 0, gaze[0] * 0.066, E.rally), roll = Math.sin(t * 0.63) * 0.016 + tilt;
       const R = mm(rot([0, 0, 1], roll), mm(rot([0, 1, 0], yaw), rot([1, 0, 0], -pitch)));
       // 出てくる・散る・言葉を食べる
       let far = born ? 1 - ss(0, 1.1, t - born) : 0, see = born ? ss(0, 0.5, t - born) : 0, grow = 1, flash = 0;
@@ -432,11 +506,23 @@ var Annai = (() => {
         if (eating > T.land + 1.4) ate = -1;
       }
       if (gone) { far = ss(0, 0.9, t - gone) * 0.9; see = 1 - ss(0.1, 0.9, t - gone); if (t - gone > 1) return me.stop(); }
+      // 登場：はじめは、一粒の光だけ。大きく近くにいて、引いていく
+      const s = up >= 0 ? t - up : 99, wok = s - UP.open;
+      let px = 0, py = 0, lit = 0, run = 0;
+      if (wok < 0) {
+        px = -7 * ss(0.78, 0.92, s) + 14 * ss(1.1, 1.26, s) - 7 * ss(1.44, 1.54, s); py = -2.6 * Math.sin(clamp((s - 1.55) / 0.17) * Math.PI);
+        lit = ss(UP.spot, UP.spot + 0.3, s) * (1 - Math.sin(clamp((s - 0.98) / 0.1) * Math.PI)); run = 26 * clamp((s - UP.line) / (UP.open - UP.line)) ** 4;
+        grow = mix(2.3, 1, clamp((s - 1.2) / (UP.open - 1.2)) ** 3);
+      } else if (wok < 2) { grow = 1 + 0.08 * Math.exp(-wok * 6) * Math.cos(wok * 17); flash = Math.max(flash, 0.5 * Math.exp(-wok * 5)); }
+      if (dev === "beat" && t > pulse) { const p = ((t - pulse + 0.3) % 0.86) / 0.86, k = Math.exp(-(((p - 0.45) / 0.07) ** 2)); grow *= 1 + 0.035 * k; flash += 0.05 * k; } // どくん
       // 明るさ
       const q = layout(dev), pic = PIC[dev], young = clamp((t - devAt - 0.12) / 0.3);
       if (see > 0.01) {
         for (let i = 0; i < q.c.length; i++) { const c = q.c[i]; bmp[i] = pic(c[0], c[1], t); }
-        for (let i = 0; i < N; i++) { const k = q.map[i], w = c => c; L[i * 2] = bmp[k] * young + flash * (0.5 + 0.5 * S[i]); L[i * 2 + 1] = k >= q.main ? E.tie : 1; if (E.hole > 0.1 && dev === "face") { const c = q.c[k], d = Math.hypot(c[0] - 9, c[1] + 3) + (S[i] - 0.5) * 3 + Math.sin(t * 31 + c[1]) * 0.7 - E.hole; if (d < 0) L[i * 2 + 1] = 0; else if (d < 2.2) L[i * 2] *= 0.35; } }
+        for (let i = 0; i < N; i++) { const k = q.map[i], w = c => c; L[i * 2] = bmp[k] * young + flash * (0.5 + 0.5 * S[i]); L[i * 2 + 1] = k < q.main || q.c[k][2] === 3 ? 1 : q.c[k][2] === 2 ? clamp(bmp[k] * 9) : E.tie; if (E.hole > 0.1 && dev === "face") { const c = q.c[k], d = Math.hypot(c[0] - 9, c[1] + 3) + (S[i] - 0.5) * 3 + Math.sin(t * 31 + c[1]) * 0.7 - E.hole; if (d < 0) L[i * 2 + 1] = 0; else if (d < 2.2) L[i * 2] *= 0.35; } }
+        if (wok < 1.4) for (let i = 0; i < N; i++) { const k = q.map[i], c = q.c[k]; if (k >= q.main) continue;
+          if (wok < 0) { const y = run ? Math.sin(c[0] * 0.5 + t * 27) * 2.2 * Math.min(1, run / 9) * Math.max(0, 1 - (c[0] / 25) ** 2) : 0, v = fill(Math.hypot(Math.max(0, Math.abs(c[0] - px) - run), c[1] - py - y) - 1.15) * lit; L[i * 2] = v * 1.25; L[i * 2 + 1] = clamp(v * 4); }
+          else { L[i * 2] = Math.max(L[i * 2] * ss(0.1, 0.5, wok), 1.15 * Math.exp(-wok * (4.5 + 5 * S[i]))); L[i * 2 + 1] = clamp(17 * (1 - (1 - Math.min(1, wok / 0.24)) ** 3) - Math.abs(c[1]) + 0.5); } }
         gl.bindBuffer(gl.ARRAY_BUFFER, buf[2]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, L);
       }
       gl.viewport(0, 0, cv.width, cv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -444,7 +530,7 @@ var Annai = (() => {
       const d = DEV[dev], k = ss(0, 0.5, t - devAt), Wd = mix(prev[0] * prev[2], d[0] * d[2], k), Hd = mix(prev[1] * prev[2], d[1] * d[2], k), Rd = mix(prev[3] * prev[2], d[3] * d[2], k), sc = G.s * grow * (0.94 + 0.06 * see) * (1 - 0.13 * bow);
       const cam = u => { gl.uniform4f(u.uV, G.w, G.h, G.r, t); gl.uniform4f(u.uO, G.mid, G.y + Math.sin(t * 0.9) * 4 * G.s, sc, 760); gl.uniformMatrix3fv(u.uM, false, R); gl.uniform3f(u.uPv, 0, Hd * 0.5 * clamp(bow * 3), 0); };
       if (see > 0.01) {
-        gl.useProgram(P.plate.p); cam(P.plate.u); gl.uniform4f(P.plate.u.uB, Wd + 16, Hd + 16, Rd + 8, 1); gl.uniform4f(P.plate.u.uC, see * (1 - far) ** 2, soft + flash, 0, 0);
+        gl.useProgram(P.plate.p); cam(P.plate.u); gl.uniform4f(P.plate.u.uB, Wd + 16, Hd + 16, Rd + 8, 1); gl.uniform4f(P.plate.u.uC, see * (1 - far) ** 2 * (wok < 0 ? 0 : ss(0, 0.14, wok)), soft + flash, 0, 0);
         gl.bindVertexArray(vaoP); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.useProgram(P.dot.p); const u = P.dot.u; cam(u); gl.uniform4f(u.uK, t - devAt, prev[2], d[2], far); gl.uniform4f(u.uC, see, 0, 0, 0); gl.uniform1f(u.uMir, 0);
         gl.bindVertexArray(vaoD); gl.drawArrays(gl.POINTS, 0, N);
@@ -455,20 +541,28 @@ var Annai = (() => {
         if (n) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
       }
       gl.bindVertexArray(null);
-      if (o.count) o.count(eating > T.words && eating < T.land - 0.15 ? Math.max(1, Math.round(120410998 ** Math.min(1, (eating - T.words) / (T.suck + 0.3 - T.words)))) : 0);
     }
     const me = {
-      T,
+      T, UP,
       // tie … 蝶ネクタイをつけて出る　small … すみに小さく（ほかの人の写しが立っているとき）
-      wake({ tie: bowtie = 0, small = false } = {}) { if (!ok) return; on = true; mini = small; gone = 0; ate = -1; tie = bowtie; cur = null; quiet = 0; size_(); put("face", true); E = { ...E0, l: 0.09, r: 0.09, mw: 2 }; show("face", small ? "smile" : "sleepy"); born = clock(); was = born; cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); if (!small) { setTimeout(() => on && !cur && show("face", "wide"), 1250); setTimeout(() => on && !cur && show("face", "smile"), 1800); } },
+      // first … はじめての登場。一粒の光から（UP）
+      wake({ tie: bowtie = 0, small = false, first = false } = {}) { if (!ok) return; on = true; mini = small; gone = 0; ate = -1; tie = bowtie; cur = null; rally = null; quiet = 0; size_(); put("face", true); E = { ...E0, l: 0.09, r: 0.09, mw: 2 }; show("face", small ? "smile" : "sleepy"); born = clock(); was = born; up = first ? born : -1; upStep = 0; if (first) { born -= 9; show("face", "calm"); E.l = E.r = 0.09; } cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); if (!small && !first) { setTimeout(() => on && !cur && show("face", "wide"), 1250); setTimeout(() => on && !cur && show("face", "smile"), 1800); } },
       eat(heads) { if (!on) return false; flood(heads); ate = clock(); show("face", "calm"); return true; },
+      // 登場を急ぐ：板が開くところへ
+      rise() { if (up < 0 || clock() - up > UP.open - 0.25) return false; up = clock() - UP.open; return true; },
       // 言葉を読み込むところを飛ばして、吸いこむところへ
       hurry() { if (ate < 0 || clock() - ate > T.suck - 0.05) return false; ate = clock() - T.suck; return true; },
       // だれかが話した：そちらを見る（左 師匠・右 自分）
-      hear(side) { look = side; gazeAt = 0; quiet = 0; if (dev === "pong") show("face", "smile"); },
+      hear(side) {
+        look = side; gazeAt = 0; quiet = 0;
+        if (rally && side && up < 0) { const s = side[0] < 0 ? -1 : 1, first = rally.at < 0; if (!first) ball = ballAt(clock()); rally = { from: first ? s * 27 : ball[0], y: first ? 5 : ball[1], to: -s * 21, at: clock() }; if (name !== "rally") show("face", "rally"); }
+        else if (dev === "pong") show("face", "smile");
+      },
+      // 言い合いを見る（案内が話すまで）
+      rally() { if (on) rally = { from: 0, to: 0, y: 5, at: -9 }; },
       show,
       leave() { if (on && !gone) gone = clock(); },
-      stop() { on = false; gone = 0; cancelAnimationFrame(raf); if (tex) { gl.deleteTexture(tex); tex = null; } cv.width = cv.height = 1; G = null; o.count?.(0); },
+      stop() { on = false; gone = 0; cancelAnimationFrame(raf); if (tex) { gl.deleteTexture(tex); tex = null; } cv.width = cv.height = 1; G = null; },
       resize() { if (on) size_(); },
       draw,
       get on() { return on; },
@@ -478,4 +572,7 @@ var Annai = (() => {
     addEventListener("resize", me.resize);
     return me;
   };
+  // 字を声に合わせて出す台詞か
+  make.words = raw => (ACT.find(a => raw.slice(2).startsWith(a[0])) || []).slice(1).some(x => typeof x[0] === "string");
+  return make;
 })();

@@ -66,7 +66,7 @@ export async function play(p, o) {
       await sleep(8);
       if (KOE.data !== D && KOE.state) { D = KOE.data; S = KOE.state; collect(); out.chapters.push(D.pick || D.name); }
       if (!D) continue;
-      const now = `${KOE.state.log.length}|${$("#deck").className}|${$("#term").textContent.length}|${$("#line").textContent}|${$("#files").className}|${$("#end").className}|${$("#card").className}`;
+      const now = `${KOE.state.log.length}|${$("#deck").className}|${$("#term").textContent.length}|${$("#line").textContent}|${$("#files").className}|${$("#end").className}|${$("#dusk").className}`;
       if (now !== sig) { sig = now; last = performance.now(); }
       if (performance.now() - last > (o.slow ? 45000 : 15000)) throw new Error(`止まった：${D.pick} ${sig.slice(0, 160)}`);
       if (performance.now() - t0 > (o.limit || 280) * 1000 && o.slow) return { ...out, cut: true, sec: Math.round((performance.now() - t0) / 1000), log };

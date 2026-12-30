@@ -48,7 +48,7 @@ var NIBU = [];
       fx.connect(lim).connect(master);
       master.connect(ac.destination);
       bus = ac.createGain();
-      bus.gain.value = 0.24;
+      bus.gain.value = 0.17;
       bus.connect(master);
       player = playing ? BGM.create(ac, bus, "shinobi", { stage: lv * 3, at }) : null;
       files = SFX.player(ac, fx); files.preload();
