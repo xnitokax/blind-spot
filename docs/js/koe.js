@@ -663,10 +663,11 @@ var KOE = (() => {
     return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (!a.turn || Math.abs(((pick.rot % 360) + 360) % 360 - 180) < 50));
   }
   const nearOf = (near, pick, line) => near && (near[`${line}|${pick.f}|${pick.s}`] || near[`${pick.f}|${pick.s}`] || near[pick.f]);
-  // 師匠に相談：場所（言い分・問い）ごとに、別の話をする。同じ場所の1・2回目はつぶやき、3回目から本当のヒント
-  async function hint(place, text) {
-    const list = place.hint || [], n = (S.hints.get(place) || 0);
-    S.hints.set(place, n + 1);
+  // 師匠に相談：1・2回目はつぶやき、3回目から本当のヒント。話す中身は、言い分・問いごとに別。
+  // 回数は、同じ尋問（unit）の中なら、どの言い分で聞いても続きから数える（2026/12/30 nitoka「回数を共通にする」）
+  async function hint(place, text, unit = place) {
+    const list = place.hint || [], n = (S.hints.get(unit) || 0);
+    S.hints.set(unit, n + 1);
     G.stat.hint++;
     if (text) about("師匠に相談", text);
     await run([].concat(list[Math.min(n, list.length - 1)] || "師:……考えてる。"));
@@ -738,7 +739,7 @@ var KOE = (() => {
       uncoach();
       S.go = null;
       const line = lines[i];
-      if (act === "hint") { await hint(line.src, line.t); continue; }
+      if (act === "hint") { await hint(line.src, line.t, t); continue; }
       if (act === "dive") {
         about("潜っている言い分", line.t);
         G.stat.dive++;
@@ -756,6 +757,7 @@ var KOE = (() => {
         mode("wait");
         if (!t.each) return run(t.then);
         part.done = true;
+        S.hints.delete(t); // 一つ崩したら、次の謎。相談も、つぶやきから
         await run(part.then);
         done.add(line.k);
         if (parts.every(p => p.done)) { parts.forEach(p => (p.done = false)); return run(t.then); }
