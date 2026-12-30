@@ -220,8 +220,9 @@ var KOE = (() => {
     const key = raw => (raw[0] === "安" ? `${hash(raw.slice(2))}_${S.lies}` : `${hash(raw)}_${raw[0] === D.who ? "r" + (S.vo ?? Math.round(resOf(S.lies))) : "g"}`);
     // 人の声に近いか（0〜1）：こもり方が変わる
     const human = k => ST.cast[k].human ?? (k !== D.who ? 1 : (S.vo ?? resOf(S.lies)) / 8);
+    const VER = document.querySelector('script[src*="voice/koe/index.js"]')?.src.match(/\?.*$/)?.[0] || ""; // 作り直した声が、前のまま鳴らないように
     const load = k => {
-      if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => (bufs.delete(k), null)));
+      if (!bufs.has(k)) bufs.set(k, fetch(`voice/koe/${k}.mp3${VER}`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => (bufs.delete(k), null)));
       return bufs.get(k);
     };
     // 台詞の何文字目を、いつ話すか（秒）：声の中の長い切れ目を「、。」に当てはめて、あいだは等分する
