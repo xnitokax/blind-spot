@@ -37,22 +37,23 @@ PEOPLE = {
         "chin/chin-width-decr": 0.45, "chin/chin-bones-decr": 0.4, "chin/chin-height-decr": 0.15, "cheek/l-cheek-volume-decr": 0.3, "cheek/l-cheek-bones-incr": 0.2,
         "head/head-oval": 0.45, "head/head-fat-decr": 0.25, "neck/neck-scale-horiz-decr": 0.25, "neck/neck-scale-vert-incr": 0.2, "torso/torso-scale-horiz-decr": 0.2,
     }, {"suit": "outfit_toigo_female_suit", "hair": "hair_toigo_curled_under_bob", "brow": "eyebrows_eyebrow003", "lash": "eyelashes_eyelashes01"}),
-    # ---- 望月 透（33歳。やせていて、めがね。やさしそうで、少し猫背） ----
+    # ---- 望月 透（写しだけ、やけに男前。本人は寝ぐせにめがね、のはず） ----
     "mochizuki": ({
-        **body("male", 1, 0.1, {"averagemuscle-averageweight": 0.35, "minmuscle-minweight": 0.35, "averagemuscle-minweight": 0.3}),
-        M_ + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.35,
-        "eyes/l-eye-corner2-down": 0.35, "eyes/l-eye-height2-incr": 0.2, "eyes/l-eye-bag-incr": 0.25, "eyebrows/eyebrows-trans-up": 0.25, "expression/units/asian/eyebrows-left-inner-up": 0.35,
-        "nose/nose-scale-horiz-decr": 0.35, "nose/nose-point-width-decr": 0.35, "nose/nose-nostrils-width-decr": 0.35, "nose/nose-hump-decr": 0.2,
-        "mouth/mouth-scale-horiz-decr": 0.1, "mouth/mouth-angles-up": 0.12, "chin/chin-width-decr": 0.45, "chin/chin-bones-decr": 0.4, "cheek/l-cheek-volume-decr": 0.4,
-        "head/head-oval": 0.5, "head/head-fat-decr": 0.3, "neck/neck-scale-horiz-decr": 0.35, "torso/torso-scale-horiz-decr": 0.15,
-    }, {"suit": "outfit_male_casualsuit01", "hair": "hair_short02", "brow": "eyebrows_eyebrow001", "lash": "eyelashes_eyelashes03", "glass": "めがね", "himo": "社員証のひも"}),
-    # ---- 山口 史郎（58歳。日に焼けて、がっしり。作業着） ----
+        **body("male", 1, 0, {"averagemuscle-averageweight": 0.35, "maxmuscle-averageweight": 0.1, "averagemuscle-minweight": 0.55}),
+        M_ + "proportions/male-young-averagemuscle-averageweight-idealproportions": 0.9, "torso/measure-shoulder-dist-decr": 0.6, "torso/measure-hips-circ-decr": 0.5, "torso/measure-waist-circ-decr": 0.25,
+        "head/head-scale-horiz-decr": 0.15, "head/head-scale-vert-decr": 0.12, "neck/neck-scale-vert-incr": 0.15,
+        "eyes/l-eye-scale-incr": 0.35, "eyes/l-eye-corner2-up": 0.2, "eyes/l-eye-height2-incr": 0.2, "eyes/l-eye-bag-decr": 0.9, "eyebrows/eyebrows-trans-down": 0.3, "eyebrows/eyebrows-angle-up": 0.2,
+        "nose/nose-scale-horiz-decr": 0.5, "nose/nose-point-width-decr": 0.5, "nose/nose-nostrils-width-decr": 0.5, "nose/nose-greek-incr": 0.35, "nose/nose-scale-depth-incr": 0.2, "nose/nose-scale-vert-incr": 0.1,
+        "mouth/mouth-angles-up": 0.25, "expression/units/asian/mouth-corner-puller": 0.2, "chin/chin-width-decr": 0.35, "chin/chin-prominent-incr": 0.2, "chin/chin-triangle": 0.2, "cheek/l-cheek-volume-decr": 0.4, "cheek/l-cheek-bones-incr": 0.25,
+        "head/head-oval": 0.6, "head/head-fat-decr": 0.4,
+    }, {"suit": "outfit_male_casualsuit01", "hair": "hair_culturalibre_hair_05", "brow": "eyebrows_eyebrow004", "lash": "eyelashes_eyelashes03"}),
+    # ---- 山口 史郎（58歳。日に焼けて、がっしり。作業着に、首から社員証） ----
     "yamaguchi": ({
         **body("male", 1, 0.62, {"averagemuscle-averageweight": 0.8, "averagemuscle-maxweight": 0.2}),
         "eyes/l-eye-corner2-down": 0.4, "eyes/l-eye-bag-incr": 0.5, "eyes/l-eye-scale-decr": 0.15, "eyebrows/eyebrows-trans-down": 0.1,
         "expression/units/asian/eyebrows-left-inner-up": 0.6, "expression/units/asian/mouth-corner-puller": 0.18, "nose/nose-scale-horiz-incr": 0.1, "mouth/mouth-laugh-lines-in": 0.5, "chin/chin-width-incr": 0.2, "head/head-square": 0.3, "head/head-age-incr": 0.35,
         "neck/neck-scale-horiz-incr": 0.2,
-    }, {"suit": "outfit_male_casualsuit05", "hair": "hair_short04", "brow": "eyebrows_eyebrow001", "lash": "eyelashes_eyelashes03"}),
+    }, {"suit": "outfit_male_casualsuit05", "hair": "hair_short04", "brow": "eyebrows_eyebrow001", "lash": "eyelashes_eyelashes03", "himo": "社員証のひも"}),
     # ---- 真壁 しおり（24歳。まっすぐな長い黒髪。docs/img/shiori.jpg に寄せる） ----
     "shiori": ({
         **body("female", 1, 0, {"averagemuscle-averageweight": 0.3, "averagemuscle-minweight": 0.7}),

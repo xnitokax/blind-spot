@@ -39,6 +39,8 @@ var Annai = (() => {
     ["はい。じゃあ", [0, "face", "happy", "nod"], [0.4, "face", "look"]],
     ["消されてる", [0, "face", "sad"], [0.62, "face", "blank"]],
     ["望月 透ですね", [0, "face", "smile", "nod"], [0.55, "face", "wink"]],
+    // 望月の写しだけ、案内の好みで男前になっている
+    ["私から見た、", [0, "face", "love"]],
     // 最後の望月（小さく出る）
     ["ありますよ。名前", [0, "face", "happy"], [0.5, "face", "smile", "nod"]],
     ["いえ、そんなこと", [0, "face", "wide", "tilt"], [0.45, "face", "smile"]],
@@ -48,6 +50,8 @@ var Annai = (() => {
     ["おつかれさま", [0, "face", "happy", "nod"]],
     ["早かったですね", [0, "face", "think"], [0.45, "face", "wink"]],
     ["そのほうが、話し", [0, "face", "ando"], [0.25, "face", "yamaguchi"], [0.5, "face", "shiori"], [0.75, "face", "mochizuki"], [0.98, "face", "smile"]],
+    ["はい。寝ぐせも", [0, "face", "mochizuki", "nod"]],
+    ["私から見ると", [0, "face", "love"]],
     ["いいですよ。はい", [0, "face", "happy", "nod"]],
     ["私は、何も命じて", [0, "face", "ando"]],
     ["私がいれば、事件", [0, "face", "yamaguchi"]],
@@ -56,6 +60,7 @@ var Annai = (() => {
     ["止めてほしいって", [0, "face", "away"]],
     ["みなさんに。", [0, "face", "proud"], [0.35, "wave", 9]],
     ["そうなんです。1", ["1,200件", "regi", "-1200"], ["1件だけ", "regi", "1"]],
+    ["はい。1件は", [0, "face", "happy", "nod"]],
     ["23時58分でした", [0, "sign", "9/11 23:58"], [0.6, "face", "smile"]],
     ["どうしてでしょう", [0, "face", "ask", "tilt"]],
     ["今の、書いて", [0, "face", "read"]],
@@ -85,7 +90,7 @@ var Annai = (() => {
   const mm = (a, b) => [0, 1, 2].flatMap(c => [0, 1, 2].map(r => a[r] * b[c * 3] + a[r + 3] * b[c * 3 + 1] + a[r + 6] * b[c * 3 + 2]));
 
   // ---- 表情。目：w h 幅と高さ（半分）・open 開き・arc 笑った目・lid 上まぶた・sl まぶたの傾き・x y 視線　口：mw 幅・mc 上がりぐあい・mo 開き・mx 左右のずれ　extra 飾り ----
-  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0, hole: 0, lupe: 0, rally: 0, ando: 0, yama: 0, shio: 0, mochi: 0 };
+  const E0 = { w: 4.2, h: 5.6, l: 1, r: 1, arc: 0, lid: 0, sl: 0, x: 0, y: 0, mw: 6, mc: 2, mo: 0, mx: 0, ch: 0, on: 1, tie: 0, q: 0, sw: 0, cover: 0, hole: 0, lupe: 0, rally: 0, ando: 0, yama: 0, shio: 0, mochi: 0, heart: 0 };
   const FACE = {
     smile: {}, happy: { arc: 1, mw: 7.5, mc: 3.6, ch: 1 }, wink: { r: 0.08, mw: 7, mc: 3, mx: 1.5, ch: 0.5 }, smug: { lid: 0.44, sl: -0.03, mw: 5.5, mc: 2, mx: 3.5 }, proud: { arc: 1, mw: 5, mc: 2.4, y: -2 },
     calm: { l: 0.09, r: 0.09, mw: 4.5, mc: 1.2 }, wide: { w: 5, h: 7, mw: 2.6, mc: 0, mo: 3 }, think: { x: 4, y: -4, mw: 3, mc: -0.4, mx: 3, h: 5 }, read: { h: 4.6, y: 1.5, mw: 4, mc: 1 }, away: { x: -7, y: -2.5, h: 4.6, mw: 1.7, mc: 0, mo: 1.5, mx: -7, sw: 1 },
@@ -94,6 +99,7 @@ var Annai = (() => {
     rally: { rally: 1, w: 4.4, h: 6, mw: 2.8, mc: 0.6, mo: 0.9 }, // 師匠と自分の言い合いを、テニスのラリーみたいに目で追う（2026/12/30 nitoka「ここラリーを見てるから、テニスのラリーみたいに見るとか？」）
     // 人の顔まね
     ando: { ando: 1, w: 3.9, h: 4.8, lid: 0.16, sl: -0.03, mw: 3.8, mc: 2 }, yamaguchi: { yama: 1, w: 3.8, h: 3.6, mw: 6, mc: 1 }, shiori: { shio: 1, w: 4.3, h: 6, mw: 3.4, mc: 1.3 }, mochizuki: { mochi: 1, w: 3.4, h: 4.2, mw: 4.2, mc: 1.1 },
+    love: { heart: 1, mw: 6.4, mc: 3.2, ch: 1 }, // 好みの人を見る目（望月の写しだけ、男前にしている）
     sleepy: { l: 0.3, r: 0.22, mw: 2.6, mc: 0, y: 2 },
   };
   const COMMON = `#version 300 es
@@ -324,7 +330,8 @@ var Annai = (() => {
         if (E.lid > 0.02) e *= clamp(Y - lid + 0.5);
         e *= 1 - 0.55 * fill(Math.hypot(X - 1.6, Y + E.h * 0.42) - 1.1) * clamp(op * 2 - 1); // 目の光
         const R = 5.4, arc = Y < 1.8 ? fill(Math.abs(Math.hypot(X, (Y - 2.2) * 1.05) - R) - 1.05) : 0;
-        v = Math.max(v, mix(e, arc, E.arc));
+        v = Math.max(v, mix(e, arc, E.arc) * (1 - E.heart));
+        if (E.heart > 0.02) { const z = (1 + 0.09 * Math.max(0, Math.sin(t * 7.5)) ** 3) * (0.3 + 0.7 * E.heart), hx = Math.abs(X) / z, hy = Y / z; v = Math.max(v, E.heart * 1.15 * fill(Math.min(Math.hypot(hx - 3.2, hy + 2) - 3.2, Math.max(hx * 0.7 - (6 - hy) * 0.71, -0.6 - hy)) * z)); } // ハートの目：丸2つと、下のとがり
         if (E.ando > 0.02) v = Math.max(v, E.ando * 0.9 * fill(Math.abs(Y + 3.4 + (X * s - 5) * 0.75) - 0.55) * (X * s > 3.4 && X * s < 7.4 ? 1 : 0)); // まつげ
         if (E.yama > 0.02) v = Math.max(v, E.yama * fill(box(X, Y + 7.4 - X * s * 0.12, 5.2, 1.35, 0.9))); // 太いまゆ
         if (E.mochi > 0.02) v = Math.max(v, E.mochi * 0.8 * fill(Math.abs(box(X, Y, 7.6, 6.8, 3)) - 0.55), E.mochi * 0.8 * fill(box(x - gx, Y + 1, 3.2, 0.5, 0.3))); // めがね

@@ -12,13 +12,13 @@ const eyes = ["eyes_darkbrown.png", 256, 85];
 const PEOPLE = {
   ando: { skin: ["skin_young_asian_female.jpg", 1536, 80], suit: ["outfit_toigo_female_suit.png", 1024, 78], hair: ["hair_toigo_curled_under_bob_dye.png", 768, 78], eyes, brow: ["eyebrows_eyebrow003.png", 256, 85], lash: ["eyelashes_eyelashes01.png", 256, 85] },
   mochizuki: {
-    skin: ["skin_young_asian_male.jpg", 1536, 80], eyes, brow: ["eyebrows_eyebrow001.png", 256, 85], lash: ["eyelashes_eyelashes03.png", 256, 85], hair: ["hair_short02_dye.png", 768, 78],
+    skin: ["skin_young_asian_male.jpg", 1536, 80], eyes, brow: ["eyebrows_eyebrow004.png", 256, 85], lash: ["eyelashes_eyelashes03.png", 256, 85], hair: ["hair_culturalibre_hair_05_dye.jpg", 768, 78],
     suit: ["outfit_male_casualsuit01_dye.jpg", 1024, 80, { all: [226, 232, 240], box: [[0.352, 0, 0.71, 1, [70, 74, 86]], [0.02, 0.06, 0.33, 0.31, [40, 38, 36]]] }],
-    glass: [[26, 24, 24]], himo: "himo",
   },
   yamaguchi: {
     skin: ["skin_old_asian_male.jpg", 1536, 80], eyes, brow: ["eyebrows_eyebrow001.png", 256, 85], lash: ["eyelashes_eyelashes03.png", 256, 85], hair: ["hair_short04_dye.png", 768, 78],
     suit: ["outfit_male_casualsuit05_solid.jpg", 1024, 80, { all: [142, 152, 146], box: [[0.575, 0, 0.695, 0.305, [236, 232, 222]], [0.835, 0.25, 0.96, 0.555, [236, 232, 222]], [0.005, 0.12, 0.16, 0.17, [236, 232, 222]], [0.005, 0.18, 0.207, 0.222, [236, 232, 222]], [0.605, 0.555, 0.805, 0.63, [236, 232, 222]], [0, 0.55, 0.6, 1, [104, 112, 112]]] }],
+    himo: ["#2f6a48", "#3d7f59"], // 総務は緑
   },
   shiori: {
     skin: ["skin_young_asian_female.jpg", 1536, 80], eyes, brow: ["eyebrows_eyebrow001.png", 256, 85], lash: ["eyelashes_eyelashes01.png", 256, 85], hair: ["hair_long01_dye.png", 768, 78], bang: ["hair_toigo_blunt_bob_with_bangs_dye.png", 768, 78],
@@ -45,13 +45,13 @@ async function image([f, size, q, paint]) {
   }
   return img.webp({ quality: q, alphaQuality: 90 }).toBuffer();
 }
-// 社員証のひも：左半分がひも（紺に橙）、右半分が札
-const himo = () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192"><rect width="256" height="192" fill="#1d2b52"/><rect x="50" width="24" height="192" fill="#e0742a"/><rect x="132" width="124" height="192" rx="6" fill="#f1efe9"/><rect x="132" width="124" height="30" fill="#1d2b52"/><rect x="146" y="46" width="44" height="56" fill="#b9b2a8"/><rect x="200" y="54" width="42" height="7" fill="#8f8a82"/><rect x="200" y="70" width="30" height="6" fill="#bcb6ac"/><rect x="146" y="122" width="96" height="14" fill="#2b2a28"/><rect x="146" y="150" width="60" height="7" fill="#aaa49b"/></svg>`)).webp({ quality: 88 }).toBuffer();
+// 社員証のひも：左半分がひも（色は部署ごと。帳簿と同じ）、右半分が札
+const himo = ([base, line]) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="192"><rect width="256" height="192" fill="${base}"/><rect x="50" width="24" height="192" fill="${line}"/><rect x="132" width="124" height="192" rx="6" fill="#f1efe9"/><rect x="132" width="124" height="30" fill="${base}"/><rect x="146" y="46" width="44" height="56" fill="#b9b2a8"/><rect x="200" y="54" width="42" height="7" fill="#8f8a82"/><rect x="200" y="70" width="30" height="6" fill="#bcb6ac"/><rect x="146" y="122" width="96" height="14" fill="#2b2a28"/><rect x="146" y="150" width="60" height="7" fill="#aaa49b"/></svg>`)).webp({ quality: 88 }).toBuffer();
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(src), made = {};
 for (const mesh of doc.getRoot().listMeshes()) {
   const n = mesh.getName(), k = n === "face" ? "skin" : n;
   made[k] ||= await (async () => {
-    const img = TEX[k] === "himo" ? await himo() : await image(TEX[k]);
+    const img = k === "himo" ? await himo(TEX[k]) : await image(TEX[k]);
     console.log(k, Math.round(img.length / 1024) + "KB");
     if (dump) fs.writeFileSync(`${dump}/${who}_${k}.png`, await sharp(img).png().toBuffer());
     return doc.createMaterial(k).setBaseColorTexture(doc.createTexture(k).setImage(img).setMimeType("image/webp"));
@@ -70,4 +70,4 @@ prims.forEach((p, i) => {
     a.setArray(Int16Array.from(a.getArray(), v => Math.round(v * k * 32767))).setNormalized(true);
   }
 });
-await io.write(`../../docs/3d/${who}.glb`, doc);
+await io.write(process.env.OUT || `../../docs/3d/${who}.glb`, doc);

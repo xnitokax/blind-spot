@@ -269,13 +269,13 @@ const EYES = { cut: 0.5, gloss: 0.9, shine: 420, tint: [1.15, 1.1, 1.06] }, BROW
 const hairOf = (t, gloss = 0.34) => ({ tint: t, cut: 0.42, gloss });
 const PEOPLE = {
   ando: { tall: 1.71, suit: { tint: [1.35, 1.3, 1.28], cut: 0.3 }, hair: hairOf([0.3, 0.235, 0.2]) },
-  mochizuki: { tall: 1.74, suit: {}, hair: hairOf([0.21, 0.18, 0.165], 0.22), glass: { gloss: 0.5, shine: 60 }, himo: {} },
-  yamaguchi: { tall: 1.69, suit: {}, hair: hairOf([0.62, 0.6, 0.58], 0.16), brow: { cut: 0.35, tint: [1.1, 1, 0.95], late: 0.5 } },
+  mochizuki: { tall: 1.76, suit: {}, hair: hairOf([0.27, 0.22, 0.2], 0.3) },
+  yamaguchi: { tall: 1.69, suit: {}, himo: {}, hair: hairOf([0.62, 0.6, 0.58], 0.16), brow: { cut: 0.35, tint: [1.1, 1, 0.95], late: 0.5 } },
   shiori: { tall: 1.64, suit: {}, hair: hairOf([0.2, 0.17, 0.165], 0.4), bang: hairOf([0.2, 0.17, 0.165], 0.4) },
 };
 const models = {};
 // 人の形を入れかえる（先に読んでおくだけなら fetchPerson）
-const fetchPerson = who => (models[who] ||= load(`${BASE}${who}.glb?v=5`));
+const fetchPerson = who => (models[who] ||= load(`${BASE}${who}.glb?v=6`));
 async function person(who) {
   st.who = who;
   if (!root) return; // まだ始まっていない。init が読む
