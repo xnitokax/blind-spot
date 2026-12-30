@@ -180,7 +180,7 @@ var Annai = (() => {
     let P = null, buf = null, vaoD, vaoW, vaoP, tex = null, ok = false, raf = 0, on = false, G = null, t0 = 0;
     // いまの様子
     let dev = "face", arg = null, devAt = 0, prev = [48, 30, 6.7, 9], E = { ...E0 }, goal = { ...E0 }, name = "smile", cur = null, step = 0, ate = -1, born = 0, gone = 0, fly = 1, level = 0, soft = 0, wave = new Float32Array(64), seen = 0;
-    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, mini = false, up = -1, upStep = 0, lupeAt = 0, kesuAt = 0, rally = null, stow = null, yoru = 0, utsu = 0, owari = 0, lift = 0, small_ = 1, top_ = 0, head_ = 0, ball = [0, 0], pulse = 1e9, chin = 0, kashi = 0;
+    let mv = { k: "", at: 0 }, gaze = [0, 0], gazeTo = [0, 0], gazeAt = 0, blink = 0, blinkAt = 2, quiet = 0, trail = new Float32Array(64), stage = { x: 0, y: 0, s: 1 }, look = null, tie = 0, mini = false, up = -1, upStep = 0, lupeAt = 0, kesuAt = 0, rally = null, stow = null, yoru = 0, utsu = 0, owari = 0, lift = 0, small_ = 1, top_ = 0, head_ = 0, ball = [0, 0], pulse = 1e9, chin = 0, kashi = 0, yoko = 0;
     const L = new Float32Array(N * 2), A = new Float32Array(N * 3), B = new Float32Array(N * 4), S = Float32Array.from({ length: N }, (_, i) => rnd(i + 0.37));
     const lay = {}, bmp = new Float32Array(48 * 48 * 2), strips = {};
     const TIE = []; for (let x = -8; x <= 8; x++) for (let y = -3; y <= 3; y++) if ((Math.abs(x) > 1 ? Math.abs(y) <= Math.abs(x) * 0.42 + 0.3 : Math.abs(y) <= 1)) TIE.push([x, y]); // 蝶ネクタイ
@@ -308,8 +308,13 @@ var Annai = (() => {
       return [mix(a[0], b[0], u) + Math.sin(t * 2.7) * 0.7 + 30 * (1 - E.lupe), mix(a[1], b[1], u) + Math.sin(t * 3.9) * 0.6 - Math.sin(u * Math.PI) * 1.5 + 14 * (1 - E.lupe)];
     }
     let lens = [0, 0];
+    // 会話のある向き。スマホは下（左 師匠・右 自分）。パソコンは会話が全部左にあるので、どちらも左下で、師匠のほうが遠い
+    // （2026/12/30 nitoka「右下向いてるんだよね。それを変えたいんだけど、スマホでは今のままでよかったじゃん？」）
+    const muki = () => (look && G.wide ? (look[0] < 0 ? [-1.2, 0.5] : [-0.85, 0.95]) : look);
+    // ラリーの玉が止まる所と、来る所。パソコンは、顔を右へよけて、左だけで打ち合う（me … 自分の側）
+    const goal_ = me_ => (G.wide ? (me_ ? -6 : -21) : me_ ? 21 : -21), from_ = me_ => (G.wide ? (me_ ? [-29, 5] : [-6, 24]) : [me_ ? -27 : 27, 5]);
     // ラリーの玉：もう一人の側から、弧をかいて、いま話している人の側へ。次の一言まで、そこで小さくはずむ（逆に飛ばしていて、2026/12/30 nitoka「左右がズレてるかな」）
-    const ballAt = t => { const s = t - rally.at, u = clamp(s / 0.6), w = s - 0.6; return [mix(rally.from, rally.to, u), w < 0 ? mix(rally.y, 5, u) - 15 * Math.sin(u * Math.PI) : 5 - 4.6 * Math.abs(Math.sin(w * 4.4)) * (0.35 + 0.65 * Math.exp(-w * 1.3))]; };
+    const ballAt = t => { const s = t - rally.at, u = clamp(s / 0.6), w = s - 0.6; return [mix(rally.from, goal_(rally.mine), u), w < 0 ? mix(rally.y, 5, u) - 15 * Math.sin(u * Math.PI) : 5 - 4.6 * Math.abs(Math.sin(w * 4.4)) * (0.35 + 0.65 * Math.exp(-w * 1.3))]; };
     // 玉をしまう：最後の一打を箱で受けて、一度はねて、入る → 話した人をちらっと見て、ふたを閉めて、箱ごと下げる
     // （2026/12/30 nitoka「ここに行く2個前のセリフくらいから球をしまうのを入れて欲しい」）　at … 打ってから　shut … ふたを閉める時刻
     const IN = 1.4, stowAt = t => { const s = t - stow.at, u = clamp(s / 0.85); return s < 0.85 ? [mix(stow.from, stow.x, u), mix(stow.y, 11, u) - 17 * Math.sin(u * Math.PI)] : [stow.x, 11 - 9 * Math.sin(clamp((s - 0.85) / (IN - 0.85)) * Math.PI)]; };
@@ -330,10 +335,10 @@ var Annai = (() => {
     }
     function faceAt(x, y, t) {
       if (E.kesu > 0.02 && y < 16) return Math.max(face(x, y, t) * (1 - E.kesu), E.kesu * kage(x, y, t));
-      if (stow && y < 16) { const k = 1 - 0.3 * E.rally; return hako(x, y, t, face(x / k, Math.min(15.9, (y - mix(4.4, -2.6, yoru) * E.rally) / k), t)); }
+      if (stow && y < 16) { const k = 1 - 0.3 * E.rally; return hako(x, y, t, face((x - yoko) / k, Math.min(15.9, (y - mix(4.4, -2.6, yoru) * E.rally) / k), t)); }
       if (E.rally > 0.03 && rally && y < 16) {
         const k = 1 - 0.3 * E.rally; // 顔をひと回り小さくして、玉の通り道をあける
-        let v = face(x / k, (y - 4.4 * E.rally) / k, t) * clamp(Math.hypot(x - ball[0], y - ball[1]) - 2.2);
+        let v = face((x - yoko) / k, (y - 4.4 * E.rally) / k, t) * clamp(Math.hypot(x - ball[0], y - ball[1]) - 2.2);
         for (let i = 3; i > 0; i--) { const b = ballAt(t - i * 0.035); v = Math.max(v, (0.62 - i * 0.14) * E.rally * fill(Math.hypot(x - b[0], y - b[1]) - 1.5)); }
         return Math.max(v, 1.25 * E.rally * fill(Math.hypot(x - ball[0], y - ball[1]) - 1.7));
       }
@@ -543,17 +548,19 @@ var Annai = (() => {
         lift += ((on_ ? Math.min(0, top_ - 12 - 163 * G.s * k - G.y) : 0) - lift) * f(7); small_ += (k - small_) * f(7);
       }
       // 表情
-      for (const k in E0) E[k] += (goal[k] - E[k]) * f(k === "cover" ? 9 : k === "hole" ? 1.5 : 15);
+      const flip = k => (G.wide && name === "away" && (k === "x" || k === "mx") ? -1 : 1); // とぼける顔は、会話と反対へ目をそらす
+      for (const k in E0) E[k] += (goal[k] * flip(k) - E[k]) * f(k === "cover" ? 9 : k === "hole" ? 1.5 : 15);
       E.tie += ((dev === "face" || dev === "mimi" ? tie : 0) - E.tie) * f(6);
-      if (t > gazeAt) { gazeTo = look ? [look[0] * 4.5, look[1] * 2.5] : [(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6]; gazeAt = t + 0.9 + Math.random() * 2; }
+      if (t > gazeAt) { const at = muki(); gazeTo = at ? [at[0] * 4.5, at[1] * 2.5] : [(Math.random() - 0.5) * 3, (Math.random() - 0.5) * 1.6]; gazeAt = t + 0.9 + Math.random() * 2; }
       if (name === "read") gazeTo = [((t * 0.8) % 1) * 9 - 4.5, 0];
       if (dev === "mimi") koeAt(t);
       if (E.lupe > 0.02) { lens = lensAt(t); if (name === "lupe") gazeTo = [Math.sin(t * 6.5) * 1.5, 0]; }
-      if (name === "rally" && rally) { ball = ballAt(t); gazeTo = [ball[0] * 0.26, clamp(ball[1] * 0.3, -3.4, 1.4)]; gazeAt = t + 0.3; }
+      if (name === "rally" && rally) { ball = ballAt(t); gazeTo = [(ball[0] - yoko) * (G.wide ? 0.2 : 0.26), clamp(ball[1] * 0.3, -3.4, 1.4)]; gazeAt = t + 0.3; }
+      yoko = G.wide ? 12 * E.rally * (1 - yoru) : 0; // パソコンのラリー：顔が右へよける
       yoru += ((stow ? 1 : 0) - yoru) * f(8); // 箱の上へ、顔をよける
       if (stow) {
         const e = t - stow.shut;
-        if (name === "rally") { ball = stowAt(t); gazeTo = t < stow.at + 0.5 ? [ball[0] * 0.26, clamp(ball[1] * 0.3, -3.4, 1.4)] : stow.b && t > stow.b && e < -0.3 ? [-4.6, 0.6] : [0, 4.2]; gazeAt = t + 0.3; } // 玉を追う → 手もとを見る → 話した師匠をちらっと → また手もとを見て、ふたを閉める
+        if (name === "rally") { ball = stowAt(t); gazeTo = t < stow.at + 0.5 ? [(ball[0] - yoko) * 0.26, clamp(ball[1] * 0.3, -3.4, 1.4)] : stow.b && t > stow.b && e < -0.3 ? [-4.6, 0.6] : [0, 4.2]; gazeAt = t + 0.3; } // 玉を追う → 手もとを見る → 話した師匠をちらっと → また手もとを見て、ふたを閉める
         if (e > 0.5 && name === "rally") show("face", "smile", "nod"); // しまえた
         if (e > 0.95) { stow = rally = null; owari = 0; }
       }
@@ -569,7 +576,7 @@ var Annai = (() => {
       chin += ((pose("doya") ? ss(0.25, 0.62, m) + 0.35 * Math.sin(clamp((m - 0.5) / 0.35) * Math.PI) : 0) - chin) * f(14); kashi += ((pose("hate") ? ss(0.1, 0.5, m) * 0.19 + 0.06 * Math.sin(clamp((m - 1.1) / 0.5) * Math.PI) : 0) - kashi) * f(14);
       const bow = mv.k === "bow" ? ss(0.1, 1.0, m) * (1 - ss(2.1, 3.3, m)) : 0, back = mv.k === "bow" ? Math.sin(clamp(m / 0.34) * Math.PI) * 0.16 : 0;
       utsu += ((stow && name === "rally" && gazeTo[1] > 3 ? 1 : 0) - utsu) * f(9); // うつむく
-      const pitch = Math.sin(t * 1.1) * 0.03 + utsu * 0.52 + nod - back - chin * 0.24 + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + lens[0] * 0.008 * E.lupe + mix(look ? look[0] * 0.13 : 0, gaze[0] * 0.045, E.rally), roll = Math.sin(t * 0.63) * 0.016 + tilt - chin * 0.05 + kashi;
+      const pitch = Math.sin(t * 1.1) * 0.03 + utsu * 0.52 + nod - back - chin * 0.24 + bow * 1.16 - soft * 0.05, yaw = Math.sin(t * 0.47) * 0.09 + lens[0] * 0.008 * E.lupe + mix(look ? muki()[0] * (G.wide ? 0.26 : 0.13) : 0, gaze[0] * 0.045, E.rally), roll = Math.sin(t * 0.63) * 0.016 + tilt - chin * 0.05 + kashi;
       const R = mm(rot([0, 0, 1], roll), mm(rot([0, 1, 0], yaw), rot([1, 0, 0], -pitch)));
       // 出てくる・散る・言葉を食べる
       let far = born ? 1 - ss(0, 1.1, t - born) : 0, see = born ? ss(0, 0.5, t - born) : 0, grow = 1, flash = 0;
@@ -627,16 +634,16 @@ var Annai = (() => {
       rise() { if (up < 0 || clock() - up > UP.open - 0.25) return false; up = clock() - UP.open; return true; },
       // 言葉を読み込むところを飛ばして、吸いこむところへ
       hurry() { if (ate < 0 || clock() - ate > T.suck - 0.05) return false; ate = clock() - T.suck; return true; },
-      // だれかが話した：そちらを見る（左 師匠・右 自分）
+      // だれかが話した：そちらを見る（左 師匠・右 自分。パソコンでの向きは muki）
       hear(side) {
         look = side; gazeAt = 0; quiet = 0;
         if (stow) { if (side && !stow.b) { stow.b = clock(); stow.shut = Math.max(stow.b + 1.05, stow.at + IN + 0.25); } } // しまい始めた次の一言で、ふたを閉める
-        else if (owari && rally && side && up < 0) { const now = clock(), b = rally.at < 0 ? [side[0] < 0 ? 27 : -27, 5] : ballAt(now); stow = { at: now, from: b[0], y: b[1], x: 0, shut: 1e9 }; if (name !== "rally") show("face", "rally"); }
-        else if (rally && side && up < 0) { const s = side[0] < 0 ? -1 : 1, first = rally.at < 0; if (!first) ball = ballAt(clock()); rally = { from: first ? -s * 27 : ball[0], y: first ? 5 : ball[1], to: s * 21, at: clock() }; if (name !== "rally") show("face", "rally"); }
+        else if (owari && rally && side && up < 0) { const now = clock(), b = rally.at < 0 ? from_(side[0] > 0) : ballAt(now); stow = { at: now, from: b[0], y: b[1], x: 0, shut: 1e9 }; if (name !== "rally") show("face", "rally"); }
+        else if (rally && side && up < 0) { const mine = side[0] > 0; ball = rally.at < 0 ? from_(mine) : ballAt(clock()); rally = { from: ball[0], y: ball[1], mine, at: clock() }; if (name !== "rally") show("face", "rally"); }
         else if (dev === "pong") show("face", "smile");
       },
       // 言い合いを見る（案内が話すまで）
-      rally() { if (on) { rally = { from: 0, to: 0, y: 5, at: -9 }; stow = null; owari = 0; } },
+      rally() { if (on) { rally = { from: 0, y: 5, at: -9 }; stow = null; owari = 0; } },
       // 次の一言から、玉をしまい始める
       shimau() { if (on && rally) owari = 1; },
       // 下に出た箱に、蝶ネクタイが隠れないよう、上へよける（y … 箱の上のふち。0 で戻る　head … 上のボタンの下のふち）
