@@ -102,7 +102,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #deck { position: absolute; z-index: 5; left: var(--pad); right: var(--pad); bottom: calc(14px + var(--sb)); transition: opacity .3s; }
 /* 言い分（写しの話）の札 */
 #panel { display: none; position: relative; background: rgba(6,5,4,.86); padding: 11px 6px 12px 14px; clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%); }
-#deck.exam #panel, #deck.asking #panel, #deck.choosing #panel { display: block; animation: slidein .4s var(--ease) both; }
+#deck.exam #panel, #deck.asking #panel, #deck.choosing #panel, #deck.tell #panel { display: block; animation: slidein .4s var(--ease) both; }
 @keyframes slidein { from { opacity: 0; transform: translateX(-18px); } }
 #panel .ph { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--mid); padding-right: 10px; }
 #pTag { background: var(--o); color: #000; font-weight: 700; padding: 1px 16px 1px 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
@@ -113,10 +113,17 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #panel .nav { flex: none; width: 44px; min-height: 60px; text-align: center; color: var(--o); font-size: 26px; font-weight: 400; }
 #panel .nav:active { color: var(--ink); }
 #deck:not(.exam) .nav { display: none; }
+/* 言い分を話すところ：選ぶときと同じ札を、同じ場所に出す（手のボタンの場所は、空けておく） */
+#deck.tell .nav { display: block; visibility: hidden; }
+#deck.tell #hands { display: grid; grid-template-columns: 1fr; visibility: hidden; animation: none; }
+#deck.tell #hands button:not(#hDive) { display: none; }
+#deck.tell #panel::after { content: "▼"; position: absolute; right: 30px; bottom: 13px; color: var(--o); font-size: 13px; line-height: 1; animation: nod 1s steps(2) infinite; }
+#line b { font-weight: inherit; }
+#deck.tell #line b { opacity: 0; animation: ink .12s linear forwards; }
 #pAsk { margin: 2px 12px 6px 0; font-size: 14px; line-height: 1.5; font-weight: 700; color: var(--o2); }
 #pAsk:empty { display: none; }
 #rail { display: none; gap: 5px; margin-top: 2px; padding-right: 26px; }
-#deck.exam #rail { display: flex; }
+#deck.exam #rail, #deck.tell #rail { display: flex; }
 #rail button { width: 40px; height: 22px; position: relative; }
 #rail button::after { content: ""; position: absolute; inset: 9px 0 8px; background: #42352d; transform: skewX(-24deg); }
 #rail button.seen::after { background: #7a5c48; }
@@ -463,7 +470,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #tray button:hover small { color: var(--ink); }
   #app:has(#paper.on) #tray { opacity: 0; pointer-events: none; }
   /* 話のあいだは、左を全部会話に使う */
-  #app:has(#deck.wait) #tray { opacity: 0; pointer-events: none; }
+  #app:has(#deck.wait) #tray, #app:has(#deck.tell) #tray { opacity: 0; pointer-events: none; }
   #deck { right: auto; width: var(--left); bottom: 40px; }
   /* 言い分の札は、スマホと同じ形（一文ずつ）。幅も前のまま（2026/12/28 nitoka「前の方が好きだった」） */
   #panel, #hands, #opts { max-width: 540px; }

@@ -316,8 +316,9 @@ var KOE = (() => {
   const mode = m => {
     // 会話は、いまの話題のぶんだけ。話題の中は全部さかのぼれて、次の話題になったら前のは消す（2026/12/28 nitoka「その時の話題だけ遡れればいいんだって」）
     if (m === "wait" && !deck.classList.contains("wait")) $("talk").innerHTML = "";
-    for (const c of ["exam", "asking", "choosing", "wait"]) deck.classList.toggle(c, c === m);
-    $("frame").classList.toggle("tight", m === "exam" || m === "asking");
+    for (const c of ["exam", "asking", "choosing", "wait", "tell"]) deck.classList.toggle(c, c === m);
+    $("frame").classList.toggle("tight", m === "exam" || m === "asking" || m === "tell");
+    if (m === "tell") about();
     if (m === "exam" || m === "asking" || m === "choosing") { about(); AN?.aside(); }
   };
   // いま、何の話をしているか：会話の上に、言い分（問い）を出しておく
@@ -377,6 +378,23 @@ var KOE = (() => {
     $("pTitle").textContent = title || "";
     $("line").setAttribute("aria-label", text);
     words($("line"), text);
+  }
+  // 言い分を話すところ：会話の続きにはしないで、あとで「潜る・暴く」を選ぶときと同じ札に、一つずつ出す
+  //   （2026/12/30 nitoka「どこからが証言か分からない。」。前は、ふつうの会話と同じ見た目で、下に続けて出していた）
+  function tell(v, who, text, [t, k]) {
+    put("言い分", t.title, text);
+    const step = FAST ? 0 : 38, line = $("line"), rail = $("rail");
+    let n = 0;
+    for (const s of line.children) s.innerHTML = [...s.textContent].map(ch => { const h = `<b style="animation-delay:${n}ms">${ch}</b>`; n += /[、。？！]/.test(ch) ? step * 5 : ch === "…" ? step * 4 : step; return h; }).join("");
+    rail.innerHTML = "";
+    for (let i = 0; i <= k; i++) rail.append(Object.assign(document.createElement("button"), { type: "button", tabIndex: -1, className: "seen" + (i === k ? " on" : "") }));
+    window.KOE_LOG?.push([performance.now(), "文字", v, text]);
+    const end = performance.now() + n + 60;
+    typing = () => {
+      if (performance.now() >= end) return false;
+      line.querySelectorAll("b").forEach(b => { b.style.animation = "none"; b.style.opacity = 1; });
+      return true;
+    };
   }
   // 会話を一つ足す。前の会話は、薄くなって上へ送られる
   function bubble(v, who, text) {
@@ -482,16 +500,17 @@ var KOE = (() => {
     el.classList.remove("on", "calm");
     deck.classList.remove("hide");
   }
-  async function say(raw) {
+  async function say(raw, inTest) { // inTest … [言い分のまとまり, 何番目か]
     const { v, who, text } = parse(raw), voiced = VO.has(raw);
     S.log.push([v, who, text]);
-    mode("wait");
+    mode(inTest ? "tell" : "wait");
     if (!voiced) VO.stop();
     if (v === "you" && !S.awake) { VO.warm([raw]); await wake(); }
     // 前の効果音が落ちてから（声なら、鳴り終わりかけてから）話し始める。急ぐ人は、さわれば待たない
     const left = SND.left(voiced);
     if (left > 60) await hold(left, 250);
-    talk(v, who, text, !FAST && raw[0] === "千" && AN?.on && window.Annai.words(raw) ? raw : null);
+    if (inTest) tell(v, who, text, inTest);
+    else talk(v, who, text, !FAST && raw[0] === "千" && AN?.on && window.Annai.words(raw) ? raw : null);
     if (voiced) VO.play(raw);
     else if (raw[0] === "千") VO.hum(raw);
     if (!D.device && !CROWD.on) AN?.beside(raw);
@@ -753,7 +772,7 @@ var KOE = (() => {
     VO.warm(t.lines.map(l => `${D.who}:${l.t}`));
     if (S.opened !== S.act) await wake(t.title);
     else await titled(t.title);
-    for (const l of t.lines) { if (l.body) await body(l.body); await say(`${D.who}:${l.t}`); }
+    for (const [k, l] of t.lines.entries()) { if (l.body) await body(l.body); await say(`${D.who}:${l.t}`, [t, k]); }
     await run(t.after);
     VO.warm(t.lines.flatMap(l => l.dive || []).filter(x => typeof x === "string"));
     let i = 0, taught = false;
