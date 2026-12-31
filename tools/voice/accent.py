@@ -32,8 +32,10 @@ def score(P, R):
         x, y = (np.clip(v[g] - np.median(v[g]), -8, 8) for v in (x, y)); x, y = x - x.mean(), y - y.mean(); e += list((x * np.clip((x * y).sum() / ((x * x).sum() + 1e-6), 0.5, 1.6) - y) ** 2)
     return float(np.sqrt(np.mean(e))) if e else 0.0
 def one(n):
-    r, q = plain(yomi(n)); P, R = measure(read(f"{nia.OUT}{n}.mp3"), r, q), measure(r, r, q)
-    return f"{score(P, R):5.2f}  {n:12s}" + " ".join(" ".join(f"{t}{'' if np.isnan(v) else round(v)}{'↓' if i + 1 == a < len(p) else ''}" for i, (t, v) in enumerate(p)) + (" 、" if z else " /") for a, p, z in P)
+    r, q = plain(yomi(n)); x = read(f"{nia.OUT}{n}.mp3"); P, R = measure(x, r, q), measure(r, r, q); end = ""
+    if yomi(n).endswith("？"):  # 質問は、語尾が上がっているか（手本は言うたびに変わり、平らになることがある。3 半音は上がってほしい）
+        f, _ = nia.world(x, 65, 700); v = f[f > 0]; e = v[-len(v) // 4:]; end = f"  語尾 {12 * np.log2(np.median(e[-len(e) // 3:]) / np.percentile(e, 10)):+.1f}半音"
+    return f"{score(P, R):5.2f}  {n:12s}" + " ".join(" ".join(f"{t}{'' if np.isnan(v) else round(v)}{'↓' if i + 1 == a < len(p) else ''}" for i, (t, v) in enumerate(p)) + (" 、" if z else " /") for a, p, z in P) + end
 
 if __name__ == "__main__":
     N = sys.argv[1].split(",") if len(sys.argv) > 1 else [f"A-{k}" for k in nia.KID] + [f"s3-{k}" for k in nia.SOFT] + [f"2-{k}" for k in nia.MOCHI]
