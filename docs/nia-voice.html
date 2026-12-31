@@ -23,7 +23,9 @@
       #say.s small { color: var(--g); }
       /* 下の箱 */
       #box { position: fixed; left: 0; right: 0; bottom: 0; top: 49%; display: flex; flex-direction: column; background: var(--bg); border-top: 1px solid var(--line); }
-      .voice { display: grid; grid-template-columns: 26px repeat(4, 1fr); gap: 6px; padding: 10px 18px 0; align-items: center; }
+      .voice { display: grid; grid-template-columns: 34px repeat(4, 1fr); gap: 6px; padding: 10px 18px 0; align-items: center; }
+      #vo { grid-template-columns: 34px repeat(2, 1fr); }
+      #vo button { min-height: 40px; font-size: 16px; }
       .voice span { font-size: 14px; font-weight: 700; color: var(--mid); }
       button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); cursor: pointer; }
       button:focus-visible { outline: 2px solid var(--o2); outline-offset: 2px; }
@@ -59,23 +61,25 @@
   </head>
   <body>
     <canvas id="an"></canvas>
-    <h1>案内の声に、息をまぜる</h1>
+    <h1>案内の声：抑揚を直した</h1>
     <div id="say" aria-live="polite"></div>
     <div id="box">
+      <div id="vo" class="voice"></div>
       <div id="vs" class="voice"></div>
       <div id="name"></div>
       <div id="list"></div>
     </div>
     <button id="load" type="button"><span>はじめる</span></button>
-    <script src="voice/nia/list.js?v=202612310243"></script>
-    <script src="js/annai.js?v=202612310243"></script>
+    <script src="voice/nia/list.js?v=202612311310"></script>
+    <script src="js/annai.js?v=202612311310"></script>
     <script>
+      // 2026/12/31 nitoka「いいんだけど、イントネーションが明らかにおかしいんだよな。」 → アクセントは、手本からもらわず、ニア自身のものにした。直す前の声は voice/nia/old/
       // 2026/12/31 nitoka「とにかくナチュラルに。ここは、AIがこんなにしゃべれるんだってしたいから」 → 語尾を手で上げるのをやめて、人の話し方を学んだ音声AIの抑揚と間で作り直した
       // 2026/12/30 nitoka「３かな。望月もこの声を調教して、ちょっと大人っぽくできないのかな？」「もうちょい人っぽく、かわいく調教してほしい」（作り方は tools/voice/nia.py）
       const $ = q => document.querySelector(q), sleep = ms => new Promise(r => setTimeout(r, ms)), D = NIA_VOICE, VER = document.querySelector('script[src*="list.js"]').src.match(/\?.*$/)?.[0] || "";
-      const SO = [{ id: "", mark: "なし", say: "案内Aの声のまま" }, { id: "s1", mark: "弱", say: "すこし低く、息をすこし" }, { id: "s2", mark: "中", say: "低く、息は望月4の声と同じくらい" }, { id: "s3", mark: "強", say: "もっと低く、ささやく手前" }], SOFT = ["motte", "tsunagu", "tomete"];
+      const SO = [{ id: "", mark: "なし", say: "案内Aの声のまま" }, { id: "s1", mark: "弱", say: "すこし低く、息をすこし" }, { id: "s2", mark: "中", say: "低く、息は望月4の声と同じくらい" }, { id: "s3", mark: "強", say: "もっと低く、ささやく手前" }], OL = [{ id: "", mark: "直した", say: "" }, { id: "old/", mark: "直す前", say: "" }], SOFT = ["motte", "tsunagu", "tomete"];
       const me = (localStorage.getItem("uzu-handle") || "").trim() || "you", text = id => D.lines[id];
-      let kid = "A", mo = "2", so = "s2", k = "motte", turn = 0, now = null;
+      let kid = "A", mo = "2", so = "s3", old = "", k = "motte", turn = 0, now = null;
       // ---- 音 ---- アプリを行き来すると iPhone は音のしくみを止めるので、戻ってさわったときに作り直す
       let ac = null, stale = false; const raws = new Map();
       addEventListener("visibilitychange", () => { if (document.hidden) { stop(); stale = true; } });
@@ -110,7 +114,7 @@
         for (const [w, f, s] of (TALK[id] || line(id)).list) {
           const raw = `${w}:${s || text(f)}`; say(raw);
           A?.hear(w === "千" ? null : w === "我" ? [0.8, 0.9] : [-0.8, 0.9], raw);
-          if (f) { if (!(await play(`${w !== "千" ? mo : so && SOFT.includes(f) ? so : kid}-${f}`, w === "千" ? raw : ""))) return; } else await sleep(700 + s.length * 85);
+          if (f) { if (!(await play(`${old}${w !== "千" ? mo : so && SOFT.includes(f) ? so : kid}-${f}`, w === "千" ? raw : ""))) return; } else await sleep(700 + s.length * 85);
           if (t !== turn) return; await sleep(260); if (t !== turn) return;
         }
       }
@@ -118,14 +122,15 @@
       function draw() {
         const pick = so || "none", picked = get("nia-soft"), mark = c => c.mark || c.id;
         const row = (el, name, list, cur, set) => { const s = document.createElement("span"); s.textContent = name; $(el).replaceChildren(s, ...list.map(c => { const b = document.createElement("button"); b.type = "button"; b.textContent = mark(c); b.className = c.id === cur ? "on" : ""; b.setAttribute("aria-label", `${name} ${mark(c)} ${c.say}`); b.onclick = () => set(c.id); return b; })); };
+        row("#vo", "抑揚", OL, old, id => { old = id; run(k); });
         row("#vs", "息", SO, so, id => { so = id; run(SOFT.includes(k) || k === "t0" ? k : "motte"); });
         const a = SO.find(c => c.id === so);
-        $("#name").textContent = `${mark(a)}：${a.say}`;
+        $("#name").textContent = `息は${mark(a)}：${a.say}`;
         const top = $("#list").scrollTop;
         const item = (id, t, s) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; if (s) { const q = document.createElement("small"); q.textContent = s; b.append(q); } b.className = id === k ? "on" : ""; b.onclick = () => run(id); return b; };
         const h = t => { const e = document.createElement("h2"); e.textContent = t; return e; };
-        const p = document.createElement("button"); p.type = "button"; p.id = "pick"; p.textContent = picked === pick ? `「${mark(a)}」を選んだ` : `「${mark(a)}」にする`; p.className = picked === pick ? "on" : ""; p.onclick = () => { localStorage.setItem("nia-soft", pick); draw(); };
-        const n = document.createElement("p"); n.className = "note"; n.textContent = "息をまぜるのは、上の3つの台詞の、オレンジの字の所だけです。どれがいいか、会話で教えてください。　声：VOICEVOX:琴詠ニア";
+        const p = document.createElement("button"); p.type = "button"; p.id = "pick"; p.textContent = picked === pick ? `息は「${mark(a)}」を選んだ` : `息を「${mark(a)}」にする`; p.className = picked === pick ? "on" : ""; p.onclick = () => { localStorage.setItem("nia-soft", pick); draw(); };
+        const n = document.createElement("p"); n.className = "note"; n.textContent = "息をまぜるのは、上の3つの台詞の、オレンジの字の所だけです。まだおかしい言葉があれば、その言葉を会話で教えてください。　声：VOICEVOX:琴詠ニア";
         const ids = Object.keys(D.lines);
         $("#list").replaceChildren(h("息をまぜる所"), ...SOFT.map(x => item(x, text(x))), h("会話の中で聞く"), ...Object.entries(TALK).map(([id, T]) => item(id, T.name, T.sub)), h("案内の、ほかの一言"), ...ids.filter(x => !x.startsWith("m_") && !SOFT.includes(x)).map(x => item(x, text(x))), h("望月の一言"), ...ids.filter(x => x.startsWith("m_")).map(x => item(x, text(x), x === "m_handan" ? "最後の章の、機械になった声" : "")), p, n);
         $("#list").scrollTop = top;
@@ -134,7 +139,7 @@
       const room = () => A?.above(innerWidth < 900 ? innerHeight * 0.47 - 74 : 0, 34);
       addEventListener("resize", room);
       draw();
-      $("#load").onclick = () => { $("#load").hidden = true; live(); A?.wake({ tie: 1 }); room(); run(k); Object.keys(D.lines).forEach(l => (l.startsWith("m_") ? ["2"] : SOFT.includes(l) ? ["A", "s1", "s2", "s3"] : ["A"]).forEach(c => load(`${c}-${l}`))); };
+      $("#load").onclick = () => { $("#load").hidden = true; live(); A?.wake({ tie: 1 }); room(); run(k); Object.keys(D.lines).forEach(l => (l.startsWith("m_") ? ["2"] : SOFT.includes(l) ? ["A", "s1", "s2", "s3"] : ["A"]).forEach(c => load(`${old}${c}-${l}`))); };
     </script>
   </body>
 </html>

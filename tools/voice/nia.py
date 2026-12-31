@@ -99,7 +99,12 @@ def times(q):
             for k in ("consonant_length", "vowel_length"):
                 if m[k]: out.append((m, k, t, t + m[k])); t += m[k]
     return out
-def utsusu(x, yomi, shift=0.0, wide=1.0, n=2):
+# アクセント（どの音で上がって、どの音で下がるか）は、手本からもらわない（2026/12/31 nitoka「いいんだけど、イントネーションが明らかにおかしいんだよな。」）
+#   手本の音声AIは、頭の高い言葉をよくまちがえる（「も↓ってますよ」→「もってま↓すよ」、「な↓にを」→「なに↓を」）。1音ずつ測って分かった
+#   → 上がり下がりの形は、読み（KID・MOCHI）どおりに言えるニア自身のもの（KATA の割合）。手本からは、間・音の長さ・句ごとの高さ・声の幅をもらう
+KATA = 0.88
+def utsusu(x, yomi, shift=0.0, wide=1.0, n=2, kata=None):
+    kata = KATA if kata is None else kata
     kana = "".join(k + ("" if i == len(bits(yomi)) - 1 else "/" if c == "/" else "、") for i, (k, c) in enumerate(bits(yomi)))
     q = json.loads(post(VV, "/audio_query", dict(text="あ", speaker=NIA))); q["accent_phrases"] = json.loads(post(VV, "/accent_phrases", dict(text=kana, speaker=NIA, is_kana="true")))
     q.update(kana=kana, speedScale=1, pitchScale=0, intonationScale=1, pauseLengthScale=1, prePhonemeLength=0.1, postPhonemeLength=0.1)
@@ -108,11 +113,22 @@ def utsusu(x, yomi, shift=0.0, wide=1.0, n=2):
     say = lambda: wav(post(VV, "/synthesis", dict(speaker=NIA, enable_interrogative_upspeak="false"), q)); high = lambda i, j: MEAN + (float(np.mean(ip[i:j])) - md) * wide + shift * ST
     def where():
         y = say(); w = dtw(feat(y, *world(y)), Fx); return lambda s: float(np.interp(s / HOP, np.arange(len(w)), w)) * HOP
+    own = {id(m): m["pitch"] for a in q["accent_phrases"] for m in a["moras"] if m["pitch"] > 0}; ownmid = float(np.mean(list(own.values())))
+    def katachi():
+        """句ごとに、手本の高さを、正しいアクセントの形に直す"""
+        for a in q["accent_phrases"]:
+            M = [m for m in a["moras"] if id(m) in own]
+            if not M: continue
+            h, o = np.array([m["pitch"] for m in M]), np.array([own[id(m)] for m in M]); hm, om = np.median(h), np.median(o)
+            w = float(np.clip(h.std() / (o.std() + 1e-6), 0.9, 1.25)) if len(M) > 2 else 1.0
+            mid = MEAN + shift * ST + 0.6 * (om - ownmid) + 0.4 * float(np.clip(hm - MEAN - shift * ST, -4 * ST, 4 * ST))
+            for m, a_, b_ in zip(M, h, o): m["pitch"] = float(mid + kata * w * (b_ - om) + (1 - kata) * np.clip(a_ - hm, -5 * ST, 5 * ST))
     for it in range(n):
         at = where()
         for m, key, a, b in times(q):
             z = at(b) - at(a); m[key] = max(0.03 if key == "consonant_length" else 0.045, z if it else 0.25 * m[key] + 0.75 * z)
             if key == "vowel_length" and m.get("pitch", 0) > 0: i = int(at(a) / HOP); m["pitch"] = high(i, max(int(at(b) / HOP), i + 2))
+        if kata: katachi()
     # 長い母音の中で高さが動く所は、二つに分けて、なめらかにすべらせる
     at = where(); V = {id(m): (a, b) for m, key, a, b in times(q) if key == "vowel_length"}
     for a in q["accent_phrases"]:
@@ -120,7 +136,11 @@ def utsusu(x, yomi, shift=0.0, wide=1.0, n=2):
         for m in a["moras"]:
             N.append(m); s, e = V[id(m)]; i, j = int(at(s) / HOP), int(at(e) / HOP); c = (i + j) // 2
             if m["pitch"] <= 0 or m["vowel"] not in "aiueoN" or e - s < 0.1 or c - i < 3 or j - c < 3 or abs(high(i, c) - high(c, j)) < 0.06: continue
-            m["vowel_length"] /= 2; m["pitch"] = high(i, c); N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ", N="ン")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=m["vowel_length"], pitch=high(c, j)))
+            lo, hi = high(i, c), high(c, j)
+            if kata:  # 直したアクセントをくずさない：すべらせるのは、句の最後の音が下がるときだけ、半分の深さで
+                if m is not a["moras"][-1] or hi > lo: continue
+                g = min(lo - hi, 4 * ST) / 4; lo, hi = m["pitch"] + g, m["pitch"] - g
+            m["vowel_length"] /= 2; m["pitch"] = lo; N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ", N="ン")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=m["vowel_length"], pitch=hi))
         a["moras"] = N
     if yomi.endswith("？"):  # 質問の終わり：手本のいちばん最後の上がりを取ってくる（VOICEVOX は終わりの上がりを小さく出すので、そのぶん足す）
         N = q["accent_phrases"][-1]["moras"]; e = np.where(fx > 0)[0][-1] - 4
