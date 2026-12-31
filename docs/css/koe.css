@@ -252,10 +252,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #open small, #open b { position: relative; opacity: 0; }
 #open small { font-size: 14px; font-weight: 700; }
 #open b { font-size: 34px; line-height: 1.35; font-weight: 800; }
-#open.land i { height: 100%; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); animation: fall .16s var(--ease) both; }
-@keyframes fall { from { height: 10px; } }
-#open.land small, #open.land b { color: #000; opacity: 1; animation: drop .22s var(--ease) both; }
-@keyframes drop { from { opacity: 0; transform: translateY(-22px); } }
+/* 着いたら：帯にはせず、線が細くほどけて、題が水から浮かぶように出る（2026/12/31 nitoka「優しい、アンニュイなオシャレな感じ？が好き。」） */
+#open.land i { height: 1px; opacity: .8; transition: opacity 1.2s; }
+#open.land small, #open.land b { opacity: 1; animation: ukabu 1.1s cubic-bezier(.16,.8,.3,1) both; }
+#open.land b { text-shadow: 0 0 26px rgba(255,150,80,.35); }
+@keyframes ukabu { from { opacity: 0; transform: translateY(12px); filter: blur(9px); letter-spacing: .16em; } }
 #open.calm i { height: 1px; animation: reach .7s cubic-bezier(.7,0,.9,.3) both; }
 #open.calm small, #open.calm b { opacity: 1; animation: seep .7s both; }
 #open.calm small { color: var(--o2); }

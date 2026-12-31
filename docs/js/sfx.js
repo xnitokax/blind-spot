@@ -31,13 +31,15 @@ window.SFX = (() => {
   const GAIN = 1;
   const read = () => {
     try {
-      return JSON.parse(localStorage.getItem(KEY) || "{}");
+      const p = JSON.parse(localStorage.getItem(KEY) || "{}");
+      if (!p.extract2) delete p.extract; // 写しを取り出す音は、作り直した（2026/12/31 nitoka「効果音込みで変える？」）。それより前に選んだものは使わない（聞きくらべで選び直せば、5 も鳴る）
+      return p;
     } catch {
       return {};
     }
   };
   // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
-  const CHOSEN = { shiro: "1", kuro: "1", sen: "1", toujou: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "5" };
+  const CHOSEN = { shiro: "1", kuro: "1", sen: "1", toujou: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "6" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";
@@ -47,6 +49,7 @@ window.SFX = (() => {
   function set(k, n) {
     const p = read();
     p[k] = n;
+    if (k === "extract") p.extract2 = 1;
     localStorage.setItem(KEY, JSON.stringify(p));
   }
   const fileOf = k => {
@@ -92,6 +95,8 @@ window.SFX = (() => {
         s.connect(g).connect(out);
         s.start(0, from);
         s.g = g;
+        s.tail = /extract-[678]/.test(url); // 写しを取り出す音の余韻は、切らずに、声のうしろへ引かせる
+        if (s.tail && !from) g.gain.setTargetAtTime(GAIN * gain * 0.45, ac.currentTime + 2.85, 0.2); // 声の頭にかからないように、話し始める少し前から
         cur.push(s);
         s.onended = () => (cur = cur.filter(x => x !== s));
         return true;
@@ -108,6 +113,7 @@ window.SFX = (() => {
       fade(sec) {
         for (const s of cur) {
           s.g.gain.cancelScheduledValues(ac.currentTime);
+          if (s.tail) { s.g.gain.setTargetAtTime(GAIN * 0.13, ac.currentTime, sec / 2.4); continue; }
           s.g.gain.setTargetAtTime(0, ac.currentTime, sec / 3);
           try { s.stop(ac.currentTime + sec * 2); } catch {}
         }

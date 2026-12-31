@@ -8,7 +8,7 @@
 //    呼び出し口：window.SLICE（init・show・hide・res・freeze・cut・mood・stare・zoom・spin・view・voice）
 //      res(n)     … 段 0〜8（すぐ変える。小数なら、あいだの見た目）
 //      cut(n)     … 体が横にずれて割れ、下から上へ線が走って、段 n に描き直される
-//      standby()  … 何も映っていない（うすいノイズだけ）　tune(ms) … ノイズが強くなり、その中に写しが現れる　clear(ms) … ノイズが引いて、くっきりする
+//      standby()  … 何も映っていない　tune(ms) … 細い光の線が、体の形に集まる　clear(ms, 余韻) … 集まった瞬間。線が太くなり、輪が広がる
 //      view(x, y) … 写しを画面のどこに置くか（中心からのずれ。画面の幅・高さに対する割合）
 //      voice      … いまの声の大きさ 0〜1 を返す関数を入れておくと、口が動く
 // =========================================================
@@ -33,6 +33,7 @@ const U = {
   uEdge: { value: 0 }, // 走る線の明るさ
   uWave: { value: 0 }, // 線の乱れ（動揺）
   uExp: { value: 1 }, // 昼の光の強さ（肌だけ、人ごとに。顔が墨でつぶれないように）
+  uThin: { value: 1 }, // 線の太さ（出てくるときは、髪の毛ほどに細い）
   uDay: { value: -1 }, // この高さ（画素）より下は、昼の光（白い表紙の前に立つとき）
 };
 const P = {
@@ -41,6 +42,12 @@ const P = {
   uShear: { value: 0 },
   uStat: { value: 0 }, // ノイズの強さ 0〜1
   uSeen: { value: 1 }, // 写しが、ノイズの中からどれだけ見えているか 0〜1
+  // 出てくるとき：画面いっぱいにのびた細い光の線が、体の形に集まる
+  uRise: { value: 2 }, // どこまで集まったか 0〜1（1 より上は、ふだんの姿）
+  uMid: { value: 0.5 }, // 体の真ん中（左右）
+  uSolid: { value: 0 }, // 面が埋まっている段か（線だけの段は 0）
+  uBloom: { value: 0 }, // 集まった瞬間の、にじむ光
+  uRing: { value: 9 }, // 集まってからの秒（輪が、水面のように広がる）
   uSeed: { value: 0 },
   uDim: { value: 1 },
   uGlow: { value: new THREE.Vector2(0.5, 0.6) },
@@ -107,7 +114,7 @@ const VERT = `
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 const FRAG = `
-  uniform float uTime, uSweep, uTop, uEdge, uWave, uMe, uDay, uExp;
+  uniform float uTime, uSweep, uTop, uEdge, uWave, uMe, uDay, uExp, uThin;
   uniform vec4 uLA, uLB, uKA, uKB;
   uniform vec2 uWho;
   varying vec3 vW; varying vec3 vN; varying vec3 vV;
@@ -149,7 +156,7 @@ const FRAG = `
     float fw = max(fwidth(s), 1e-4);
     float d = abs(fract(s) - 0.5) / fw;            // 線の中心からの距離（画素）
     float half_ = 0.5 / fw;                        // 線の間隔の半分（画素）
-    float th = mix(0.3, half_ * 0.74, pow(smoothstep(0.04, 1.0, lum), 1.35)) * L.z;
+    float th = mix(0.3, half_ * 0.74, pow(smoothstep(0.04, 1.0, lum), 1.35)) * L.z * uThin;
     float line = 1.0 - smoothstep(th - 0.55, th + 0.55, d);
     // 荒いうちは、線が途切れる
     float cell = floor(s);
@@ -175,7 +182,7 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 const POST = `
-  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uStat, uSeen, uSeed, uDim, uWipe, uFill, uLine; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
+  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uStat, uSeen, uSeed, uDim, uWipe, uFill, uLine, uRise, uMid, uSolid, uBloom, uRing; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
   varying vec2 vUv;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   // 表紙：字も人も、写しと同じ「水平の線」で刷った、2色の印刷物。人は、字の前に立つ
@@ -214,7 +221,18 @@ const POST = `
       uv.x += (h1(floor(px.y / 3.0) * 0.173 + fract(tick * 0.619) * 23.0) - 0.5) * uStat * (0.012 + 0.05 * roll);
       keep = step(h1(cell.x * 0.311 + cell.y * 0.177 + fract(tick * 0.211) * 31.0), uSeen * (1.0 - 0.45 * uStat * roll));
     } else keep = step(0.5, uSeen);
+    // 出てくる：一行ずつ、真ん中の一点が画面いっぱいにのびた「細い光の線」から、体の形へ縮む。足もとから順に、最後はいっせいに
+    //   （2026/12/31 nitoka「オシャレな感じ」「先進的さも大事かな？」。古いテレビのような砂嵐をやめた）
+    float lit = 1.0;
+    if (uRise < 1.0) {
+      float row = floor(vUv.y / uPx.y / 3.0), d = 0.05 + 0.40 * smoothstep(0.0, 0.95, vUv.y) + 0.20 * h1(row * 0.317), e = clamp((uRise - d) / (1.0 - d), 0.0, 1.0), k = e * e * e, dx = vUv.x - uMid;
+      uv.x = uMid + dx * mix(0.003, 1.0, k);
+      float wide = dx * uPx.y / uPx.x, reach = mix(1.15, 0.5, k);
+      lit = smoothstep(0.0, 0.16, uRise - d) * mix(1.12, 1.0, k) * mix(exp(-wide * wide / (reach * reach)), 1.0, k * k);
+      lit *= mix(mix(1.0, bar(vUv.y / uPx.y, 6.0, 0.22), uSolid), 1.0, k * k * k); // 面が埋まっている段でも、はじめは細い線
+    }
     vec4 a = texture2D(tMap, uv) * keep;
+    a.rgb *= lit; a.a *= uRise < 1.0 ? lit : 1.0;
     vec3 c = a.rgb * a.a;
     // にじみ：横に薄く流れる
     vec3 g = vec3(0.0);
@@ -223,7 +241,17 @@ const POST = `
       vec4 p = texture2D(tMap, uv + vec2(o, 0.0)), q = texture2D(tMap, uv - vec2(o, 0.0));
       g += (p.rgb * p.a + q.rgb * q.a) / (float(i) + 1.5);
     }
-    c += g * vec3(0.12, 0.07, 0.04) * uSeen;
+    c += g * vec3(0.12, 0.07, 0.04) * uSeen * lit;
+    if (uBloom > 0.004) { // 集まった瞬間：桃色がかった、やわらかい光がにじむ（黄色く焼けたり、ざらついたりしないように、細かく拾って足す）
+      float h = 0.0;
+      for (int i = 1; i <= 14; i++) {
+        float x_ = float(i), o = x_ * 0.0052 * uPx.x / uPx.y; // 画面の高さの 0.52% ずつ
+        vec4 p = texture2D(tMap, uv + vec2(o, 0.0)), q = texture2D(tMap, uv - vec2(o, 0.0));
+        h += (max(p.r, p.g) * p.a + max(q.r, q.g) * q.a) * exp(-x_ * 0.21);
+      }
+      c = mix(c, vec3(1.0, 0.71, 0.50) * max(c.r, c.g), 0.6 * uBloom * (1.0 - uSolid));
+      c += vec3(1.0, 0.50, 0.24) * h * uBloom * mix(0.105, 0.03, uSolid) * (1.0 - 0.7 * min(1.0, max(c.r, c.g)));
+    }
     // 背景：ほとんど黒。写しのうしろに、ごく薄い暖かい光
     vec2 b = (vUv - uGlow) * vec2(uPx.y / uPx.x, 1.0);
     vec3 bg = vec3(0.030, 0.027, 0.026) + vec3(0.062, 0.027, 0.009) * exp(-dot(b, b) * 7.0);
@@ -236,6 +264,21 @@ const POST = `
     bg += vec3(0.62, 0.20, 0.035) * band * hatch * fade_ * uBand;
     bg += vec3(0.05, 0.02, 0.007) * smoothstep(0.93, 1.0, fract((q.x + q.y * 0.47) * 15.0)) * (0.4 + 0.6 * vUv.y);
     c = bg * (1.0 - a.a) + c;
+    if (uRise < 0.5) { // 呼び出す前：細い光の線が一本だけ、水平線のように、静かに息をしている
+      float ly = (vUv.y - uGlow.y + 0.05) / uPx.y, w_ = q.x / 0.62;
+      c += vec3(1.0, 0.56, 0.24) * (exp(-ly * ly * 1.1) + 0.10 * exp(-abs(ly) * 0.09)) * exp(-w_ * w_ * 2.0) * (0.42 + 0.16 * sin(uTime * 1.5)) * (1.0 - smoothstep(0.06, 0.4, uRise));
+    }
+    if (uRing < 6.0) { // 集まったあと：細い光の輪が、体を通り抜けて、水面のように静かに広がる（奥は体のうしろ、手前は体の前）
+      vec2 p_ = vec2(q.x, (q.y - q.x * 0.10 + 0.13) * 4.6);
+      float r_ = length(p_), front = step(p_.y, 0.0), gw = fwidth(r_) + 1e-5, ring = 0.0;
+      for (int i = 0; i < 3; i++) {
+        float t_ = uRing - float(i) * 0.42; if (t_ <= 0.0) continue;
+        float R_ = 0.10 + 1.25 * (1.0 - exp(-t_ * 0.62)), w_ = abs(r_ - R_);
+        ring += (exp(-w_ * w_ / (gw * gw * 0.7)) + 0.16 * exp(-w_ / (gw * 7.0))) * smoothstep(0.0, 0.25, t_) * exp(-t_ * 0.95) * (1.0 - 0.28 * float(i));
+      }
+      c += mix(vec3(1.0, 0.45, 0.12), vec3(1.0, 0.86, 0.72), 0.35 * front) * ring * mix(1.0 - a.a, 1.0, front) * 0.62;
+      c += vec3(1.0, 0.40, 0.09) * uBloom * 0.15 * exp(-q.y * q.y * 22.0 - q.x * q.x * 2.0) * (1.0 - a.a);
+    }
     if (uStat > 0.001) { // つぶは、写しの立つ所に集まる
       float col = exp(-pow(abs(q.x) / 0.27, 4.0)) * smoothstep(-0.66, -0.2, q.y) * smoothstep(0.6, 0.3, q.y);
       float s = smoothstep(1.0 - 0.36 * uStat * col * (0.55 + 0.9 * roll), 1.0, snow);
@@ -427,15 +470,35 @@ function tween(name, set, a, b, ms, e = ease) {
   });
 }
 const signal = (stat, seen) => { for (const k of ["stat", "seen"]) tw[k] = (tw[k] || 0) + 1; P.uStat.value = stat; P.uSeen.value = seen; };
-const show = (ms = 2200, e) => (signal(0, 1), tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e)); // e：動きの加速のしかた（0〜1 → 0〜1）
-// 出てくる：何も映っていない → ノイズが走る → くっきり（前は、暗い影が先に映ってから、いったん消えて描かれていた。同じ日 nitoka「一瞬模型が映って、暗くなってみたいな感じなんだよね」）
-const standby = () => { top(2); signal(0.14, 0); };
-// ノイズも写しも、同じ二次曲線で濃くなり、終わりの瞬間がいちばん激しい（2026/12/31 nitoka「ノイズが出て、出てくるのはいいけど、音とあってない。…イメージ二次曲線なんだよね。」）
-const niji = t => t * t;
-const tune = (ms = 2000, e = niji) => { tween("seen", v => (P.uSeen.value = v), 0, 0.85, ms, e); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 1, ms, e); };
-const clear = (ms = 620, glow = ms * 1.2) => { tween("seen", v => (P.uSeen.value = v), P.uSeen.value, 1, ms * 0.6); tween("dim", v => (P.uDim.value = v), 1.5, 1, glow); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 0, ms, t => 1 - (1 - t) ** 3); };
+const show = (ms = 2200, e) => (signal(0, 1), (P.uRise.value = 2), (U.uThin.value = 1), tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e)); // e：動きの加速のしかた（0〜1 → 0〜1）
+// 出てくる：何も映っていない → 細い光の線が集まる → 山で、体になる。ひと呼吸おいて、輪が広がり、うしろの帯がにじんでくる
+//   （ノイズが走る形だった。2026/12/31 nitoka「うーん、まだ、できるよ。効果音込みで変える？オシャレな感じ。…優しい、アンニュイなオシャレな感じ？が好き。」）
+//   集まる動きは、これまでと同じく加速する。音の山（koe.js の HIT）で、いちばん急に集まる
+const set1 = u => v => (u.value = v);
+const kill = (...k) => k.forEach(x => (tw[x] = (tw[x] || 0) + 1));
+const standby = () => { top(2); signal(0, 1); kill("rise", "thin", "bloom", "ring", "band"); P.uRise.value = 0; U.uThin.value = 0.36; P.uBloom.value = 0; P.uRing.value = 9; P.uBand.value = 0; if (st.pts) st.pts.visible = false; };
+const tune = (ms = 2000) => {
+  const here = P.uRise.value > 1 && ms > 50, OUT = 0.3; // もう出ているとき（次の幕の言い分）は、いったん糸にほどけてから、集まりなおす
+  P.uSolid.value = clamp01(U.uKA.value.x);
+  kill("wave", "bloom");
+  P.uBloom.value = 0;
+  if (here) tween("band", set1(P.uBand), P.uBand.value, 0, ms * OUT);
+  tween("wave", set1(U.uWave), here ? 0 : 0.22, 0.22, ms * OUT);
+  tween("thin", set1(U.uThin), 0, 1, ms, x => (here && x < OUT ? 1 - 0.64 * Math.sin((x / OUT) * Math.PI / 2) : 0.36 + 0.26 * x ** 5));
+  return tween("rise", set1(P.uRise), 0, 1, ms, x => (!here ? x : x < OUT ? 0.999 - 0.72 * (x / OUT) ** 1.6 : 0.279 + 0.721 * ((x - OUT) / (1 - OUT)) ** 1.3));
+};
+const clear = (ms = 700, glow = 1500) => {
+  kill("rise"); P.uRise.value = 2;
+  if (st.pts) st.pts.visible = P.uMode.value.x === 0;
+  const out = x => 1 - (1 - x) ** 3;
+  tween("wave", set1(U.uWave), 0.22, 0, glow * 1.3, out);
+  tween("bloom", set1(P.uBloom), 0, 1, glow, x => (1 - Math.exp(-(x * glow) / 80)) * (1 - x) ** 2.4); // 音と同じに、ふくらんでから、沈む
+  tween("ring", set1(P.uRing), 0, 6, ms < 50 ? 1 : 6000, x => x);
+  tween("band", set1(P.uBand), 0, bandOf(st.n || 0), ms < 50 ? 1 : 2200);
+  return tween("thin", set1(U.uThin), U.uThin.value, 1, ms, x => x * x * (3 - 2 * x));
+};
 const top = v => { tw.top = (tw.top || 0) + 1; U.uTop.value = v; };
-const hide = (ms = 2600) => tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms);
+const hide = (ms = 2600) => (kill("rise"), (P.uRise.value = 2), tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms));
 const bandOf = n => 0.16 + 0.042 * n;
 function res(n) {
   st.n = n;
@@ -590,6 +653,7 @@ function loop(now) {
   if (me) {
     me.head.updateWorldMatrix(true, false);
     const x = me.head.getWorldPosition(v3).x - root.position.x;
+    if (P.uRise.value < 1) P.uMid.value = v3.clone().setY(v3.y - 0.35).project(camera).x * 0.5 + 0.5;
     root.position.x = lerp(root.position.x, Math.max(-0.05, Math.min(0.1, x)) - x, 1 - Math.pow(0.008, dt));
   }
   st.camZ = lerp(st.camZ, st.camZGoal, 1 - Math.pow(0.16, dt));

@@ -43,7 +43,7 @@ var KOE = (() => {
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.05, 2.7] };
+    const LAND = { shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.2, 3.3] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -474,7 +474,7 @@ var KOE = (() => {
   //   title があれば、言い分の題も、いっしょに落ちる
   //   線も写しも、音と同じに加速する（2026/12/27 nitoka「等速はださい。音が加速度的な感じだから、加速度的に頼むわ」）
   const rush = t => (Math.exp(9 * t) - 1) / (Math.exp(9) - 1); // 半分の時間でも1%、9割の時間で4割。最後の一瞬で走りきる（2026/12/28 nitoka「もっともっと加速度的でいい」）
-  const HIT = 1940; // 「とーん」が鳴る時刻（ミリ秒。docs/sfx/extract-5.mp3 を測った。音を選び直したら、ここも測り直す）
+  const HIT = 1940; // 響きがふくらむ時刻（ミリ秒。docs/sfx/extract-*.mp3 は、どの候補もここにそろえてある）
   async function wake(title) {
     S.awake = true;
     S.opened = S.act;
@@ -485,14 +485,16 @@ var KOE = (() => {
     SND.play("extract");
     if (D.device && !AN?.on) setTimeout(() => AN?.wake({ tie: 1 }), FAST ? 0 : 1050); // 千里眼は、体を持たない。ドットの表示器で出る（annai.js）
     SLICE.dim(1, FAST ? 1 : 500);
-    SLICE.tune(FAST ? 1 : HIT); // ノイズと写しは、二次曲線で濃くなって、「とーん」（HIT）でいちばん激しくなる
+    SLICE.tune(FAST ? 1 : HIT); // 細い光の線が、加速しながら体の形に集まって、響きがふくらむ所（HIT）で写しになる
     const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
-    const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : HIT, fill: "both" });
+    const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${1 + v}px` })), { duration: FAST ? 1 : HIT, fill: "both" });
     await hold(HIT);
     a.cancel();
-    SLICE.clear(FAST ? 1 : 170, FAST ? 1 : 900); // 「とーん」の瞬間に、ぱっとクリアになって、音の余韻といっしょに明るさが落ちつく
+    SLICE.clear(FAST ? 1 : 700, FAST ? 1 : 1500); // 線がふわっと太くなり、輪が水面のように広がって、音の余韻といっしょに落ちつく
+    if (!S.gone) for (const x of ["plate", "frame"]) $(x).classList.remove("hide");
     el.classList.add("land");
-    await hold(title ? 1000 : 750, 350);
+    await hold(title ? 1700 : 900, 350);
+    if (title && !FAST) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, fill: "none" }); await hold(360); }
     el.classList.remove("on", "land");
     deck.classList.remove("hide");
   }
@@ -1543,13 +1545,13 @@ var KOE = (() => {
       $("top").classList.remove("hide");
       if (a === from) {
         S.gone = !!act.empty; // "plate" … 写しがいないだけで、記録は並んでいる
-        for (const x of ["plate", "frame", "tray"]) $(x).classList.toggle("hide", act.empty === "plate" ? x !== "tray" : !!act.empty);
-        // はじめは、何も映っていない（うすいノイズだけ）。写しが話し始めるときに、音といっしょに現れる（wake）
+        for (const x of ["plate", "frame", "tray"]) $(x).classList.toggle("hide", act.empty === "plate" ? x !== "tray" : !!act.empty || (!act.lit && x !== "tray")); // 名札と枠は、写しが現れてから、静かに出る（wake）
+        // はじめは、何も映っていない。写しが話し始めるときに、音といっしょに現れる（wake）
         // （問いから始まって写しがなかなか話さない幕（lit）は、はじめから明るく）
         S.awake = !!act.lit;
         // （写しがいないだけの幕は、体だけ消して、背景は見せる。つづきから始めても、続けて遊んだときと同じ画面にする）
         SLICE.dim(act.empty && act.empty !== "plate" ? 0 : 1, 1);
-        if (act.empty === "plate") SLICE.hide(1); else { SLICE.standby(); if (S.awake) SLICE.tune(FAST ? 1 : 700).then(() => SLICE.clear(FAST ? 1 : 800)); }
+        if (act.empty === "plate") SLICE.hide(1); else { SLICE.standby(); if (S.awake) SLICE.tune(FAST ? 1 : 700).then(() => SLICE.clear(FAST ? 1 : 700, FAST ? 1 : 1500)); }
         if (D.device && act.lit) { SND.play("okiru"); AN?.wake({ tie: 1 }); await wait(1500); }
         await wait(700);
       }
