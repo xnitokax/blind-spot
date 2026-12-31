@@ -1,150 +1,173 @@
-# 琴詠ニアの声を、一言ずつ手で「調教」する：python3 tools/voice/nia.py → docs/voice/nia/*.mp3・list.js（ページは docs/nia-voice.html）
-#   2026/12/30 nitoka「３かな。望月もこの声を調教して、ちょっと大人っぽくできないのかな？」「あと、もうちょい人っぽく、かわいく調教してほしい」
-#   先に VOICEVOX を立てる（localhost:50021）
+# 案内と望月の声を、人の話し方で作る（聞きくらべ用）：python tools/voice/nia.py [作るもの,…] → docs/voice/nia/*.mp3・list.js（ページは docs/nia-voice.html）
+#   2026/12/30 nitoka「３かな。望月もこの声を調教して、ちょっと大人っぽくできないのかな？」「もうちょい人っぽく、かわいく調教してほしい」
+#   2026/12/31 nitoka「望月とおるですね～で上に伸ばすの微妙すぎる。人っぽくしてほしい。とにかくナチュラルに。ここは、AIがこんなにしゃべれるんだってしたいから」
+#     → 語尾を手で上げるのはやめた。人の話し方を学んだ音声AI（AivisSpeech）に手本を読ませて、その抑揚と間だけを、琴詠ニア（VOICEVOX）に移す
 #
-# 書き方：台詞ごとに、ひと息ずつ (かな, 直し) を並べる。' は音の下がる所（アクセント）
-#   p … 高さ（半音）　k … 上がり下がりの大きさ　s … 長さ（1より大きいとゆっくり）　last … 最後の一音の長さ
-#   tail … 最後の一音の高さ（半音）　gap … うしろの間（秒）　end … 最後の一音から、続けてすべらせる [(半音, 秒), ...]（「ですよ↑」の↑）
-# 声の太さ（r）：VOICEVOX で r のぶんだけ低く・速く作っておいて、そのまま早回し（遅回し）する。声を作り直さないので、音がにごらない
-#   r > 1 … のどが短い＝幼い　r < 1 … のどが長い＝大人
-#   大人の男の人まで下げるときだけは、VOICEVOX がこの声では低い音を出しきれず、かすれる。澄んだ高さで作ってから、WORLD（pyworld）で高さと太さを移す（low）
-#     望月を作るときは、numpy・pyworld の入った python で動かす
-import json, math, os, random, subprocess, sys, urllib.parse, urllib.request
+# 要るもの（numpy・scipy・pyworld・numba の入った python で動かす）
+#   VOICEVOX   … localhost:50021（docker start vv）
+#   AivisSpeech … localhost:10101（docker run --network host ghcr.io/aivis-project/aivisspeech-engine:cpu-latest）。声は /aivm_models/install で入れる（MODELS）
+#   どちらも規約は CLAUDE.md の「案内の声」のところ
+import copy, io, json, math, os, subprocess, sys, urllib.parse, urllib.request
+import numpy as np, pyworld as pw, numba
 from concurrent.futures import ThreadPoolExecutor
+from scipy.io import wavfile
+from scipy.signal import resample_poly
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT, API, NIA, ST = R + "/docs/voice/nia/", "http://localhost:50021", 74, math.log(2) / 12
-MEAN = math.log(286)  # ニアのふだんの高さ（はかった値）
+OUT, VV, AV = R + "/docs/voice/nia/", "http://localhost:50021", "http://localhost:10101"
+NIA, ST, MEAN, HOP = 74, math.log(2) / 12, math.log(270), 0.005
+MODELS = {"らせつん": "9f36ec0d-8dac-42dc-aff4-149c5f99faad", "fumifumi": "71e72188-2726-4739-9aa9-39567396fb2a", "立神ケイ": "b2bee8fc-3f65-4c99-9607-a1075a10066b"}
+RASE, RASE_SAD, FUMI, KEI = 893625024, 893625029, 606865152, 87094656
 
-# ---------------- 案内 ----------------
+# 台詞：画面の字と、読み（' は音の下がる所。/ は続けて読む切れ目、、。？ は間）。アクセントは人の言い方に合わせて手で決める
 KID = {
-    "mijika": ("すごく、身近なものですよ。みなさん、一つずつ持ってます。", [
-        ("スゴ'ク", dict(p=2.2, k=1.25, s=1.12, gap=0.16)), ("ミジカナ'", dict(p=0.3, s=0.94)), ("モノ'デスヨ", dict(p=0.4, k=1.1, last=0.8, tail=3, end=[(2.5, 0.07), (4.5, 0.06)], gap=0.4)),
-        ("ミナ'サン", dict(p=0.8, s=0.92, gap=0.1)), ("ヒトツズ'ツ", dict(p=1.6, k=1.2, s=1.05)), ("モ'ッテマス", dict(p=-0.6, s=0.94))]),
-    "annai": ("申し遅れました。案内です。", [
-        ("モオシオクレマ'シタ", dict(p=0.4, k=1.15, s=0.92, gap=0.34)), ("アンナ'イデス", dict(p=2.6, k=1.35, s=1.04))]),
-    "omotta": ("そう言うと思ってました。", [
-        ("ソオ'", dict(p=1.4, s=0.96)), ("イウト'", dict(p=0.8, s=0.88)), ("オモ'ッテマシタ", dict(p=1.4, k=1.35, s=0.98, last=0.8, tail=2.5, end=[(2.5, 0.07), (4, 0.06)]))]),
-    "okoku": ("1億2千万人ぶん、聞いてきましたから。", [
-        ("イチ'オク", dict(p=1.4, k=1.2, s=1.04)), ("ニセンマンニンブン'", dict(p=0.6, k=1.05, s=0.92, gap=0.22)), ("キイテ'", dict(p=0.4, s=0.98)), ("キマ'シタカラ", dict(p=0, k=1.15, s=0.96, last=0.8, tail=3, end=[(2.5, 0.08), (4.5, 0.06)]))]),
-    "yobi": ("呼びました？", [("ヨビマ'シタ", dict(p=2.4, k=1.25, s=0.93, last=0.7, end=[(6, 0.07), (9.5, 0.08)]))]),
-    "handan": ("正しい判断だと思います。", [
-        ("タダシ'イ", dict(p=0.6, k=1.15, s=1.02)), ("ハ'ンダンダト", dict(p=1, k=1.25, s=0.97)), ("オモイマ'ス", dict(p=-0.6, s=0.92))]),
-    "kesu": ("消されてるんです。だから、もうありません。", [
-        ("ケサレテル'ンデス", dict(p=-1.4, k=0.9, s=1.05, gap=0.6)), ("ダ'カラ", dict(p=-0.8, k=0.9, s=1.02, gap=0.2)), ("モ'オ", dict(p=-0.6, s=1.12)), ("アリマセ'ン", dict(p=-2.2, k=0.85, s=1.1, last=1.2))]),
-    "tomete": ("止めてほしいって、言われなかったので。", [
-        ("トメテ'", dict(p=1, s=0.95)), ("ホシ'イッテ", dict(p=1, k=1.2, s=0.98, gap=0.26)), ("イワレナ'カッタノデ", dict(p=0.2, k=1.2, s=0.95, last=0.85, tail=2.5, end=[(2, 0.09), (3.5, 0.07)]))]),
-    "mienai": ("そこだけ、見えないんです。", [("ソコダケ'", dict(p=-0.6, k=1.1, s=1.14, gap=0.6)), ("ミエ'ナインデス", dict(p=-1.4, k=0.8, s=1.14, yure=1))]),
-    "okosu": ("望月 透ですね。いま、起こします。", [
-        ("モチ'ズキ", dict(p=0.8, k=1.1, s=0.95, gap=0.05)), ("ト'オルデスネ", dict(p=0.4, k=1.15, s=0.97, last=0.8, tail=3.5, end=[(2.5, 0.08), (4.5, 0.06)], gap=0.34)), ("イ'マ", dict(p=1.4, s=1.0, gap=0.1)), ("オコシマ'ス", dict(p=0.8, k=1.2, s=0.95))]),
+    "mijika": ("すごく、身近なものですよ。みなさん、一つずつ持ってます。", "スゴ'ク、ミジカナ'/モノ'デスヨ。ミナ'サン、ヒトツズ'ツ/モ'ッテマス。"),
+    "motte": ("持ってますよ。いま、それで喋ってるじゃないですか。", "モ'ッテマスヨ。イ'マ、ソレデ'/シャベ'ッテルジャナイデスカ。"),
+    "kamera": ("駅のカメラ、買い物、夜中に検索した言葉。", "エ'キノ/カ'メラ、カイモノ'、ヨナカ'ニ/ケンサクシタ'/コトバ'。"),
+    "tsunagu": ("その人の全部をつないだのが、このファイルです。次に何を言うかまで、分かります。", "ソノヒトノ'/ゼ'ンブオ/ツナイダノ'ガ、コノファ'イルデス。ツギ'ニ/ナ'ニオ/イウカマ'デ、ワカリマ'ス。"),
+    "jinkaku": ("つまり、人格を宿しています。", "ツ'マリ、ジンカクオ'/ヤド'シテイマス。"),
+    "omotta": ("そう言うと思ってました。", "ソオイウト'/オモ'ッテマシタ。"),
+    "annai": ("申し遅れました。案内です。", "モオシオクレマ'シタ。アンナ'イデス。"),
+    "okoku": ("1億2千万人ぶん、聞いてきましたから。", "イチ'オク/ニセンマンニンブン'、キイテキマ'シタカラ。"),
+    "yobi": ("呼びました？", "ヨビマ'シタ？"),
+    "okosu": ("望月 透ですね。いま、起こします。", "モチ'ズキ/ト'オルデスネ。イ'マ、オコシマ'ス。"),
+    "handan": ("正しい判断だと思います。", "タダシ'イ/ハ'ンダンダト/オモイマ'ス。"),
+    "kesu": ("消されてるんです。だから、もうありません。", "ケサレテル'ンデス。ダ'カラ、モ'オ/アリマセ'ン。"),
+    "tomete": ("止めてほしいって、言われなかったので。", "トメテ'/ホシ'イッテ、イワレナ'カッタノデ。"),
+    "mienai": ("そこだけ、見えないんです。", "ソコダケ'、ミエ'ナインデス。"),
 }
-# ---------------- 望月（大人。すこし眠そうで、遠慮がち） ----------------
 MOCHI = {
-    "m_hai": ("……はい。望月です。", [("ハ'イ", dict(p=-0.8, k=0.8, s=1.1, gap=0.42)), ("モチ'ズキデス", dict(p=-0.4, k=0.9, s=1.02))]),
-    "m_waka": ("あ、分かりますか。僕が録ったんです。予算がなくて。", [
-        ("ア'", dict(p=1, s=1.05, gap=0.12)), ("ワカリマ'スカ", dict(p=0.8, k=1.05, s=0.96, last=0.9, tail=1.5, end=[(2, 0.08)], gap=0.42)), ("ボ'クガ", dict(p=0.4, s=0.97)), ("ト'ッタンデス", dict(p=0.2, k=1.05, s=0.97, gap=0.46)), ("ヨサンガ'", dict(p=-0.4, s=0.98)), ("ナ'クテ", dict(p=-0.8, k=0.9, s=1.04, last=1.35))]),
-    "m_neta": ("録音の日は、よく寝てたので。", [("ロクオンノ'", dict(p=0.2, s=0.97)), ("ヒ'ワ", dict(p=0.2, s=1.02, gap=0.26)), ("ヨ'ク", dict(p=0.8, k=1.1, s=1.02)), ("ネテタノ'デ", dict(p=-0.4, k=0.95, s=1.0, last=1.4))]),
-    "m_saigo": ("最後って……何か、あったんですか。", [("サ'イゴッテ", dict(p=0.4, s=1.04, last=1.25, gap=0.7)), ("ナ'ニカ", dict(p=0.4, k=0.95, s=1.06, gap=0.2)), ("ア'ッタンデスカ", dict(p=0.2, k=1.0, s=1.04, last=0.9, tail=2, end=[(2.5, 0.1)]))]),
+    "m_hai": ("……はい。望月です。", "ハ'イ。モチ'ズキデス。"),
+    "m_waka": ("あ、分かりますか。僕が録ったんです。予算がなくて。", "ア'、ワカリマ'スカ。ボ'クガ/ト'ッタンデス。ヨサンガ'/ナ'クテ。"),
+    "m_neta": ("録音の日は、よく寝てたので。", "ロクオンノ'/ヒ'ワ、ヨ'ク/ネテタノ'デ。"),
+    "m_saigo": ("最後って……何か、あったんですか。", "サ'イゴッテ、ナ'ニカ、ア'ッタンデスカ。"),
 }
+SAD = {"kesu", "mienai"}  # 悲しい型で読む台詞
 
-def post(p, q, b=None):
-    return urllib.request.urlopen(urllib.request.Request(f"{API}{p}?{urllib.parse.urlencode(q)}", data=json.dumps(b).encode() if b is not None else b"", method="POST", headers={"Content-Type": "application/json"})).read()
+def post(A, p, q, b=None): return urllib.request.urlopen(urllib.request.Request(f"{A}{p}?{urllib.parse.urlencode(q)}", data=json.dumps(b).encode() if b is not None else b"", method="POST", headers={"Content-Type": "application/json"}), timeout=90).read()
+def wav(b, sr=24000):
+    r, x = wavfile.read(io.BytesIO(b)); x = x.astype(float) / 32768; x = x if x.ndim == 1 else x.mean(1); g = math.gcd(r, sr)
+    return resample_poly(x, sr // g, r // g) if r != sr else x
+def bits(yomi):
+    """読み → [(かな, うしろの記号), ...]"""
+    out, k = [], ""
+    for c in yomi:
+        if c in "/、。？": out.append((k, c)); k = ""
+        else: k += c
+    return out
+mora = lambda k: len([c for c in k if c not in "ァィゥェォャュョ'"])
 
-# 一言を、VOICEVOX の楽譜（audio_query）にする。st … 全体の高さ（半音）　r … 声の太さ　wide … 抑揚　speed … 速さ
-def score(name, bits, st=0.0, r=1.0, wide=1.0, speed=1.0):
-    rnd = random.Random(name)
-    q = json.loads(post("/audio_query", dict(text="あ", speaker=NIA)))
-    # 間（gap）のある所は「、」、無い所は「/」でつないで読ませる
-    kana = "".join(k + ("" if i == len(bits) - 1 else "、" if d.get("gap") else "/") for i, (k, d) in enumerate(bits))
-    ap = json.loads(post("/accent_phrases", dict(text=kana, speaker=NIA, is_kana="true")))
-    assert len(ap) == len(bits), (name, kana)
-    drift, breath = 0.0, 0
-    for a, (_, d) in zip(ap, bits):
-        v = [m["pitch"] for m in a["moras"] if m["pitch"] > 0]; mid = sum(v) / len(v)
-        for i, m in enumerate(a["moras"]):
-            drift = drift * 0.6 + rnd.uniform(-0.22, 0.22)  # 人の声の、ほんの少しのゆらぎ
-            if m["pitch"] > 0:
-                x = MEAN + (mid - MEAN) * 0.7 + (m["pitch"] - mid) * d.get("k", 1) * wide + (d.get("p", 0) * wide - breath * 0.35 + drift) * ST
-                if d.get("yure"): x += math.sin(i * 2.2) * 0.45 * ST
-                m["pitch"] = x
-            z = d.get("s", 1) * rnd.uniform(0.965, 1.035) * (d.get("last", 1) if i == len(a["moras"]) - 1 else 1)
-            m["vowel_length"] *= z
-            if m["consonant_length"]: m["consonant_length"] *= 0.5 + z / 2
-        # 「です」「ます」の消える「す」は短く
-        for m, n in zip(a["moras"], a["moras"][1:]):
-            if m["text"] == "ス" and m["vowel"] == "U" and n["text"] in "ヨネカ": m["vowel_length"] *= 0.6
-        e = a["moras"][-1]
-        if e["pitch"] > 0: e["pitch"] += d.get("tail", 0) * ST
-        base = e["pitch"]
-        for up, sec in d.get("end", []) if base > 0 else []:
-            a["moras"].append(dict(text={"a": "ア", "i": "イ", "u": "ウ", "e": "エ", "o": "オ"}[e["vowel"].lower()], consonant=None, consonant_length=None, vowel=e["vowel"].lower(), vowel_length=sec, pitch=base + up * ST))
-        breath += 1
-        if a["pause_mora"]: a["pause_mora"]["vowel_length"] = d["gap"]; breath = 0 if d["gap"] > 0.3 else breath
-        a["is_interrogative"] = False
-    # 早回し（r）のぶん、先に高さを下げて、ゆっくり作る
-    for a in ap:
+# ---------------- 手本（AivisSpeech） ----------------
+def tehon(name, text, yomi, sp, speed=1.0, into=1.0, tempo=1.0, sr=24000):
+    q = json.loads(post(AV, "/audio_query", dict(text=text.replace(" ", "").lstrip("…").replace("……", "、").replace("録った", "撮った"), speaker=sp)))
+    M, P, i = [m for a in q["accent_phrases"] for m in a["moras"]], [], 0
+    for k, _ in bits(yomi):
+        c, j = mora(k), i; i += c; body = "".join(m["text"] for m in M[j:i])
+        while i < len(M) and M[i]["text"][0] in ".,!?、。…": i += 1
+        P.append(dict(moras=M[j:i], accent=mora(k.split("'")[0]), pause_mora=None, is_interrogative=False))
+        if body.replace("ー", "") != k.replace("'", "") and len(body) != len(k) - 1: print("！読みを確かめる", name, k, body)
+    assert i == len(M), (name, "音の数がちがう", [m["text"] for m in M])
+    q.update(accent_phrases=P, speedScale=speed, intonationScale=into, tempoDynamicsScale=tempo)
+    return wav(post(AV, "/synthesis", dict(speaker=sp), q), sr)
+
+# ---------------- 抑揚と間を、ニアに移す ----------------
+def world(x, lo=70, hi=700):
+    f, t = pw.harvest(x, 24000, f0_floor=lo, f0_ceil=hi); return pw.stonemask(x, f, t, 24000), t
+def feat(x, f, t):
+    c = pw.code_spectral_envelope(pw.cheaptrick(x, f, t, 24000), 24000, 25); e = np.clip(c[:, :1] - c[:, 0].max(), -9, 0); c = c[:, 1:]; loud = e[:, 0] > -7
+    c = (c - c[loud].mean(0)) / (c[loud].std(0) + 1e-6); c[~loud] *= 0.2
+    return np.hstack([c[:, :16] * 0.5, (e - e.mean()) / e.std() * 1.6, (f > 0).astype(float)[:, None] * 1.5])
+@numba.njit
+def _fw(A, B, pen):
+    n, m = A.shape[0], B.shape[0]; C = np.full((n + 1, m + 1), 1e18); C[0, 0] = 0; T = np.zeros((n, m), np.int8)
+    for i in range(n):
+        for j in range(m):
+            d = np.sqrt(((A[i] - B[j]) ** 2).sum()); b, c = C[i, j + 1] + pen, C[i + 1, j] + pen; k = 0; z = C[i, j]
+            if b < z: z = b; k = 1
+            if c < z: z = c; k = 2
+            C[i + 1, j + 1] = d + z; T[i, j] = k
+    return T
+def dtw(A, B):
+    """A の各コマが、B のどのコマに当たるか"""
+    T = _fw(A.astype(np.float64), B.astype(np.float64), 0.35); i, j, P = len(A) - 1, len(B) - 1, []
+    while i >= 0 and j >= 0: P.append((i, j)); k = T[i, j]; i, j = (i - 1, j - 1) if k == 0 else (i - 1, j) if k == 1 else (i, j - 1)
+    P = np.array(P); z = np.array([P[P[:, 0] == i, 1].mean() if (P[:, 0] == i).any() else np.nan for i in range(len(A))]); a = np.arange(len(A)); g = ~np.isnan(z)
+    return np.interp(a, a[g], z[g])
+def times(q):
+    t, out = q["prePhonemeLength"], []
+    for a in q["accent_phrases"]:
         for m in a["moras"] + ([a["pause_mora"]] if a["pause_mora"] else []):
-            if m["pitch"] > 0: m["pitch"] += st * ST - math.log(r)
-    q.update(accent_phrases=ap, kana=kana, intonationScale=1, pitchScale=0, speedScale=speed / r, pauseLengthScale=1, prePhonemeLength=0.05 * r, postPhonemeLength=0.2 * r)
-    return q
+            for k in ("consonant_length", "vowel_length"):
+                if m[k]: out.append((m, k, t, t + m[k])); t += m[k]
+    return out
+def utsusu(x, yomi, shift=0.0, wide=1.0, n=2):
+    kana = "".join(k + ("" if i == len(bits(yomi)) - 1 else "/" if c == "/" else "、") for i, (k, c) in enumerate(bits(yomi)))
+    q = json.loads(post(VV, "/audio_query", dict(text="あ", speaker=NIA))); q["accent_phrases"] = json.loads(post(VV, "/accent_phrases", dict(text=kana, speaker=NIA, is_kana="true")))
+    q.update(kana=kana, speedScale=1, pitchScale=0, intonationScale=1, pauseLengthScale=1, prePhonemeLength=0.1, postPhonemeLength=0.1)
+    fx, tx = world(x); Fx = feat(x, fx, tx); lx = np.where(fx > 0, np.log(np.maximum(fx, 1)), np.nan); md = np.nanmedian(lx); lx[np.abs(lx - md) > 0.75] = np.nan
+    g = ~np.isnan(lx); k = np.hanning(9); ip = np.convolve(np.pad(np.interp(np.arange(len(lx)), np.where(g)[0], lx[g]), 4, "edge"), k / k.sum(), "valid")
+    say = lambda: wav(post(VV, "/synthesis", dict(speaker=NIA, enable_interrogative_upspeak="false"), q)); high = lambda i, j: MEAN + (float(np.mean(ip[i:j])) - md) * wide + shift * ST
+    def where():
+        y = say(); w = dtw(feat(y, *world(y)), Fx); return lambda s: float(np.interp(s / HOP, np.arange(len(w)), w)) * HOP
+    for it in range(n):
+        at = where()
+        for m, key, a, b in times(q):
+            z = at(b) - at(a); m[key] = max(0.03 if key == "consonant_length" else 0.045, z if it else 0.25 * m[key] + 0.75 * z)
+            if key == "vowel_length" and m.get("pitch", 0) > 0: i = int(at(a) / HOP); m["pitch"] = high(i, max(int(at(b) / HOP), i + 2))
+    # 長い母音の中で高さが動く所は、二つに分けて、なめらかにすべらせる
+    at = where(); V = {id(m): (a, b) for m, key, a, b in times(q) if key == "vowel_length"}
+    for a in q["accent_phrases"]:
+        N = []
+        for m in a["moras"]:
+            N.append(m); s, e = V[id(m)]; i, j = int(at(s) / HOP), int(at(e) / HOP); c = (i + j) // 2
+            if m["pitch"] <= 0 or m["vowel"] not in "aiueoN" or e - s < 0.1 or c - i < 3 or j - c < 3 or abs(high(i, c) - high(c, j)) < 0.06: continue
+            m["vowel_length"] /= 2; m["pitch"] = high(i, c); N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ", N="ン")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=m["vowel_length"], pitch=high(c, j)))
+        a["moras"] = N
+    if yomi.endswith("？"):  # 質問の終わり：手本のいちばん最後の上がりを取ってくる（VOICEVOX は終わりの上がりを小さく出すので、そのぶん足す）
+        N = q["accent_phrases"][-1]["moras"]; e = np.where(fx > 0)[0][-1] - 4
+        while N[-1]["consonant"] is None and N[-2]["vowel"] == N[-1]["vowel"]: N[-2]["vowel_length"] += N.pop()["vowel_length"]
+        m = N[-1]; z = max(m["vowel_length"], 0.19); d = int(z / HOP) // 3; m["vowel_length"] = z / 3; m["pitch"] = high(e - 3 * d, e - 2 * d)
+        for i in (2, 1): N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=z / 3, pitch=high(e - i * d, e - (i - 1) * d) + (4.0 if i == 2 else 8.0) * ST))
+    q.update(prePhonemeLength=0.05, postPhonemeLength=0.2)
+    return say()
 
-def sing(q, sp=NIA): return post("/synthesis", dict(speaker=sp, enable_interrogative_upspeak="false"), q)
-
-# 大人の声へ移す：高さを semi 半音さげ、声の太さを r 倍に。mix … 玄野武宏（いまの望月）の声を、どれだけまぜるか（0〜1）
-def low(name, bits, semi, r, mix=0.0, wide=1.0, speed=1.0):
-    import io, wave, copy, numpy as np, pyworld as pw
-    def look(b, lo):
-        w = wave.open(io.BytesIO(b)); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768
-        f, t = pw.harvest(x, 24000, f0_floor=lo, f0_ceil=lo * 6); f = pw.stonemask(x, f, t, 24000)
-        return f, pw.cheaptrick(x, f, t, 24000, f0_floor=71), pw.d4c(x, f, t, 24000, fft_size=pw.get_cheaptrick_fft_size(24000, 71))
-    q = score(name, bits, wide=wide, speed=speed); f, sp, ap = look(sing(q), 110); f = f * 2 ** (semi / 12)
-    h = np.arange(sp.shape[1]); src = np.minimum(h / r, h[-1])  # r のぶん、声の山（フォルマント）を下へ寄せる
+# ---------------- 大人の声に移す ----------------
+# 高さを semi 半音さげ、声の太さを r 倍に（r < 1 … のどが長い＝大人）。flat … 高さをまっすぐに（最後の章の、機械になった声）
+#   VOICEVOX だけで低くすると、この声ではかすれるので、澄んだ高さで作ってから移す
+def otona(x, semi=0.0, r=1.0, flat=False):
+    x = np.concatenate([np.zeros(2400), x, np.zeros(2400)])  # 出だしの一音が、息だけに化けないように
+    f, t = world(x, 65, 700); sp, ap = pw.cheaptrick(x, f, t, 24000), pw.d4c(x, f, t, 24000); h = np.arange(sp.shape[1]); src = np.minimum(h / r, h[-1])
+    f = f * 2 ** (semi / 12)
+    if flat: f = np.where(f > 0, np.median(f[f > 0]), 0.0)
     sp = np.exp(np.array([np.interp(src, h, np.log(s)) for s in sp])); ap = np.array([np.interp(src, h, a) for a in ap])
-    if mix:
-        g = copy.deepcopy(q)
-        for a in g["accent_phrases"]:
-            for m in a["moras"]:
-                if m["pitch"] > 0: m["pitch"] += semi * ST
-        f2, s2, a2 = look(sing(g, 11), 60); n = min(len(f), len(f2)); f, sp, ap, s2, a2 = f2[:n], sp[:n], ap[:n], s2[:n], a2[:n]
-        e = lambda s: np.log(s.sum(1, keepdims=True)); a = np.log(sp) - e(sp); b = np.log(s2) - e(s2)
-        sp = np.exp(a * (1 - mix) + b * mix + e(sp) * (1 - mix) + e(s2) * mix); ap = ap * (1 - mix) + a2 * mix
-    if not wide: f = np.where(f > 0, np.median(f[f > 0]), 0.0)  # 機械の声は、高さをまっすぐに
-    y = pw.synthesize(np.ascontiguousarray(f), np.ascontiguousarray(sp), np.ascontiguousarray(ap), 24000)
-    o = io.BytesIO(); w = wave.open(o, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes((np.clip(y / max(1, abs(y).max() * 1.05), -1, 1) * 32767).astype(np.int16).tobytes()); w.close()
-    return o.getvalue()
+    return pw.synthesize(np.ascontiguousarray(f), np.ascontiguousarray(sp), np.ascontiguousarray(ap), 24000)
 
-def make(name, bits, r=1.0, af="", out=OUT, semi=None, mix=0.0, now=0, **o):
-    if now:  # いまの望月（玄野武宏。手直しなし）
-        kana, flat = "".join(k + ("" if i == len(bits) - 1 else "、" if d.get("gap") else "/") for i, (k, d) in enumerate(bits)), o.get("wide") == 0
-        q = json.loads(post("/audio_query", dict(text="あ", speaker=11))); q.update(kana=kana, accent_phrases=json.loads(post("/accent_phrases", dict(text=kana, speaker=11, is_kana="true"))), intonationScale=0 if flat else 1.12, speedScale=1.08 if flat else 0.97, pauseLengthScale=0.5 if flat else 1.15, postPhonemeLength=0.18)
-        wav = sing(q, 11)
-    elif semi is None: wav = sing(score(name.split("-")[-1], bits, r=r, **o))
-    else: wav, r = low(name.split("-")[-1], bits, semi, r, mix, **o), 1.0
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "pipe:0", "-af", f"asetrate={round(24000 * r)},aresample=24000,{af}loudnorm=I=-18:TP=-1.5", "-ac", "1", "-ar", "24000", "-b:a", "64k", f"{out}{name}.mp3"], input=wav, check=True)
+def put(name, x, sr=24000, af=""):
+    b = io.BytesIO(); wavfile.write(b, sr, (np.clip(x / max(1, abs(x).max() * 1.05), -1, 1) * 32767).astype(np.int16))
+    # 頭とおしりの無音は、どの声も同じ長さに
+    trim = "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.18,areverse,"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "pipe:0", "-af", f"{trim}{af}loudnorm=I=-18:TP=-1.5", "-ac", "1", "-ar", str(sr), "-b:a", "96k" if sr > 24000 else "64k", f"{OUT}{name}.mp3"], input=b.getvalue(), check=True)
 
-# 案内の仕上げ（A〜C）と、望月の仕上げ（1〜4）
-KIDS = [
-    dict(id="A", say="話し方だけ、人っぽく", o=dict()),
-    dict(id="B", say="Aを、もう少し幼く", o=dict(st=1.2, r=1.1, wide=1.12)),
-    dict(id="C", say="Aを、男の子っぽく（低め）", o=dict(st=-2.6, r=0.985, wide=1.05)),
-]
-MOCHIS = [
-    dict(id="1", say="少しだけ大人", o=dict(semi=-5.2, r=0.93, wide=0.9, speed=0.96)),
-    dict(id="2", say="若い男の人", o=dict(semi=-8.6, r=0.87, wide=0.85, speed=0.95)),
-    dict(id="3", say="大人の男の人", o=dict(semi=-12.6, r=0.82, wide=0.8, speed=0.94)),
-    dict(id="4", say="3に、いまの望月の声を半分まぜる", o=dict(semi=-12.6, r=0.82, wide=0.8, speed=0.94, mix=0.5)),
-]
-# 最後の章の、機械になった望月（抑揚なし・こもった声）
-FLAT = [(k, {x: v for x, v in d.items() if x == "gap"}) for k, d in KID["handan"][1]]
+KIKAI = "highpass=f=380,lowpass=f=2300,"
+KIDS = [dict(id="A", say="3番の声。表情ゆたかに"), dict(id="B", say="3番の声。さらっと、落ち着いて"), dict(id="C", say="別の音声AIの声。そのまま")]
+MOCHIS = [dict(id="1", say="3番の声を、若い男の人に"), dict(id="2", say="3番の声を、もっと大人に"), dict(id="3", say="案内Cと同じ声を、大人に"), dict(id="4", say="別の音声AIの、男の人の声")]
+
+def kid(c, k):
+    t, y = KID[k]; sad = k in SAD
+    if c == "A": return put(f"A-{k}", utsusu(tehon(k, t, y, RASE_SAD if sad else RASE, 1.2), y, 0.5, 0.92))
+    if c == "B": return put(f"B-{k}", utsusu(tehon(k, t, y, RASE if "？" in t else FUMI, 1.02), y, 0, 0.9 if "？" in t else 1.0))  # B の手本は、質問の終わりが上がらない
+    put(f"C-{k}", tehon(k, t, y, RASE_SAD if sad else RASE, 1.15, sr=44100), 44100)
+def mochi(c, k):
+    flat = k == "m_handan"; t, y = KID["handan"] if flat else MOCHI[k]; af = KIKAI if flat else ""
+    if c in "12": x = otona(utsusu(tehon(k, t, y, KEI, 1.0), y, -0.5, 0.95), *((-8.0, 0.87) if c == "1" else (-12.0, 0.82)), flat)
+    elif c == "3": x = otona(tehon(k, t, y, RASE, 1.1), -7.5, 0.86, flat)
+    elif c == "4": x = tehon(k, t, y, FUMI, 1.0, sr=24000 if flat else 44100); x = otona(x, 0, 1, True) if flat else x
+    put(f"{c}-{k}", x, 44100 if c == "4" and not flat else 24000, af)
 
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
-    jobs = [(f"{c['id']}-{k}", b, c["o"]) for c in KIDS for k, (_, b) in KID.items()]
-    jobs += [(f"{c['id']}-{k}", b, c["o"]) for c in MOCHIS for k, (_, b) in MOCHI.items()]
-    jobs += [(f"{c['id']}-m_handan", FLAT, dict(c["o"], wide=0, speed=1.08, af="highpass=f=380,lowpass=f=2300,")) for c in MOCHIS]
-    jobs += [(f"now-{k}", b, dict(now=1)) for k, (_, b) in MOCHI.items()] + [("now-m_handan", FLAT, dict(now=1, wide=0, af="highpass=f=380,lowpass=f=2300,"))]
-    if len(sys.argv) > 1: jobs = [j for j in jobs if any(j[0].startswith(x) for x in sys.argv[1].split(","))]
-    with ThreadPoolExecutor(3) as ex: list(ex.map(lambda j: make(j[0], j[1], **j[2]), jobs))
-    d = dict(kids=[dict(id=c["id"], say=c["say"]) for c in KIDS], mochis=[dict(id=c["id"], say=c["say"]) for c in MOCHIS], lines={k: t for k, (t, _) in {**KID, **MOCHI}.items()})
-    d["lines"]["m_handan"] = KID["handan"][0]
-    open(OUT + "list.js", "w", encoding="utf-8").write(f"// 琴詠ニアの調教の聞きくらべ（tools/voice/nia.py が書き出す。手で直さない）\nvar NIA_VOICE = {json.dumps(d, ensure_ascii=False)};\n")
+    os.makedirs(OUT, exist_ok=True); M = [*MOCHI, "m_handan"]
+    jobs = [(kid, c["id"], k) for c in KIDS for k in KID] + [(mochi, c["id"], k) for c in MOCHIS for k in M]
+    if len(sys.argv) > 1: jobs = [j for j in jobs if any(f"{j[1]}-{j[2]}".startswith(x) for x in sys.argv[1].split(","))]
+    with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: j[0](j[1], j[2]), jobs))
+    d = dict(kids=KIDS, mochis=MOCHIS, lines={k: t for k, (t, _) in {**KID, **MOCHI, "m_handan": KID["handan"]}.items()})
+    open(OUT + "list.js", "w", encoding="utf-8").write(f"// 案内と望月の声の聞きくらべ（tools/voice/nia.py が書き出す。手で直さない）\nvar NIA_VOICE = {json.dumps(d, ensure_ascii=False)};\n")
     print(len(jobs), "本")
