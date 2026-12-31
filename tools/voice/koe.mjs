@@ -127,8 +127,8 @@ async function worker() {
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
     if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === print(w.text, w.who) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
-    if ((kanaOnly || markOk) && seen.has(w.text)) continue;
-    seen.add(w.text);
+    if ((kanaOnly || markOk) && seen.has(w.who + w.text)) continue;
+    seen.add(w.who + w.text);
     const m = manner(w), speaker = vv.styles[m.style] ?? vv.styles.calm, q = await post("/audio_query", { text: read(w.who, w.text), speaker });
     const base = q.kana, kana = YOMI.fix[w.text] || joinNum(base);
     if (kana !== base) { q.accent_phrases = await post("/accent_phrases", { text: kana, speaker, is_kana: true }); q.kana = kana; }

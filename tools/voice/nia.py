@@ -144,7 +144,7 @@ def utsusu(x, yomi, shift=0.0, wide=1.0, n=2, kata=None, gap=None):
         a["moras"] = N
     if yomi.endswith("？"):  # 質問の終わり：手本のいちばん最後の上がりを取ってくる（VOICEVOX は終わりの上がりを小さく出すので、そのぶん足す）
         N = q["accent_phrases"][-1]["moras"]; e = np.where(fx > 0)[0][-1] - 4
-        while N[-1]["consonant"] is None and N[-2]["vowel"] == N[-1]["vowel"]: N[-2]["vowel_length"] += N.pop()["vowel_length"]
+        while len(N) > 1 and N[-1]["consonant"] is None and N[-2]["vowel"] == N[-1]["vowel"]: N[-2]["vowel_length"] += N.pop()["vowel_length"]
         m = N[-1]; z = max(m["vowel_length"], 0.19); d = int(z / HOP) // 3; m["vowel_length"] = z / 3; m["pitch"] = high(e - 3 * d, e - 2 * d)
         for i in (2, 1): N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=z / 3, pitch=high(e - i * d, e - (i - 1) * d) + (4.0 if i == 2 else 8.0) * ST))
     if gap:  # 「、」の間（秒）を、決めた長さに（案内が、言葉ごとに機械へ化ける台詞）
