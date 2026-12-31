@@ -430,8 +430,10 @@ const signal = (stat, seen) => { for (const k of ["stat", "seen"]) tw[k] = (tw[k
 const show = (ms = 2200, e) => (signal(0, 1), tween("top", v => (U.uTop.value = v), 0.3, 2.0, ms, e)); // e：動きの加速のしかた（0〜1 → 0〜1）
 // 出てくる：何も映っていない → ノイズが走る → くっきり（前は、暗い影が先に映ってから、いったん消えて描かれていた。同じ日 nitoka「一瞬模型が映って、暗くなってみたいな感じなんだよね」）
 const standby = () => { top(2); signal(0.14, 0); };
-const tune = (ms = 2000, e = ease) => { tween("seen", v => (P.uSeen.value = v), 0, 0.72, ms, e); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 1, ms, t => t * t); };
-const clear = (ms = 620) => { tween("seen", v => (P.uSeen.value = v), Math.max(0.72, P.uSeen.value), 1, ms * 0.7); tween("dim", v => (P.uDim.value = v), 1.4, 1, ms * 1.2); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 0, ms, t => 1 - (1 - t) ** 3); };
+// ノイズも写しも、同じ二次曲線で濃くなり、終わりの瞬間がいちばん激しい（2026/12/31 nitoka「ノイズが出て、出てくるのはいいけど、音とあってない。…イメージ二次曲線なんだよね。」）
+const niji = t => t * t;
+const tune = (ms = 2000, e = niji) => { tween("seen", v => (P.uSeen.value = v), 0, 0.85, ms, e); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 1, ms, e); };
+const clear = (ms = 620, glow = ms * 1.2) => { tween("seen", v => (P.uSeen.value = v), P.uSeen.value, 1, ms * 0.6); tween("dim", v => (P.uDim.value = v), 1.5, 1, glow); return tween("stat", v => (P.uStat.value = v), P.uStat.value, 0, ms, t => 1 - (1 - t) ** 3); };
 const top = v => { tw.top = (tw.top || 0) + 1; U.uTop.value = v; };
 const hide = (ms = 2600) => tween("top", v => (U.uTop.value = v), 2.0, 0.3, ms);
 const bandOf = n => 0.16 + 0.042 * n;

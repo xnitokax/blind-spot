@@ -474,6 +474,7 @@ var KOE = (() => {
   //   title があれば、言い分の題も、いっしょに落ちる
   //   線も写しも、音と同じに加速する（2026/12/27 nitoka「等速はださい。音が加速度的な感じだから、加速度的に頼むわ」）
   const rush = t => (Math.exp(9 * t) - 1) / (Math.exp(9) - 1); // 半分の時間でも1%、9割の時間で4割。最後の一瞬で走りきる（2026/12/28 nitoka「もっともっと加速度的でいい」）
+  const HIT = 1940; // 「とーん」が鳴る時刻（ミリ秒。docs/sfx/extract-5.mp3 を測った。音を選び直したら、ここも測り直す）
   async function wake(title) {
     S.awake = true;
     S.opened = S.act;
@@ -484,12 +485,12 @@ var KOE = (() => {
     SND.play("extract");
     if (D.device && !AN?.on) setTimeout(() => AN?.wake({ tie: 1 }), FAST ? 0 : 1050); // 千里眼は、体を持たない。ドットの表示器で出る（annai.js）
     SLICE.dim(1, FAST ? 1 : 500);
-    SLICE.tune(FAST ? 1 : 2000, rush);
+    SLICE.tune(FAST ? 1 : HIT); // ノイズと写しは、二次曲線で濃くなって、「とーん」（HIT）でいちばん激しくなる
     const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
-    const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : 2000, fill: "both" });
-    await hold(2000);
+    const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${2 + 8 * v}px` })), { duration: FAST ? 1 : HIT, fill: "both" });
+    await hold(HIT);
     a.cancel();
-    SLICE.clear(FAST ? 1 : 650); // 「とーん」で、ノイズが引いて、くっきりする
+    SLICE.clear(FAST ? 1 : 170, FAST ? 1 : 900); // 「とーん」の瞬間に、ぱっとクリアになって、音の余韻といっしょに明るさが落ちつく
     el.classList.add("land");
     await hold(title ? 1000 : 750, 350);
     el.classList.remove("on", "land");
@@ -1588,6 +1589,7 @@ var KOE = (() => {
     SLICE.res(1);
     SLICE.voice = () => VO.level();
     const ready = SLICE.init($("stage")).then(() => S || SLICE.show(3200)).catch(e => console.error("3D", e));
+    for (const w of [500, 700]) document.fonts?.load?.(`${w} 17px "Zero"`, "0");
     document.fonts?.load?.('17px "Yomogi"');
     document.fonts?.load?.('600 17px "Klee One"');
     const start = async (c, a, keep) => { SND.start(ST.chapters[c].song || null, 0); await ready; play(c, a, keep); };
