@@ -141,6 +141,24 @@ def otona(x, semi=0.0, r=1.0, flat=False):
     sp = np.exp(np.array([np.interp(src, h, np.log(s)) for s in sp])); ap = np.array([np.interp(src, h, a) for a in ap])
     return pw.synthesize(np.ascontiguousarray(f), np.ascontiguousarray(sp), np.ascontiguousarray(ap), 24000)
 
+# 吐息まじりの、少し低い声に（2026/12/31 nitoka「これで喋ってるじゃないですかみたいな部分さ、4みたいに吐息多めちょっとだけ低めとかにできるんかな？」）
+#   semi … 高さ（半音）　iki … 息の多さ（0〜1。0.6 くらいで、4の声＝fumifumi と同じくらい）
+#   息まじりの声は、声の芯（いちばん下の音）が残って、その上の音が弱く、高い所が「はー」という息の音になる。それを WORLD で作る
+def toiki(x, semi=-2.5, iki=0.6):
+    x = np.concatenate([np.zeros(1200), x, np.zeros(1200)]); f, t = world(x, 80, 700); sp, ap = pw.cheaptrick(x, f, t, 24000), pw.d4c(x, f, t, 24000)
+    h = np.arange(sp.shape[1]) * 12000 / (sp.shape[1] - 1); f2 = f * 2 ** (semi / 12)
+    up = np.interp(h, [0, 700, 1500, 3000, 6000, 12000], [0, 0.12, 0.6, 1.15, 1.4, 1.4]) * iki  # 息にする割合
+    for i in range(len(f)):
+        if f2[i] <= 0: continue
+        dip = np.interp(h, [0, f2[i] * 1.15, f2[i] * 1.8, 1200, 4000, 12000], [3, 3, -8, -8, -6, -3]) * iki  # 芯を残して、上を弱く（dB）
+        sp[i] *= 10 ** (dip / 10)
+        ap[i] = 1 - (1 - ap[i]) * (1 - np.minimum(up, 0.97))
+    # 言い終わりに、息がふっと抜ける
+    e = np.where(f2 > 0)[0][-1]; n = int(0.2 / HOP); c = sp[max(e - 6, 0):e].mean(0) * np.interp(h, [0, 500, 1500, 12000], [0.02, 0.15, 0.8, 1])
+    for j in range(1, n):
+        if e + j < len(sp): sp[e + j] = np.maximum(sp[e + j], c * iki * 0.5 * (1 - j / n) ** 2); ap[e + j] = 1
+    return pw.synthesize(np.ascontiguousarray(f2), np.ascontiguousarray(sp), np.ascontiguousarray(ap), 24000)[1200:-1200]
+
 def put(name, x, sr=24000, af=""):
     b = io.BytesIO(); wavfile.write(b, sr, (np.clip(x / max(1, abs(x).max() * 1.05), -1, 1) * 32767).astype(np.int16))
     # 頭とおしりの無音は、どの声も同じ長さに
@@ -150,6 +168,22 @@ def put(name, x, sr=24000, af=""):
 KIKAI = "highpass=f=380,lowpass=f=2300,"
 KIDS = [dict(id="A", say="3番の声。表情ゆたかに"), dict(id="B", say="3番の声。さらっと、落ち着いて"), dict(id="C", say="別の音声AIの声。そのまま")]
 MOCHIS = [dict(id="1", say="3番の声を、若い男の人に"), dict(id="2", say="3番の声を、もっと大人に"), dict(id="3", say="案内Cと同じ声を、大人に"), dict(id="4", say="別の音声AIの、男の人の声")]
+
+# 息まじりに言う所：台詞ごとに、(先に言う読み, 息まじりの読み)。4の声（fumifumi）の、さらっとした言い方を手本にする
+SOFT = {
+    "motte": ("持ってますよ。", "モ'ッテマスヨ。", "いま、それで喋ってるじゃないですか。", "イ'マ、ソレデ'/シャベ'ッテルジャナイデスカ。"),
+    "tsunagu": ("その人の全部をつないだのが、このファイルです。", "ソノヒトノ'/ゼ'ンブオ/ツナイダノ'ガ、コノファ'イルデス。", "次に何を言うかまで、分かります。", "ツギ'ニ/ナ'ニオ/イウカマ'デ、ワカリマ'ス。"),
+    "tomete": (None, None, "止めてほしいって、言われなかったので。", "トメテ'/ホシ'イッテ、イワレナ'カッタノデ。"),
+}
+SOFTS = dict(s1=(-1.5, 0.4), s2=(-2.5, 0.65), s3=(-3.0, 1.0))
+def level(x): e = np.abs(x); return np.sqrt((x[e > e.max() * 0.08] ** 2).mean())
+def cut(x): i = np.where(np.abs(x) > 0.004)[0]; return x[max(i[0] - 480, 0):i[-1] + 960]
+def soft(k, names):
+    t1, y1, t2, y2 = SOFT[k]; a = cut(utsusu(tehon(k, t1, y1, RASE, 1.2), y1, 0.5, 0.92)) if t1 else None; b = utsusu(tehon(k, t2, y2, FUMI, 0.97), y2)
+    for n in names:
+        z = cut(toiki(b, *SOFTS[n])); z = z / level(z) * 0.1
+        if a is not None: z = np.concatenate([a / level(a) * 0.1, np.zeros(int(24000 * 0.32)), z * 0.8])  # 息まじりのほうを、2dB だけ小さく
+        put(f"{n}-{k}", z)
 
 def kid(c, k):
     t, y = KID[k]; sad = k in SAD
@@ -166,6 +200,7 @@ def mochi(c, k):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); M = [*MOCHI, "m_handan"]
     jobs = [(kid, c["id"], k) for c in KIDS for k in KID] + [(mochi, c["id"], k) for c in MOCHIS for k in M]
+    jobs += [(soft, k, list(SOFTS)) for k in SOFT]
     if len(sys.argv) > 1: jobs = [j for j in jobs if any(f"{j[1]}-{j[2]}".startswith(x) for x in sys.argv[1].split(","))]
     with ThreadPoolExecutor(4) as ex: list(ex.map(lambda j: j[0](j[1], j[2]), jobs))
     d = dict(kids=KIDS, mochis=MOCHIS, lines={k: t for k, (t, _) in {**KID, **MOCHI, "m_handan": KID["handan"]}.items()})
