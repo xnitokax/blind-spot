@@ -306,7 +306,7 @@ var KOE = (() => {
         }
         const t = hum ? (performance.now() - hum.at) / 1000 : 1e9;
         if (!hum || t > hum.sec) return null;
-        const l = 0.3 + 0.5 * Math.abs(Math.sin(t * 10.5)) * Math.abs(Math.sin(t * 2.4 + 1));
+        const l = /^.:…+$/.test(hum.raw) ? 0 : 0.3 + 0.5 * Math.abs(Math.sin(t * 10.5)) * Math.abs(Math.sin(t * 2.4 + 1)); // 「…………」は、口を動かさない
         for (let k = 0; k < 64; k++) w[k] = l * Math.sin(k * 0.9 + t * 60) * Math.sin(k * 0.31 + t * 9) * Math.sin(((k + 0.5) / 64) * Math.PI);
         return { raw: hum.raw, at: t, dur: hum.sec, when: beats(hum.raw, null, hum.sec), level: l, wave: w };
       },
