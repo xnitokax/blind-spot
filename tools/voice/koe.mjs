@@ -9,6 +9,7 @@
 //   番号の付け方（koe.js の VO.key と同じ）
 //     安：文_消えた言い分の数／ほかの「その章の写し」：行_r写しの段（0〜8）／それ以外の人：行_g
 //   話し方：段が低いうちは抑揚なしの棒読み → 人の話し方へ少しずつ。最後の章（望月）は逆に、段が下がって棒読みへ戻る
+//   案内と望月は、別の作り方（tools/voice/nia_koe.py。2026/12/31 nitoka「Aと2かなあ。」「許可要らない。全部入れて」）。台詞を変えたら：--kana で読みを見る → --ok → nia_koe.py → koe.mjs
 //   声は koe-story.js の cast の vv（name・styles・read）。クレジットは「VOICEVOX:名前」を画面に出す
 import fs from "fs";
 import vm from "vm";
@@ -112,10 +113,10 @@ if (process.argv.includes("--count")) {
 const YF = "tools/voice/yomi.json", YOMI = fs.existsSync(YF) ? JSON.parse(fs.readFileSync(YF, "utf8")) : { ok: {}, fix: {} };
 // どの読みで作った声か。読みを直したら、その台詞だけ作り直す
 const MF = "tools/voice/made.json", MADE = fs.existsSync(MF) ? JSON.parse(fs.readFileSync(MF, "utf8")) : {};
-const markOk = process.argv.includes("--ok"), fresh = [];
+const markOk = process.argv.includes("--ok"), fresh = [], other = []; // other … 案内と望月（cast の by: "nia"）。声は tools/voice/nia_koe.py が作る
 // 「、」の間（秒）。案内のドットが機械に化けるのを、言葉ごとにちゃんと見せる（2026/12/30 nitoka「買い物のところとか、人格の心電図とかが短いかな。もうちょい長くてもいい。かといって、文字に合わせても欲しい」）
 const GAP = { "駅のカメラ、買い物、夜中に検索した言葉。": [1.05, 1.05], "人格の写しなら、いつでも起こせますよ。使う前に、聞いておくことは？": [0.36, 1.1, 0.42], "そのほうが、話しやすいかと思って。": [1], "つまり、人格を宿しています。": [0.5], "AIですよ。よく、間違えられます。": [0.55, 0.2], "本当のことを突きつけられたら、認めます。そういう決まりになってます。": [0.28, 0.5] };
-const print = t => hash(YOMI.ok[t] + (GAP[t] || ""));
+const print = (t, who) => hash(YOMI.ok[t] + (GAP[t] || "")) + (CAST[who].vv.by || ""); // 声の作り方を替えた人は、しるしも替わる
 // 数字が「じゅう・にかい」と切れないように、つなげる
 const joinNum = k => k.replace(/ニ'ジュウ\/サン'ジ/g, "ニジュウサ'ンジ").replace(/((?:^|[\/、？])(?:[^\/、？]*?)(?:ジュ|ヒャ|セ)(?:ウ|_?ク|ン))'\/(?=(?:イ|ニ|サ|ヨ|ゴ|ロ|ナ|シ|ハ|キュ|ク|レ)[^\/、？]*(?:カイ|ニチ|ヨッカ|ジ(?!ュ)|フン|プン|ド|コ|ダン|バン|エン|ニン|ケン|ネン))/g, "$1");
 const ri = process.argv.indexOf("--redo"), redo = ri > 0 ? process.argv[ri + 1].split(",") : [], wi = process.argv.indexOf("--who"), whose = wi > 0 ? process.argv[wi + 1] : null;
@@ -125,22 +126,24 @@ async function worker() {
     const j = jobs.shift();
     if (!j) return;
     const [key, w] = j, file = `${OUT}/${key}.mp3`, vv = CAST[w.who].vv;
-    if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === print(w.text) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
+    if (!kanaOnly && !markOk && fs.existsSync(file) && YOMI.ok[w.text] && MADE[key] === print(w.text, w.who) && !redo.some(x => w.text.includes(x)) && w.who !== whose) continue;
     if ((kanaOnly || markOk) && seen.has(w.text)) continue;
     seen.add(w.text);
-    const m = manner(w), speaker = vv.styles[m.style], q = await post("/audio_query", { text: read(w.who, w.text), speaker });
+    const m = manner(w), speaker = vv.styles[m.style] ?? vv.styles.calm, q = await post("/audio_query", { text: read(w.who, w.text), speaker });
     const base = q.kana, kana = YOMI.fix[w.text] || joinNum(base);
     if (kana !== base) { q.accent_phrases = await post("/accent_phrases", { text: kana, speaker, is_kana: true }); q.kana = kana; }
     if (markOk) { YOMI.ok[w.text] = kana; continue; }
     if (!kanaOnly && YOMI.ok[w.text] !== kana) { fresh.push(`${w.who} ${w.text}\n    ${kana.replace(/_/g, "")}`); continue; }
+    if (kanaOnly && process.argv.includes("--jobs")) { console.log(JSON.stringify({ who: w.who, text: w.text, kana, keys: [...want].filter(([, x]) => x.who === w.who && x.text === w.text).map(([k, x]) => ({ k, t: +x.t.toFixed(3), ch: x.ch, ...manner(x) })), gap: GAP[w.text], read: read(w.who, w.text), print: print(w.text, w.who) })); continue; }
     if (kanaOnly) { if (!process.argv.includes("--new") || YOMI.ok[w.text] !== kana) console.log(`${w.who} ${w.text}\n    ${q.kana.replace(/_/g, "")}`); continue; }
+    if (vv.by === "nia") { other.push(`${w.who} ${w.text}`); continue; }
     Object.assign(q, { intonationScale: m.intonation, speedScale: m.speed * (vv.speed || 1), pitchScale: m.pitch, pauseLengthScale: m.pause, prePhonemeLength: 0.04, postPhonemeLength: 0.18 });
     if (GAP[w.text]) { const ps = q.accent_phrases.filter(a => a.pause_mora); if (ps.length !== GAP[w.text].length) throw new Error("間の数がちがう " + w.text); ps.forEach((a, i) => (a.pause_mora.vowel_length = (GAP[w.text][i] * q.speedScale) / q.pauseLengthScale)); }
     const wav = await post("/synthesis", { speaker }, q);
     // 大きさは、大声だけ少し大きく。ほかはそろえる
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "pipe:0", "-af", `loudnorm=I=${m.style === "angry" && /！/.test(w.text) ? -15 : -18}:TP=-1.5`, "-ac", "1", "-ar", "24000", "-b:a", "48k", file], { input: wav });
     made++;
-    MADE[key] = print(w.text);
+    MADE[key] = print(w.text, w.who);
     if (made % 40 === 0) fs.writeFileSync(MF, JSON.stringify(MADE));
   }
 }
@@ -154,10 +157,11 @@ if (markOk) {
 }
 fs.writeFileSync(MF, JSON.stringify(Object.fromEntries(Object.entries(MADE).filter(([k]) => want.has(k)).sort())) + "\n");
 if (fresh.length) { console.log("読みを確かめていない台詞（声は作っていない。一行ずつ読んで、合っていたら --ok）\n" + fresh.join("\n")); process.exit(1); }
+if (other.length) { console.log("案内・望月の声がまだ（python tools/voice/nia_koe.py で作る）\n" + [...new Set(other)].join("\n")); process.exit(1); }
 if (!kanaOnly) {
   const keep = new Set([...want.keys()].map(k => k + ".mp3"));
   for (const f of fs.readdirSync(OUT)) if (f.endsWith(".mp3") && !keep.has(f)) fs.unlinkSync(`${OUT}/${f}`);
-  const names = [...new Set([...want.values()].map(w => CAST[w.who].vv.name))];
+  const names = [...new Set([...[...want.values()].map(w => CAST[w.who].vv.name), "玄野武宏"])]; // 玄野武宏 … 1億2千万人の声が重なる音（tools/beat/annai_sfx.py）に入っている
   fs.writeFileSync(`${OUT}/index.js`, `// 写しの声の一覧（tools/voice/koe.mjs が書き出す。手で直さない）\nvar KOE_VOICE = ${JSON.stringify({ credit: names.map(n => "VOICEVOX:" + n).join("、"), list: [...want.keys()] })};\n`);
 }
 console.log(`台詞 ${want.size}・作った ${made}`);

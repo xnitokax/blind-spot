@@ -103,7 +103,7 @@ def times(q):
 #   手本の音声AIは、頭の高い言葉をよくまちがえる（「も↓ってますよ」→「もってま↓すよ」、「な↓にを」→「なに↓を」）。1音ずつ測って分かった
 #   → 上がり下がりの形は、読み（KID・MOCHI）どおりに言えるニア自身のもの（KATA の割合）。手本からは、間・音の長さ・句ごとの高さ・声の幅をもらう
 KATA = 0.88
-def utsusu(x, yomi, shift=0.0, wide=1.0, n=2, kata=None):
+def utsusu(x, yomi, shift=0.0, wide=1.0, n=2, kata=None, gap=None):
     kata = KATA if kata is None else kata
     kana = "".join(k + ("" if i == len(bits(yomi)) - 1 else "/" if c == "/" else "、") for i, (k, c) in enumerate(bits(yomi)))
     q = json.loads(post(VV, "/audio_query", dict(text="あ", speaker=NIA))); q["accent_phrases"] = json.loads(post(VV, "/accent_phrases", dict(text=kana, speaker=NIA, is_kana="true")))
@@ -147,6 +147,9 @@ def utsusu(x, yomi, shift=0.0, wide=1.0, n=2, kata=None):
         while N[-1]["consonant"] is None and N[-2]["vowel"] == N[-1]["vowel"]: N[-2]["vowel_length"] += N.pop()["vowel_length"]
         m = N[-1]; z = max(m["vowel_length"], 0.19); d = int(z / HOP) // 3; m["vowel_length"] = z / 3; m["pitch"] = high(e - 3 * d, e - 2 * d)
         for i in (2, 1): N.append(dict(text=dict(a="ア", i="イ", u="ウ", e="エ", o="オ")[m["vowel"]], consonant=None, consonant_length=None, vowel=m["vowel"], vowel_length=z / 3, pitch=high(e - i * d, e - (i - 1) * d) + (4.0 if i == 2 else 8.0) * ST))
+    if gap:  # 「、」の間（秒）を、決めた長さに（案内が、言葉ごとに機械へ化ける台詞）
+        Z = [a["pause_mora"] for a in q["accent_phrases"] if a["pause_mora"]]; assert len(Z) == len(gap), (yomi, len(Z), gap)
+        for m, s in zip(Z, gap): m["vowel_length"] = s
     q.update(prePhonemeLength=0.05, postPhonemeLength=0.2)
     return say()
 

@@ -1,0 +1,75 @@
+# 三部の、案内と望月の声を作る：python tools/voice/nia_koe.py [台詞に入っている字,…] → docs/voice/koe/*.mp3
+#   2026/12/31 nitoka「Aと2かなあ。」「息まじりは一番強い方がいいかなぁ」「これ以外入れなくていいよ」「三部の試作変えてないの？？」「許可要らない。全部入れて」
+#   台詞・読み・段は koe.mjs から（--jobs --kana）。アクセントは yomi.json の fix に、1行ずつ決めてある。声の作り方は nia.py
+#     案内 … nia.py の案内 A。「いま、それで喋ってるじゃないですか。」だけ、息まじり（強）
+#     望月 … nia.py の望月 2。写しの段が低いほど、高さの動きを小さくして棒読みに（koe.mjs の manner の intonation）。最後の章は逆に、人から機械へ
+#   聞きくらべで nitoka が聞いて選んだ言い方（docs/voice/nia の A-・2-・s3-）は、作り直さずに、そのまま使う
+#   要るもの：VOICEVOX と AivisSpeech（nia.py の頭）。もとの声は一時フォルダの nia-base に残るので、途中で止めても続きから作れる
+#   このあと node tools/voice/koe.mjs で、一覧（index.js）を書き出す
+import hashlib, json, os, re, subprocess, sys, tempfile, time, warnings; warnings.filterwarnings("ignore")
+import numpy as np, pyworld as pw
+from concurrent.futures import ThreadPoolExecutor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import accent, nia
+OUT, BASE, MF = nia.R + "/docs/voice/koe/", os.path.join(tempfile.gettempdir(), "nia-base/"), nia.R + "/tools/voice/made.json"; os.makedirs(BASE, exist_ok=True)
+SAD = ("だから、もうありません", "見えない", "もう一回、いいですか", "本人に、聞く", "いえ、だって", "そんなの……")  # 案内が、悲しい型・とまどう型で話す所
+PICK = {**{t: f"A-{k}" for k, (t, _) in nia.KID.items()}, **{t: f"2-{k}" for k, (t, _) in nia.MOCHI.items()}, nia.KID["motte"][0]: "s3-motte"}
+TEHON = {"いい話": "いいハナシ", "14日は": "じゅうよっかわ", "三つ半": "みっつハン", "8分です": "はちぶです", "次が": "つぎが"}  # 手本の音声AIが読みまちがえる字
+def tehon_text(s):
+    for a, b in TEHON.items(): s = s.replace(a, b)
+    return s
+
+def rise(x):
+    """質問の語尾が、何半音上がったか"""
+    f, _ = nia.world(x, 65, 700); v = f[f > 0]; e = v[-max(len(v) // 4, 6):]; return 12 * np.log2(np.median(e[-len(e) // 3:]) / np.percentile(e, 10))
+def speak(who, text, y, gap=None):
+    """一続きの声。望月は、まだ澄んだ高さのまま"""
+    if who == "千": a, p = (nia.RASE_SAD if any(s in text for s in SAD) else nia.RASE, 1.2), (0.5, 0.92)
+    else: a, p = (nia.KEI, 1.0), (-0.5, 0.95)
+    best = None
+    for i in range(4 if y.endswith("？") else 1):
+        x = nia.utsusu(nia.tehon(text, text, y, *a), y, *p, gap=gap)
+        if not y.endswith("？"): return x
+        r = rise(x)
+        if best is None or r > best[0]: best = (r, x)
+        if r >= 3: break
+    return best[1]
+def base(j):
+    f = BASE + hashlib.md5((j["who"] + j["kana"] + str(j.get("gap")) + j["text"]).encode()).hexdigest() + ".npy"
+    if os.path.exists(f): return np.load(f)
+    # 「？」のあとに言葉が続く台詞は、質問の所で切って、別々に言わせる
+    T, K = re.findall(r"[^？]+？?", tehon_text(j["read"])), re.findall(r"[^？]+？?", j["kana"].replace("_", "")); assert len(T) == len(K), j["text"]
+    X = []
+    for t, k in zip(T, K):
+        k = k.strip("、"); x = nia.cut(speak(j["who"], t.strip(" 　、"), k if k.endswith("？") else k + "。", j.get("gap"))); X += [np.zeros(int(24000 * 0.34)), x] if X else [x]
+    x = np.concatenate(X); np.save(f, x); return x
+def flat(x, k):
+    """高さの動きを k 倍に（0 で、まっすぐ）"""
+    if k > 0.98: return x
+    f, t = nia.world(x, 65, 700); sp, ap = pw.cheaptrick(x, f, t, 24000), pw.d4c(x, f, t, 24000); m = np.median(f[f > 0]); g = np.where(f > 0, m * (np.maximum(f, 1) / m) ** k, 0.0)
+    return pw.synthesize(g, sp, ap, 24000)
+
+def one(j):
+    try:
+        pick = PICK.get(j["text"]) if not j.get("gap") else None
+        x = accent.read(f"{nia.R}/docs/voice/nia/{pick}.mp3") if pick else base(j)
+        if j["who"] == "望" and not (pick or "").startswith("2-"): x = nia.otona(x, -12.0, 0.82)
+        done = {}
+        for k in j["keys"]:
+            r = 1.0 if j["who"] == "千" else round(min(1.0, k["intonation"] / 1.12), 2)
+            if r not in done: nia.put(k["k"], flat(x, r)); done[r] = k["k"]
+            else: open(OUT + k["k"] + ".mp3", "wb").write(open(OUT + done[r] + ".mp3", "rb").read())
+        return j, None
+    except Exception as e: return j, f"{type(e).__name__} {e}"
+
+if __name__ == "__main__":
+    nia.OUT = OUT; t0 = time.time()
+    J = [json.loads(l) for l in subprocess.run(["node", "tools/voice/koe.mjs", "--jobs", "--kana"], cwd=nia.R, capture_output=True, text=True, check=True).stdout.splitlines() if l.startswith("{")]
+    made = json.load(open(MF)); J = [j for j in J if j["who"] in "千望" and (any(s in j["text"] for s in sys.argv[1].split(",")) if len(sys.argv) > 1 else any(made.get(k["k"]) != j["print"] or not os.path.exists(OUT + k["k"] + ".mp3") for k in j["keys"]))]
+    print(len(J), "台詞", flush=True); bad = []
+    with ThreadPoolExecutor(3) as ex:
+        for n, (j, e) in enumerate(ex.map(one, J), 1):
+            if e: bad.append((j["text"], e)); print("×", j["text"], e, flush=True); continue
+            made.update({k["k"]: j["print"] for k in j["keys"]})
+            if n % 10 == 0 or n == len(J): json.dump(made, open(MF, "w"), ensure_ascii=False, separators=(",", ":"), sort_keys=True); open(MF, "a").write("\n"); print(f"{n}/{len(J)}  {time.time() - t0:.0f}秒", flush=True)
+    print("できなかった", len(bad))
