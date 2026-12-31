@@ -2,7 +2,7 @@
 
 2026/12/24 nitoka「いいね！！！！！完成！！！めちゃいい！！ありがとう。」
 
-- ゲームで鳴る音：`docs/bgm/skylady-long.mp3`（約2分45秒・3.3MB。前奏4小節は最初の1回だけ、そのあと64小節を回す）
+- ゲームで鳴る音：`docs/bgm/skylady-long.mp3`（約2分55秒・3.3MB。前奏8小節は最初の1回だけ、そのあと64小節を回す）
 - 形・節・音量の決まりは `tools/beat/skylady_long.py` の頭のコメントと、CLAUDE.md の BGM の記録
 
 ## 作り直すときの手順
@@ -44,3 +44,8 @@
 
 ## 2026/12/29：クリアな仕上げ
 - nitoka「BGMの音割れがひどいです」「元々の音源は、クリアだったと思います」→ `finish.mjs` の「テープの温かさ」（わざと歪ませる処理）を外した。手順は同じ。前の仕上げに戻すときは、最後に `--tape` をつける
+
+## 2026/12/31：入り（はじめの8小節）
+- nitoka「BGMの入りの部分を作った方がいいかな。最初の8小説リードなしだったり？だんだん大きくしたり？これは例で、任せるけど。」
+- `long_ending.py` の出力（ふつうのと `--bed` の2つ）を、それぞれ `python3 tools/beat/long_intro.py <ステム> <出力>` に通す → `node finish.mjs <出力> <書き出し先> --loop 64 --straight --intro 8 --name skylady-long --bass -3 --bed <伴奏のほうの出力>`
+- `docs/js/bgm.js` の long：`introSec` 19.39392・`loopSec` 155.15138・`leadSec` 0.00027（曲の頭の音が変わったので、測り直した）

@@ -40,10 +40,10 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
-    let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
+    let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, okuG = null, okuV = null, tsubuAt = 0, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.2, 3.3] };
+    const LAND = { kazu: [3.0, 5.2], shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.2, 3.3] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -95,6 +95,42 @@ var KOE = (() => {
         text.preload();
         rainG = null;
         if (raining) api.rain(true);
+        okuG = null;
+        if (okuV) api.oku(okuV, 0.6);
+      },
+      // はじまりの、終わらない画面（oku.js）の音：低いうなり・さらさら・人のざわめき。8秒で一周する音を、流しっぱなしにする（tools/beat/oku_sfx.py）
+      //   v … { soko, sara, zawa } の大きさ（書かなければ 0）。null で消える
+      oku(v, sec = 1.5) {
+        okuV = v;
+        if (!ac || !files || (!okuG && !v)) return;
+        if (!okuG) {
+          okuG = {};
+          for (const [k, cut] of [["soko", 2600], ["sara", 1900], ["zawa", 3200]]) {
+            const g = ac.createGain(), lo = ac.createBiquadFilter();
+            g.gain.value = 0; lo.type = "lowpass"; lo.frequency.value = cut; lo.Q.value = 0.4; // 高いほうは、丸める
+            lo.connect(g).connect(fx);
+            const o = (okuG[k] = { g, s: null, off: false }), mine = okuG;
+            files.load(`sfx/oku-${k}.mp3`).then(b => {
+              if (!b || o.off || okuG !== mine) return;
+              const s = (o.s = ac.createBufferSource());
+              s.buffer = b; s.loop = true; s.loopStart = 0.25; s.loopEnd = 8.25;
+              s.connect(lo); s.start(0, 0.25);
+            });
+          }
+        }
+        for (const k in okuG) { const p = okuG[k].g.gain; p.cancelScheduledValues(ac.currentTime); p.setTargetAtTime(v?.[k] || 0, ac.currentTime, sec / 3); }
+        if (!v) { const old = okuG; okuG = null; setTimeout(() => { for (const k in old) { old[k].off = true; try { old[k].s?.stop(); } catch {} old[k].g.disconnect(); } }, sec * 1500 + 200); }
+      },
+      okuLoad() { if (files) for (const k of ["soko", "sara", "zawa", "tsubu"]) files.load(`sfx/oku-${k}.mp3`); },
+      // 名前が一つ並ぶ音（「とっ」。8通り）。速くなったら、まびいて、小さくする
+      tsubu(rate) {
+        if (!ac || !on) return;
+        const t = ac.currentTime, b = files.now("sfx/oku-tsubu.mp3");
+        if (!b || t - tsubuAt < 0.085) return;
+        tsubuAt = t;
+        const s = ac.createBufferSource(), g = ac.createGain();
+        g.gain.value = 0.85 / (1 + Math.max(0, rate - 3) / 9);
+        s.buffer = b; s.connect(g).connect(fx); s.start(0, Math.floor(Math.random() * 8) * 0.25 + 0.025, 0.22);
       },
       // 雨（事務所の場面）
       rain(v, sec = 1.6) {
@@ -328,9 +364,9 @@ var KOE = (() => {
   // いま、何の話をしているか：会話の上に、言い分（問い）を出しておく
   function about(tag, text, sub) {
     const el = $("about");
-    el.classList.toggle("on", !!tag);
-    $("app").classList.toggle("diving", !!tag);
-    if (!tag) return;
+    el.classList.toggle("on", !!text);
+    $("app").classList.toggle("diving", !!text);
+    if (!text) return;
     el.querySelector("small").textContent = tag;
     el.querySelector("i").textContent = sub || "";
     words(el.querySelector("b"), text);
@@ -885,7 +921,7 @@ var KOE = (() => {
       if (act === "dive") {
         const under = !!depth.get(line.k) && !whole(line);
         depth.set(line.k, under ? 2 : Math.max(1, depth.get(line.k) || 0));
-        about(under ? "もっと潜っている言い分" : "潜っている言い分", line.t);
+        about("", line.t); // 何に潜っているかは、言い分だけで分かる（名札は外した。2026/12/31 nitoka「「もぐってる言い分」いらんかもね。」）
         G.stat.dive++;
         SND.play("press");
         SND.sink();
@@ -1194,6 +1230,7 @@ var KOE = (() => {
       if (s.jolt) SLICE.jolt();
       if (s.dim != null) SLICE.dim(s.dim, s.ms || 900);
       if (s.res != null) { SLICE.cut(s.res); await wait(1500); }
+      if (s.oku !== undefined) await oku(s.oku);
       if (s.crowd !== undefined) CROWD.set(s.crowd, s.gap, s.hito);
       if (s.clock !== undefined) await clock(s.clock, s.jump);
       if (s.scene !== undefined) await scene(s.scene, s.face, s.rain);
@@ -1421,6 +1458,57 @@ var KOE = (() => {
     if (!o.stay) { el.classList.remove("on"); await wait(350); }
     deck.classList.remove("hide");
   }
+  // はじまりの、終わらない画面（oku.js。流れはそのファイルの頭）。会話のあいだも、名前はずっと流れ続ける
+  //   （2026/12/31 nitoka「ここ、12億件をもっと目立たせたい。」「ゆっくり、異常さがあってもいいかなって。終わらないとか。」「任せるけど、1から作り替えてみる？ここだけ。」）
+  const OKU = window.Oku ? Oku($("oku")) : null;
+  if (OKU) OKU.tick = rate => SND.tsubu(rate);
+  async function oku(k) {
+    if (!OKU || FAST) return;
+    if (k === false) { OKU.off(); SND.oku(null, 2.4); return; }
+    if (k === "start") {
+      deck.classList.add("hide");
+      OKU.start();
+      await hold(OKU.typed * 1000 + 450, 400);
+      OKU.go(1.9, 1, 0.1, true);
+      SND.oku({ soko: 0.35 }, 5);
+      await hold(3000, 300);
+      OKU.go(6.5, 1, 2.6);
+      await hold(3400, 300);
+      deck.classList.remove("hide");
+    } else if (k === "more") {
+      OKU.go(34, 0.56, 1.7);
+      SND.oku({ soko: 0.7, sara: 0.34 }, 4);
+      await hold(3600, 500);
+    } else if (k === "stop") {
+      OKU.stop();
+      SND.oku(null, 0.09);
+      SND.fade(0.1);
+      await hold(1300, 500);
+    } else if (k === "again") {
+      await wait(500);
+      for (const ms of [1150, 900, 560, 320, 190, 120]) { OKU.one(); await wait(ms); }
+      OKU.go(70, 0.4, 1.1);
+      SND.oku({ soko: 0.85, sara: 0.42, zawa: 0.12 }, 3);
+      await hold(2600, 700);
+    } else if (k === "count") {
+      deck.classList.add("hide");
+      OKU.count();
+      SND.oku({ soko: 1, sara: 0.4, zawa: 0.8 }, 3.4);
+      await hold(3300, 900);
+      SND.play("kazu"); // 3.0秒で、低くひらく。字がそろうのと同じ
+      await wait(1150);
+      OKU.form();
+      SND.oku({ soko: 0.5, sara: 0.1, zawa: 0.28 }, 3.6);
+      await wait(2300);
+      await hold(2600, 300);
+      OKU.open();
+      await wait(1250);
+      OKU.ng();
+      SND.play("miss");
+      await hold(1500, 600);
+      deck.classList.remove("hide");
+    }
+  }
   // 予測の外：題が、画面いっぱいに出る（ここが BLIND//SPOT）
   async function spot() {
     deck.classList.add("hide");
@@ -1505,7 +1593,9 @@ var KOE = (() => {
     $("app").classList.remove("red");
     $("app").classList.toggle("bare", !D.who);
     CROWD.set(false);
-    if (c === 0) CROWD.load(); // 群れの絵を、先に読んでおく
+    OKU?.kill();
+    SND.oku(null, 0.2);
+    if (c === 0) { CROWD.load(); OKU?.load(); SND.okuLoad(); } // 群れの絵・はじまりの字と音を、先に読んでおく
     $("clock").classList.remove("on");
     $("obi").className = "";
     $("scene").classList.remove("on");

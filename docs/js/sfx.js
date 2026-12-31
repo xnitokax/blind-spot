@@ -18,6 +18,7 @@ window.SFX = (() => {
     blind: ["予測の外", "BLIND//SPOT（予測の外の質問が通ったとき）"],
     miss: ["外れ", "重ねたものが合わなかったとき"],
     okiru: ["案内が起きる", "最後の章で、案内のドットが集まって、目がひらくとき"],
+    kazu: ["件数の字になる", "はじまりで、終わらない名前の集まりが、件数の字になるとき"],
     toujou: ["案内の登場", "はじまりで、一粒の光がきょろきょろして、板が開いて、目をさますとき"],
     hiroga: ["1億2千万人が広がる", "はじまりで、わっと広がって、一人ずつの人になるとき"],
     annai: ["みんなの一言", "1億2千万人の「次の一言」が加速して、案内に吸いこまれるとき"],
@@ -39,7 +40,7 @@ window.SFX = (() => {
     }
   };
   // nitoka が聞きくらべで選んだ候補（2026/12/24）。だれの画面でも、はじめからこれが鳴る
-  const CHOSEN = { shiro: "1", kuro: "1", sen: "1", toujou: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "6" };
+  const CHOSEN = { shiro: "1", kuro: "1", sen: "1", toujou: "1", kazu: "1", hiroga: "1", okiru: "1", annai: "1", press: "2", show: "2", add: "1", break: "1", blind: "2", miss: "1", human: "2", extract: "6" };
   function pick(k) {
     const p = read()[k];
     if (p === "synth") return "synth";
@@ -120,6 +121,7 @@ window.SFX = (() => {
         cur = [];
       },
       load,
+      now: url => ready.get(url), // 読みこみずみなら、その音
       get busy() { return cur.length > 0; },
     };
   }

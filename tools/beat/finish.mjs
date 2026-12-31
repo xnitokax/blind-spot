@@ -19,11 +19,11 @@ import { pathToFileURL } from "node:url";
 
 const BPM = 99;
 const BAR = (4 * 60) / BPM;
-const INTRO_BARS = 4;
 // 長さ：--loop 68 --straight で長い版（skylady_long.py）。指定がなければ短い版（16小節を 5〜16 → 1〜4 に並べ替えて回す）
 const ARGS = process.argv.slice(2);
 const opt = (k, d) => { const i = ARGS.indexOf(k); return i < 0 ? d : ARGS[i + 1]; };
 const LOOP_BARS = +opt("--loop", 16);
+const INTRO_BARS = +opt("--intro", 4); // --intro 8：長い入り（long_intro.py。2026/12/31 nitoka「BGMの入りの部分を作った方がいいかな。」）
 const STRAIGHT = ARGS.includes("--straight");
 const OUT_NAME = opt("--name", null);
 
@@ -256,14 +256,16 @@ function build(stems, melKey, sr, fixed = null) {
     }
     intro[k] = slice(s, 0, I);
   }
-  const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: INTRO_BARS * BAR, depth: 1, gain: fixed?.bodyGain ?? null });
+  const bodyMix = master(mixPart(body, sr, { circular: true }), sr, { circular: true, t0: 4 * BAR, depth: 1, gain: fixed?.bodyGain ?? null });
   // 前奏：同じ音づくり＋こもり → 晴れ。揺れも大きめから落ち着く
   const im = mixPart(intro, sr, { circular: false });
   const len = I / sr, open0 = len * 0.55;
   const depth = t => 1 + 1.4 * Math.max(0, 1 - t / len);
-  let introMix = master(im, sr, { circular: false, t0: 0, depth, gain: bodyMix.gain });
+  let introMix = master(im, sr, { circular: false, t0: (4 - INTRO_BARS) * BAR, depth, gain: bodyMix.gain });
   const fAt = t => (t < open0 ? 380 : 380 * Math.pow(18000 / 380, Math.min(1, (t - open0) / (len - open0)) ** 1.6));
-  sweepLP(introMix, sr, fAt, 0.9);
+  // 長い入りは、はじめから少しずつ晴らす（ずっとこもったままだと、スマホでは何も聞こえない）
+  const fLong = t => 700 * Math.pow(18000 / 700, Math.min(1, t / (len * 0.72)) ** 1.3);
+  sweepLP(introMix, sr, INTRO_BARS > 4 ? fLong : fAt, 0.9);
   for (let i = 0; i < I; i++) {
     const t = i / sr, k = Math.min(1, t / len), w = 0.35 + 0.65 * k * k, g = 0.82 + 0.18 * k;
     const m = (introMix[0][i] + introMix[1][i]) / 2, d = ((introMix[0][i] - introMix[1][i]) / 2) * w;

@@ -187,6 +187,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #about { display: none; border-bottom: 1px solid var(--hair); padding: 0 0 9px; margin-bottom: 8px; animation: slidein .35s var(--ease) both; }
 #about.on { display: block; }
 #about small { display: inline-block; font-size: 11px; line-height: 1.6; font-weight: 700; color: #000; background: var(--o); padding: 0 14px 0 8px; margin-bottom: 4px; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+#about small:empty { display: none; }
 #about i { font-style: normal; font-size: 11px; line-height: 1.5; margin-left: 9px; color: var(--mid); }
 #about i:not(:empty)::before { content: "← "; }
 #about b { display: block; font-size: 15px; line-height: 1.5; font-weight: 700; }
@@ -488,6 +489,9 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 1億2千万人の写し */
 #crowd { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 1.2s; background: var(--bg); }
 #crowd.on { opacity: 1; }
+/* はじまりの、終わらない名前の画面（oku.js） */
+#oku { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity 1.2s; }
+#oku.on { opacity: 1; }
 /* 案内の姿（annai.js） */
 #app.device #stage, #app.device #frame { visibility: hidden; }
 #an { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
