@@ -3,7 +3,7 @@
 //    （2026/12/29 nitoka「待て。体作るな。体あるの変だろ。案内役は人っぽく振る舞うんだよ。デバイスで。
 //      ドットで動いたりだとか、声出す時に口のドットになったりだとか、表情豊かに色々なデバイスで遊ぶんだよ。」）
 //    同じドットが飛んで組みかわる：face 顔・mouth 大きな口・lens 駅のカメラ・regi レジ・ken 検索の窓・sign 電光掲示板・beat 心電図・wave 声の波・pong ひとり遊び（スマホ）
-//    連想ゲームで化ける（2026/12/30 nitoka「一億二千万人聞いてる　→　複数聞いてる　→聖徳太子　みたいな連想ゲームよ？」）：mimi 聖徳太子・ura 先が分かる→占い師・hana 嘘→ピノキオ・
+//    連想ゲームで化ける（2026/12/30 nitoka「一億二千万人聞いてる　→　複数聞いてる　→聖徳太子　みたいな連想ゲームよ？」）：mimi 聖徳太子・hana 嘘→ピノキオ・
 //      katsu 認めます→取り調べ→カツ丼・zaru 見てない→見ざる
 //    パソコンでは、待ち時間が長いと一人で遊ぶ（ASOBI：頭でお手玉・しゃぼん玉・おえかき → 眠くなると、鼻ちょうちん）
 //    群れの場面では、みんなの「次の一言」が加速しながら読み込まれ、案内に吸いこまれて、表示器ごと深々とお辞儀をする
@@ -28,7 +28,7 @@ var Annai = (() => {
     ["すごく、身近", [0, "face", "smile"], [0.55, "face", "happy"], [0.9, "face", "wink"]],
     ["持ってますよ。いま", [0, "face", "smile"], [0.3, "mouth"], [0.97, "face", "smug", "tilt"]],
     ["駅のカメラ、", [0, "lens"], ["買い物", "regi"], ["夜中", "ken", "元カノ 今"]],
-    ["その人の全部", [0, "face", "smile"], ["次に", "ura"]],
+    ["全部、入って", [0, "face", "smile"]], // 前は、ここで占い師に化けていた（2026/12/31 nitoka「ここで、聖徳太子みたいになるのよく分からんしね」「代わりに入れなくていいんだけど、、、変わる量多いし。」）
     ["つまり、人格を", [0, "beat"], ["人格", "beat", "go"]],
     // 自分が聞き返すあいだも、流しつづける（2026/12/30 nitoka「この間も予測どおりを出してほしい」）
     ["そう言うと", [0, "sign", "予測どおり　「AIに人格は宿らない。」", "tome"]],
@@ -143,7 +143,7 @@ var Annai = (() => {
   const DEV = {
     face: [48, 30, 6.7, 9], mouth: [56, 30, 5.9, 14], sign: [84, 20, 4.05, 2], ken: [84, 18, 4.05, 9], regi: [56, 26, 5.6, 3], beat: [64, 27, 5.1, 4], wave: [64, 26, 5.2, 12], pong: [56, 30, 5.7, 3], lens: [46, 46, 5.0, 23, 1], mimi: [32, 23, 5.75, 8], don: [66, 32, 5.0, 4], kesu: [36, 42, 6.2, 2], robo: [64, 26, 5.2, 4],
     // かぶりもの：大きな耳と同じ小さめの板に、外がわのドット（SOTO）を足す
-    ura: [32, 23, 5.75, 8], hana: [32, 23, 5.75, 8], katsu: [32, 23, 5.75, 8], zaru: [32, 23, 5.75, 8],
+    hana: [32, 23, 5.75, 8], katsu: [32, 23, 5.75, 8], zaru: [32, 23, 5.75, 8],
   };
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
   const rnd = s => { const x = Math.sin(s * 91.7 + 1.3) * 43758.5453; return x - Math.floor(x); };
@@ -338,16 +338,15 @@ var Annai = (() => {
     };
     // ---- 機械の形 ----
     // かぶりもの：板の外のどこに、ドットを置くか（光ったときだけ見える）
-    const NOTIE = new Set(["kesu", "ura", "katsu"]);
+    const NOTIE = new Set(["kesu", "katsu"]);
     const SOTO = {
       kesu: (x, y) => y > 21 && y <= 31 && TARE.some(d => Math.abs(x - d[0]) < 1.6),
-      ura: (x, y) => (y < 0 ? Math.hypot(x / 15, (y + 10) / 15) < 1 || (Math.abs(x) < 2 && y > -27) : Math.hypot(x, y - 20) < 8.2),
       hana: (x, y) => x > 16 && y > -3 && y < 7,
       katsu: (x, y) => (y > 12 ? Math.abs(x) < 13 && y < 29 : x > 8 && x < 30 && y > -25 && y < 12),
       zaru: (x, y) => Math.hypot(Math.abs(x) - 19.4, y + 1.5) < 5.6,
     };
     const KAO = { // かぶりもののときの、もとの顔
-      mimi: { arc: 1, mw: 7.5, mc: 3.6 }, ura: { lid: 0.3, y: 3.4, h: 5, mw: 4.6, mc: 1.8 }, hana: { x: 3.4, y: 1, mw: 5, mc: 1.8, mx: -2 }, katsu: { lid: 0.3, sl: 0.17, y: 2.4, mw: 3.4, mc: -1.8, namida: 1 },
+      mimi: { arc: 1, mw: 7.5, mc: 3.6 }, hana: { x: 3.4, y: 1, mw: 5, mc: 1.8, mx: -2 }, katsu: { lid: 0.3, sl: 0.17, y: 2.4, mw: 3.4, mc: -1.8, namida: 1 },
       zaru: { mw: 4.4, mc: 1.8, w: 4.4, h: 5.8 },
     };
     function layout(k) {
@@ -382,7 +381,7 @@ var Annai = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf[1]); gl.bufferData(gl.ARRAY_BUFFER, B, gl.DYNAMIC_DRAW);
     }
     // 化けたまま待つ長さ（秒）。次の案内の台詞が来たら、そこで替わる
-    const stay = k => ({ kesu: 9, robo: 5, ura: 3.4, hana: 3, katsu: 4.2, zaru: 4, don: 4, sign: 5.5, mimi: 8, beat: 12, ken: 9, regi: 6 })[k] || 2.4;
+    const stay = k => ({ kesu: 9, robo: 5, hana: 3, katsu: 4.2, zaru: 4, don: 4, sign: 5.5, mimi: 8, beat: 12, ken: 9, regi: 6 })[k] || 2.4;
     let tome = false, mama = false;
     function show(k, a, m) {
       if (k !== "face" || a !== "asobi") yame();
@@ -679,18 +678,6 @@ var Annai = (() => {
       },
       kesu: kesuPic,
       robo: (x, y) => ROBO.lo[Math.floor(y + 13) * 64 + Math.floor(x + 32)] * 1.25,
-      ura(x, y, t) { // 先が分かる → 占い師：ターバンと、水晶玉
-        const q = Math.hypot(x, y - 20), up_ = back(devAt, 0.3);
-        if (y > 11.8) { // 水晶玉。中で、もやがまわる
-          if (q > 8) return 0;
-          const a = Math.atan2(y - 20, x), fog = 0.16 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(a * 2 + q * 0.8 - t * 3.2), 3) * (q / 7);
-          return up_ * Math.max(fill(Math.abs(q - 7.1) - 0.55) * 1.05, q < 6.6 ? fog + level * 0.25 : 0, 1.3 * fill(Math.hypot(x + 2.7, y - 16.8) - 1.3));
-        }
-        const Y = y + (1 - up_) * 8, d = Math.hypot(x / 14.4, (Y + 10) / 14.2), w = (Y + 11) * 0.95 + Math.abs(x) * 0.42 + (x < 0 ? 0.9 : 0);
-        if (Y < -7.6 && d < 1) return Math.hypot(x, Y + 11) < 2.7 ? 1.3 : Math.hypot(x, Y + 11) < 3.8 ? 0.08 : (((w % 3) + 3) % 3 < 2 ? 0.78 - 0.4 * (Math.abs(x) / 14.4) ** 2 : 0.2);
-        if (Y < -23 && Math.abs(x) < 1.1) return 0.95; // てっぺんの羽
-        return kao(x, y, 0.72, -0.8, t);
-      },
       hana(x, y, t) { // うそをつくと → ピノキオ：鼻が、板の外までのびる
         const s = clock() - devAt - 0.4, X = Math.abs(x); if (y > 13 && X < 10) return tie_(x);
         const L_ = 2.6 + 4.5 * ss(0, 0.16, s) + 22 * clamp((s - 0.5) / 0.55) ** 3, cy = 2.6 - x * 0.03, hh = 2.5 - 0.035 * x, d = Math.max(Math.abs(y - cy) - hh, -x - 1, x - L_), tip = Math.hypot(x - L_, y - cy) - hh, e = Math.min(d, tip);

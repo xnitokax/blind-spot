@@ -1484,14 +1484,11 @@ var KOE = (() => {
       SND.oku(null, 0.09);
       SND.fade(0.1);
       await hold(1300, 500);
-    } else if (k === "again") {
-      await wait(500);
-      for (const ms of [1150, 900, 560, 320, 190, 120]) { OKU.one(); await wait(ms); }
-      OKU.go(70, 0.4, 1.1);
-      SND.oku({ soko: 0.85, sara: 0.42, zawa: 0.12 }, 3);
-      await hold(2600, 700);
     } else if (k === "count") {
       deck.classList.add("hide");
+      await wait(450);
+      OKU.ask(); // 数える命令を打つ
+      await wait(OKU.typed2 * 1000 + 450);
       OKU.count();
       SND.oku({ soko: 1, sara: 0.4, zawa: 0.8 }, 3.4);
       await hold(3300, 900);
