@@ -1497,13 +1497,15 @@ var KOE = (() => {
       OKU.form();
       SND.oku({ soko: 0.5, sara: 0.1, zawa: 0.28 }, 3.6);
       await wait(2300);
-      await hold(2600, 300);
+      await hold(1500, 300);
+      deck.classList.remove("hide");
+    } else if (k === "open") {
+      await wait(250);
       OKU.open();
       await wait(1250);
       OKU.ng();
       SND.play("miss");
-      await hold(1500, 600);
-      deck.classList.remove("hide");
+      await hold(1300, 600);
     }
   }
   // 予測の外：題が、画面いっぱいに出る（ここが BLIND//SPOT）
