@@ -106,7 +106,7 @@ export async function play(p, o) {
         if (k === "test") t.lines.forEach(l => { todo.push(["dive", l.t]); if (l.deep) todo.push(["dive", l.t]); for (const h of l.hint) todo.push(["hint", l.t]); });
         for (const h of t.hint || []) todo.push(["hint"]);
         if (k === "choose") t.opts.filter(x => !x.ok).forEach(x => todo.push(["opt", x.t]));
-        else for (const key of Object.keys(t.near || {})) { const q = key.split("|"), l = q.length === 3 || /^\d$/.test(q[0]) ? +q.shift() : null; todo.push(["near", l, q[0], q[1]]); }
+        else for (const key of Object.keys(t.near || {})) { const q = key.split("|"), l = q.length === 3 || /^\d$/.test(q[0]) ? +q.shift() : null; todo.push(["near", l, q[0], q[1]]); if (JSON.stringify(t.near[key]).includes('"turned"')) for (let i = 0; i < 2; i++) todo.push(["near", l, q[0], q[1], 0, 1]); /* 紙を回したときの返事も（2回目の言い返しまで） */ }
         if (k === "test" && t === flat.find(x => x[0] === "test")?.[1]) for (let i = 0; i < 6; i++) todo.push(["miss"]);
         if (k === "test") todo.sort((x, y) => (y[0] === "dive") - (x[0] === "dive")); // 先に全部潜る（言い分が増える・手詰まりになる）
         t._todo = todo.filter(keep);
@@ -128,7 +128,7 @@ export async function play(p, o) {
           if (k === "test" && l != null && !rail(t.lines[l].t)) continue; // もう無い・まだ無い言い分
           if (k === "test" && (l != null ? hit(l) : t.lines.every((_, i) => hit(i)))) { if (!a[4]) (t._late ||= []).push([...a.slice(0, 4), 1]); continue; } // どこにぶつけても当たる：一つ崩してから、もう一度
           if (k === "test" && l == null) rail(t.lines[Math.max(0, t.lines.findIndex((_, i) => !hit(i)))].t);
-          await show(f, s); out.near++;
+          await show(f, s, a[5]); out.near++;
         }
         await sleep(30);
         continue;
@@ -138,7 +138,7 @@ export async function play(p, o) {
         [...$("#opts").children].find(b => b.textContent === pickOne.t).click();
       } else {
         const free = (t._each || []).filter(e => e.need == null || !t._each.some(x => (x.off || [x.l]).includes(e.need))); // 先に崩すものがある言い分は、あと
-        const part = t.each ? t._each.splice(t._each.indexOf(free.at({ wrong: -1, hint: 1 }[o.style] ?? 0) || free[0]), 1)[0] : t, n = part.ans[0];
+        const part = t.each ? t._each.splice(t._each.indexOf(free.at(o.michi ?? { wrong: -1, hint: 1 }[o.style] ?? 0) || free[0]), 1)[0] : t, n = part.ans[0];
         if (k === "test" && !(t.each ? [part.l ?? (part.off || [0])[0]] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
           if (t.each) t._each.unshift(part);
           t._dig ||= t.lines.flatMap(l => [l.t, l.t]);
