@@ -217,7 +217,8 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 #tray { display: none; }
 
 /* 会話：写しは声（大きな字）、師匠は緑のチャット、自分は右 */
-#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 34px 0 2px; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
+/* 左右の 6px は、吹き出しの枠が端で切れないように（2027/1/1 nitoka「なんか切れてない？」。拡大率が半端な画面で、端の線が消えていた） */
+#talk { display: none; flex-direction: column; gap: 11px; height: var(--talk); overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; padding: 34px 6px 2px; margin: 0 -6px; cursor: pointer; -webkit-mask: linear-gradient(transparent 0, #000 34px); mask: linear-gradient(transparent 0, #000 34px); }
 #deck.wait #talk { display: flex; }
 .m { flex: none; transition: opacity .4s; }
 #talk::-webkit-scrollbar { display: none; }
@@ -247,7 +248,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* 使い方の説明：言い分とボタンを見せたまま、師匠が話す */
 #deck.coach { display: flex; flex-direction: column; pointer-events: none; }
 #deck.coach.free { pointer-events: auto; }
-#deck.coach #talk { display: flex; order: -2; height: auto; padding: 0 0 12px; -webkit-mask: none; mask: none; }
+#deck.coach #talk { display: flex; order: -2; height: auto; padding: 0 6px 12px; -webkit-mask: none; mask: none; }
 #deck.coach #talk .m.shisho { max-width: 100%; }
 #deck.coach #nextmark { display: block; order: -1; position: static; align-self: flex-end; margin: -22px 4px 9px; animation: nod 1s steps(2) infinite; }
 #deck.coach #hands button { transition: opacity .3s, transform .12s; opacity: .26; }
