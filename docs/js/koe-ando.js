@@ -87,14 +87,14 @@ var KOE_ANDO = {
         <span class="w a" style="left:16px;top:79px" data-s="d3">13:45 <b class="c">外</b>宅配　夕方に来る</span>
         <span class="w a" style="left:222px;top:117px;font-size:14px;transform:rotate(-7deg)" data-s="d4">牛乳　パン</span>
         <span class="w a" style="left:16px;top:115px" data-s="d5">14:20 <b class="c">内</b>4F カギ</span>
-        <span class="w up" style="left:8px;top:160px" data-s="time" data-x="15:10">${GAKI("01:51", { h: 28, w: 2.2, rough: 0.35 })}</span>
+        <span class="w up" style="left:8px;top:160px" data-s="time" data-x="15:10">${GAKI("01:51", { h: 29, w: 2.5, rough: 0.85 })}</span>
         <span class="w g" style="left:98px;top:158px;transform:rotate(-8deg)" data-s="soto" data-x="外"><b class="c">${GAKI("外", { h: 21 })}</b></span>
         <span class="w g" style="left:137px;top:155px;transform:rotate(-4deg)" data-s="koe" data-x="5F 安藤様　男">${GAKI("5F 安藤様　男", { h: 25 })}</span>
         <span class="w g" style="left:186px;top:194px;transform:rotate(3deg)" data-s="tsunagi" data-x="つながず">${GAKI("つながず", { h: 22, rough: 1.2 })}</span>
         <span class="w b up" style="right:18px;top:236px" data-s="n1" data-x="しずかだ　電話も な">${HASEBE("しずかだ　電話も な")}</span>
         <span class="w b up" style="right:18px;top:270px" data-s="n1" data-x="ねむい　あと4時間">${HASEBE("ねむい　あと4時間")}</span>
         <span class="w b up" style="right:18px;top:304px" data-s="yama" data-x="23:21 設備 山口 帰り">${HASEBE("23:21　設備 山口　帰り")}</span>
-        <span class="w b up" style="left:12px;top:338px;transform:rotate(183deg)" data-s="n2t" data-x="51:22">${GAKI("22:15", { h: 22, w: 1.9, rough: 0.35 })}</span>
+        <span class="w b up" style="left:12px;top:338px;transform:rotate(183deg)" data-s="n2t" data-x="51:22">${GAKI("22:15", { h: 23, w: 2.1, rough: 0.85 })}</span>
         <span class="w g" style="left:92px;top:336px;transform:rotate(-2deg)" data-s="n2" data-x="内　7F 電気ついてる"><b class="c">${GAKI("内", { h: 18, w: 1.6 })}</b>${GAKI("7F 電気ついてる", { h: 20, w: 1.6 })}</span>
         <span class="w b up" style="right:18px;top:390px" data-s="n3" data-x="夜勤　長谷部">${HASEBE("9/11 くもり　夜勤 長谷部")}</span>`,
     },

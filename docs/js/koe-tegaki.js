@@ -29,14 +29,14 @@ const GAKI = (() => {
     る: "23 16 72 13 19 61 60 44 84 67 65 95 37 90 44 75 62 84",
     た: "8 28 56 20|33 4 9 91|60 47 90 42|55 73 66 88 97 83",
     ら: "36 4 59 18|28 31 23 66 60 50 84 67 67 93 32 95",
-    5: "82 7 34 9 27 42 50 41 72 45 74 60 66 91 18 93",
+    5: "92 3 66 8 36 9 27 42 46 46 68 50 76 66 64 91 36 93 8 97",
     F: "27 9 20 93|26 11 82 5|23 47 67 42",
     7: "11 18 80 11 35 96",
-    1: "56 5 45 95",
-    ":": "52 30 50 38|47 66 45 74",
+    1: "60 3 54 40 42 97",
+    ":": "56 29 47 40|52 63 43 74",
     // 数字は、紙を回しても数字に読める形（点対称）。0・1・2・5 がそう（2027/1/1 nitoka「この5だと、上からよんでも下から読んでも5じゃないな。…下も数字として、読めるようにしておきたい」）
-    0: "60 7 34 8 16 50 34 93 66 92 84 50 62 7 46 10",
-    2: "14 22 34 6 68 5 82 20 50 50 18 80 32 95 66 94 86 78",
+    0: "66 9 44 3 18 30 14 66 32 97 58 92 84 58 82 24 58 2 36 12",
+    2: "8 24 24 9 54 3 86 7 80 20 50 50 20 80 14 93 46 97 76 91 92 76",
     3: "20 14 52 5 76 20 44 44 78 64 66 90 18 90",
     4: "58 5 12 66 92 60|64 38 56 97",
     9: "74 20 46 6 22 28 42 48 76 24 68 60 52 96",
@@ -67,29 +67,41 @@ const GAKI = (() => {
   const NARROW = { 0: 0.62, 2: 0.7, 3: 0.58, 4: 0.64, 5: 0.6, 9: 0.58, "/": 0.5, F: 0.6, 7: 0.62, 1: 0.42, ":": 0.4, "　": 0.62, " ": 0.3, 口: 0.84, 山: 0.9 };
   const rnd = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return (x - Math.floor(x) - 0.5) * 2; };
   const has = c => !!G[c] || /[\s　]/.test(c);
-  // 一字ぶんの線。ox … 左の位置　n … 何字目か
-  function strokes(c, ox, n, k, rough) {
-    const code = c.codePointAt(0) + n * 7, lean = -0.1 + rnd(code, 1) * 0.07 * rough, up = rnd(code, 2) * 7 * rough, big = 1 + rnd(code, 3) * 0.1 * rough;
+  // 一字ぶんの線。ox … 左の位置　n … 何字目か　W … 線の太さ
+  //   ペンで書いたように：書き始めは濃く、とちゅうは細く、はらいは抜ける。線は、少しゆれる（2027/1/1 nitoka「上と下りょうほうから読めるのもそうだけど、手書き感もほしいけど、できてる？」）
+  const noise = (x, k) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return rnd(i, k) * (1 - u) + rnd(i + 1, k) * u; };
+  function strokes(c, ox, n, k, rough, W) {
+    const code = c.codePointAt(0) + n * 7, lean = 0.1 + rnd(code, 1) * 0.07 * rough, up = rnd(code, 2) * 7 * rough, big = 1 + rnd(code, 3) * 0.1 * rough;
     return (G[c] || "").split("|").filter(Boolean).map((s, j) => {
-      const v = s.split(" ").map(Number), p = [];
+      const v = s.split(" ").map(Number), p = [], q = [];
       for (let i = 0; i < v.length; i += 2) {
         const x = v[i] * k * big + rnd(code + j * 5, i + 9) * 3.2 * rough, y = v[i + 1] * big + rnd(code + j * 3, i + 40) * 3.2 * rough + up;
-        p.push([ox + x + (50 - y) * -lean * -1, y]);
+        p.push([ox + x + (50 - y) * lean, y]);
       }
       // 点のあいだを、なめらかに
-      let d = `M${p[0].map(z => z.toFixed(1))}`;
+      let len = 0;
       for (let i = 0; i < p.length - 1; i++) {
-        const a = p[i - 1] || p[i], b = p[i], e = p[i + 1], f = p[i + 2] || e, t = 0.13;
-        d += `C${[b[0] + (e[0] - a[0]) * t, b[1] + (e[1] - a[1]) * t, e[0] - (f[0] - b[0]) * t, e[1] - (f[1] - b[1]) * t, e[0], e[1]].map(z => z.toFixed(1))}`;
+        const a = p[i - 1] || p[i], b = p[i], e = p[i + 1], f = p[i + 2] || e, d = Math.hypot(e[0] - b[0], e[1] - b[1]), m = Math.max(2, Math.round(d / 7)), t = 0.15;
+        const c1 = [b[0] + (e[0] - a[0]) * t, b[1] + (e[1] - a[1]) * t], c2 = [e[0] - (f[0] - b[0]) * t, e[1] - (f[1] - b[1]) * t];
+        for (let z = i ? 1 : 0; z <= m; z++) { const u = z / m, w = 1 - u, P = h => w * w * w * b[h] + 3 * w * w * u * c1[h] + 3 * w * u * u * c2[h] + u * u * u * e[h]; q.push([P(0), P(1), len + d * u]); }
+        len += d;
       }
-      return d;
+      const harai = len > 34 && rnd(code + j * 11, 77) > -0.35; // 抜く線か、止める線か
+      const L = [], R = [];
+      q.forEach(([x, y, l], i) => {
+        const A = q[Math.max(0, i - 1)], B = q[Math.min(q.length - 1, i + 1)], dx = B[0] - A[0], dy = B[1] - A[1], D = Math.hypot(dx, dy) || 1, yure = noise(l / 17, code + j * 13) * 1.5 * Math.min(1, rough * 1.5);
+        const w = (W / 2) * (0.84 + 0.38 * Math.exp(-l / 9) + 0.17 * noise(l / 23, code + j * 29) - (harai ? 0.5 * Math.max(0, 1 - (len - l) / 30) ** 1.3 : -0.1 * Math.exp(-(len - l) / 8)));
+        const X = x - (dy / D) * yure, Y = y + (dx / D) * yure;
+        L.push([X - (dy / D) * w, Y + (dx / D) * w]); R.push([X + (dy / D) * w, Y - (dx / D) * w]);
+      });
+      const f1 = z => z.toFixed(1), cap = (W * 0.46).toFixed(1);
+      return `M${L[0].map(f1)}${L.slice(1).map(z => "L" + z.map(f1)).join("")}A${cap} ${cap} 0 0 0 ${R.at(-1).map(f1)}${R.slice(0, -1).reverse().map(z => "L" + z.map(f1)).join("")}A${cap} ${cap} 0 0 0 ${L[0].map(f1)}Z`;
     }).join("");
   }
   const gaki = (text, { h = 24, w = 1.9, rough = 1 } = {}) => {
-    let x = 6, d = "";
-    [...text].forEach((c, n) => { const k = NARROW[c] || (/[ぁ-ん]/.test(c) ? 0.82 : 1); d += strokes(c, x, n, k, rough); x += k * 100 + 9 + rnd(c.codePointAt(0), n + 60) * 9 * rough; });
-    const s = h / 100;
-    return `<svg class="gaki" width="${(x * s).toFixed(1)}" height="${(h * 1.3).toFixed(1)}" viewBox="0 -12 ${x.toFixed(0)} 130" fill="none" stroke="currentColor" stroke-width="${(w / s).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+    const s = h / 100; let x = 6, d = "";
+    [...text].forEach((c, n) => { const k = NARROW[c] || (/[ぁ-ん]/.test(c) ? 0.82 : 1); d += strokes(c, x, n, k, rough, w / s); x += k * 100 + 9 + rnd(c.codePointAt(0), n + 60) * 9 * rough; });
+    return `<svg class="gaki" width="${(x * s).toFixed(1)}" height="${(h * 1.3).toFixed(1)}" viewBox="0 -12 ${x.toFixed(0)} 130" fill="currentColor"><path d="${d}"/></svg>`;
   };
   return Object.assign(gaki, { has });
 })();
