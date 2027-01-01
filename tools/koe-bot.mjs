@@ -139,7 +139,10 @@ export async function play(p, o) {
       } else {
         const free = (t._each || []).filter(e => e.need == null || !t._each.some(x => (x.off || [x.l]).includes(e.need))); // 先に崩すものがある言い分は、あと
         const part = t.each ? t._each.splice(t._each.indexOf(free.at(o.michi ?? { wrong: -1, hint: 1 }[o.style] ?? 0) || free[0]), 1)[0] : t, n = part.ans[0];
-        if (k === "test" && !(t.each ? [part.l ?? (part.off || [0])[0]] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
+        // 暴く言い分：ふつうは、消える言い分か、はじめに書いてあるもの。o.iibun があれば、その番号の言い分にぶつけてみる（どこにぶつけても通るかを見る）
+        const uke = t.each ? (part.l != null ? [part.l] : [(part.off || [0])[0], ...(t.lines || []).keys()]) : n.see != null ? [n.see] : n.l ?? [...(t.lines || []).keys()];
+        if (k === "test" && o.iibun != null && (t.each ? part.l == null : !n.l || n.l.includes(o.iibun))) uke.unshift(o.iibun);
+        if (k === "test" && !uke.some(i => t.lines[i] && rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
           if (t.each) t._each.unshift(part);
           t._dig ||= t.lines.flatMap(l => [l.t, l.t]);
           const x = t._dig.shift();

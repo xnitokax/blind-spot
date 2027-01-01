@@ -552,7 +552,8 @@ var KOE = (() => {
   }
   function parse(raw) {
     const [v, who] = voice(raw[0]), body = raw.slice(2).replace(/\{handle\}/g, handle()).replace(/\{stat\.(\w+)\}/g, (_, k) => stat(k));
-    return { v, who, text: v === "shisho" ? shishou(body) : body };
+    const t = body.replace(/──/g, "――"); // 「──」は、この字だと半分の幅で、漢字の「一」に見える。長い線の字で出す
+    return { v, who, text: v === "shisho" ? shishou(t) : t };
   }
   // ms 待つ。さわったら、すぐ先へ（はじめの deaf ミリ秒は、前の台詞を送ったさわりとして数えない）
   function hold(ms, deaf = 500) {
@@ -877,8 +878,10 @@ var KOE = (() => {
   const turned = p => Math.abs(((p.rot % 360) + 360) % 360 - 180) < 50; // 紙を、さかさに回しているか
   const muki = p => G.flags[turned(p) ? "add" : "delete"]("turned"); // 返事を { if: "turned" } で出し分ける
   // 記録の一か所（pick）が、答え（ans）に合うか
-  function hit(ans, pick, line) {
-    return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (!a.turn || turned(pick)));
+  // 言い分（l）は、広く受ける。言い分のほうで止めると、遊ぶ人の気が散る（2027/1/1 nitoka「暴く場所が違いそうだって何気にストレスだから。受けは広くとっておいた方がいいでしょ」「これは全部にいえることね」）
+  //   see … その言い分が画面に出てから、正解になる（それまでは near の返事）
+  function hit(ans, pick, line, shown) {
+    return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (a.see == null || !shown || shown.includes(a.see)) && (!a.turn || turned(pick)));
   }
   const nearOf = (near, pick, line) => near && (near[`${line}|${pick.f}|${pick.s}`] || near[`${pick.f}|${pick.s}`] || near[pick.f]);
   // 師匠に相談：1・2回目はつぶやき、3回目から本当のヒント。話す中身は、言い分・問いごとに別。
@@ -1001,7 +1004,7 @@ var KOE = (() => {
       }
       muki(act);
       const over = p => p.done || (p.off || []).some(k => done.has(k)); // もう済んだ・別の道で崩れた
-      const part = parts.find(p => !over(p) && (p.need == null || done.has(p.need)) && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k)); // need … 先に崩しておく言い分（それまでは、はずれ）
+      const part = parts.find(p => !over(p) && (p.need == null || done.has(p.need)) && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k, lines.map(l => l.k))); // need … 先に崩しておく言い分（それまでは、はずれ）
       await overlay(act, line.t, !!part);
       if (part) {
         mode("wait");
@@ -1041,7 +1044,7 @@ var KOE = (() => {
       await overlay(act, t.q, good);
       if (good) { // 正解がいくつもあるとき、どれを選んだかで返事を分ける（{ if: "pick:c3" }）
         for (const f of [...G.flags]) if (f.startsWith("pick:")) G.flags.delete(f);
-        G.flags.add("pick:" + act.s);
+        G.flags.add("pick:" + act.s).add("pick:" + act.f);
         mode("wait");
         return run(t.then);
       }
@@ -1465,7 +1468,7 @@ var KOE = (() => {
       eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: (...x) => a?.on && a.hear(...x), leave: x => a?.leave(x),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
-      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true, obake: raw.startsWith("千:呼びました") }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.urouro(), 900); else if (a?.small && a.uro) a.kike(); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、うろうろして、あきらめて帰る
+      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true, obake: raw.startsWith("千:呼びました") }); } else if (a?.small && /^師:─*呼んでない。$/.test(raw)) setTimeout(() => a.small && a.urouro(), 900); else if (a?.small && a.uro) a.kike(); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、うろうろして、あきらめて帰る
       aside() { if (a?.small) a.leave(); },
     };
   })();
