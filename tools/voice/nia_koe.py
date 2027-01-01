@@ -60,11 +60,18 @@ def flat(x, k, ends=()):
     g = np.where(f > 0, m * (np.maximum(f, 1) / m) ** K, 0.0)
     return pw.synthesize(g, sp, ap, 24000)
 
+MANNAKA = {"千": 279.0, "望": 129.0}  # ふだんの声の、まんなかの高さ（Hz。takasa.py で全部測った）
+def soroe(x, who):
+    """その台詞だけ高くなるのを、そろえる。まんなかより 2 半音以上高い声は、1.2 半音までに下げる
+       （2027/1/1 nitoka「急にここだけ声高くて怖い」。「いえ。真っ暗で、…」だけ、5半音も高かった。手本の音声AIは、台詞ごとに高さが変わる）"""
+    f, _ = nia.world(x, 65, 700); d = 12 * np.log2(np.median(f[f > 0]) / MANNAKA[who])
+    return nia.otona(x, 1.2 - d, 0.97 if who == "望" else 1.0) if d > 2 else x
 def one(j):
     try:
         pick = PICK.get(j["text"]) if not j.get("gap") else None
         x = accent.read(f"{nia.R}/docs/voice/nia/{pick}.mp3") if pick else base(j)
         if j["who"] == "望" and not (pick or "").startswith("2-"): x = nia.otona(x, -12.0, 0.82)
+        if not pick: x = soroe(x, j["who"])
         done = {}
         for k in j["keys"]:
             r = 1.0 if j["who"] == "千" else round(min(1.0, k["intonation"] / 1.12), 2); n = (r, r < 0.6 and k["ch"] < 6)  # 最後の章（人から機械へ）は、終わりまで、まっすぐのまま

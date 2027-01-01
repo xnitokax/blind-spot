@@ -4,6 +4,8 @@
 //    2026/12/31 nitoka「おしゃれでよかったけど、筋が通ってないね。止まらない理由もないし。」→ 止めても勝手に動き出すのをやめた。終わらないのは、数が多すぎるから。それだけ
 //    流れ（台本は koe-mochizuki.js の { oku }）：
 //      start … $ ls と打つ。名前が、番号の順に、一つずつ並ぶ。ふつうに終わりそうに見えて、終わらない
+//      slide … パソコンだけ。左に出ていた名前が、上の行から順に右へすべって、空いた左に会話が出る
+//              （2027/1/1 nitoka「ここ、真ん中から始まるの気持ち悪いから、左に出てて、右にSE込みでスライドして、左にチャットかな」。スマホは上が名前・下が会話なので、すべらない）
 //      more  … だんだん速くなって、画面が引いていく（字が小さくなって、もっと入る）
 //      stop  … ^C。ぴたっと止まる
 //      count … 「何件ある。」と聞かれて、数える（$ watch -n 1 "ls … | wc -l" ＝ 1秒ごとに数え直す）。数えるあいだ、全部の名前が流れて、画面が埋まる → 名前の集まりが、そのまま答え（件数の字）になる
@@ -26,6 +28,13 @@ window.Oku = c => {
   let ring = null, own = [], SLOT = 0, NSEQ = 0, run = 1; // 番号の順に並ぶ行。出てきたときに一度だけ描いて、使い回す　run … 次の番号
   // 流れ：head … 何行出たか　rate … 1秒に何行　zoom … 画面の引き具合（1 が、ふつうの大きさ）
   let head = 0, rate = 0, want = 0, slow = 3, zoom = 1, zwant = 1, sc = 0, ticked = 0, halt = 0, kc = 0, tk = 0, to = 0;
+
+  // 右へすべる動き：だんだん速くなって、やわらかく止まる。音（tools/beat/suberu_sfx.py）も、同じ速さの山で作ってある
+  const T_S = 1.5, LAG = 0.24, CURVE = (() => { const n = 240, a = [0]; for (let i = 1; i <= n; i++) { const u = (i - 0.5) / n; a.push(a[i - 1] + u ** 2.4 * (1 - u) ** 0.9); } return a.map(v => v / a[n]); })();
+  const ease = u => { const i = clamp(u) * 240, k = Math.min(239, Math.floor(i)); return lerp(CURVE[k], CURVE[k + 1], i - k); };
+  let st = 0; // すべり始めた時刻（0 … まだ。-1 … もう右にある）
+  // 上から r 行目が、いまどれだけ左にあるか（px）。下の行ほど、少し遅れてついてくる
+  const off = (r, back = 0) => (!wide || st < 0 ? 0 : (V.x0 - V.x) * (1 - (st ? ease(((now - st) / 1000 - back - LAG * clamp(r / 20)) / T_S) : 0)));
 
   // 番号の順。社員（S-0001〜）が終わると、社員ではない番号（C-0001〜）が、いつまでも続く
   const name = id => (id <= SHAIN ? "S-" + String(id).padStart(4, "0") : "C-" + String(id - SHAIN).padStart(4, "0")) + ".mind";
@@ -66,7 +75,8 @@ window.Oku = c => {
     c.width = Math.round(W * R); c.height = Math.round(H * R);
     px = wide ? 18 : 15; row = px * 1.85; col = px * 8.3;
     const cs = getComputedStyle(document.documentElement), st = parseFloat(cs.getPropertyValue("--st")) || 0;
-    V = wide ? { x: Math.max(W * 0.47, 470, (document.getElementById("deck")?.getBoundingClientRect().right || 0) + 40), top: 84 + row, base: H * 0.82, r: W - 48 } : { x: 18, top: 62 + row + st, base: H * 0.545, r: W - 18 };
+    const dk = document.getElementById("deck")?.getBoundingClientRect();
+    V = wide ? { x: Math.max(W * 0.47, 470, (dk?.right || 0) + 40), x0: dk?.left || 48, top: 84 + row, base: H * 0.82, r: W - 48 } : { x: 18, top: 62 + row + st, base: H * 0.545, r: W - 18 };
     bake();
     if (tex) { tex = dig = hikari = M = null; big(); }
   }
@@ -114,7 +124,16 @@ window.Oku = c => {
       g.globalAlpha = lerp(a, al * 0.86, soft(full));
       const n = Math.min(max, Math.round(lerp(many(k), max, soft(full))));
       const o1 = own[k % SLOT];
-      if (o1?.k === k && src === strip) { const m = Math.min(n, NSEQ); g.drawImage(ring, 0, (k % SLOT) * row * R, m * col * R, row * R, left, y, m * colW, P); continue; }
+      if (o1?.k === k && src === strip) {
+        const m = Math.min(n, NSEQ), put = o => g.drawImage(ring, 0, (k % SLOT) * row * R, m * col * R, row * R, left + o, y, m * colW, P), r = k - sc, o = off(r);
+        if (st > 0) { // すべるあいだは、うすい尾を引く
+          const al1 = g.globalAlpha;
+          for (let i = 5; i; i--) { const q = off(r, i * 0.011); if (o - q > 3) { g.globalAlpha = al1 * 0.2 * (1 - i / 6.5); put(q); } }
+          g.globalAlpha = al1;
+        }
+        put(o);
+        continue;
+      }
       // 同じ並びが近くに出ないように、帯と、帯のどこから読むかを、行ごとにずらす
       for (let j = 0, i = (k * 7 + Math.floor(k / STRIPS) * 5) % STRIPS, o = Math.floor(h1(k + 0.77) * NAMES); j < n; i = (i + 11) % STRIPS, o = 0) {
         const m = Math.min(NAMES - o, n - j);
@@ -147,6 +166,7 @@ window.Oku = c => {
     if (!on) return;
     raf = requestAnimationFrame(draw);
     const ms = n - last; last = n; now = n;
+    if (st > 0 && n - st > (T_S + LAG) * 1000 + 200) st = -1;
     step(ms);
     const t = (n - t0) / 1000;
     x.setTransform(R, 0, 0, R, 0, 0);
@@ -158,8 +178,9 @@ window.Oku = c => {
     if (ca > 0.01) {
       x.globalAlpha = ca; x.font = `500 ${px}px ${FONT}`; x.fillStyle = "#f6eee6";
       const s = "$ " + type(CMD, t - 0.5, 0.052);
-      x.fillText(s, V.x, cy);
-      if (head < 1 && cu) { x.fillStyle = "#ff7a1f"; x.fillRect(V.x + x.measureText(s).width + 2, cy - px * 0.62, px * 0.52, px * 1.2); }
+      const X = V.x + off(-0.6);
+      x.fillText(s, X, cy);
+      if (head < 1 && cu) { x.fillStyle = "#ff7a1f"; x.fillRect(X + x.measureText(s).width + 2, cy - px * 0.62, px * 0.52, px * 1.2); }
       x.globalAlpha = 1;
     }
     if (!tk) {
@@ -253,13 +274,15 @@ window.Oku = c => {
     set tick(f) { cb = f; },
     load() { for (const w of [500, 700, 800]) document.fonts?.load(`${w} 40px "M PLUS 1 Code"`, "1234567890億万件$ls//監視システム奥|wcwatchn\"openSC-mind^このファイルを開くアプリは、ありません。").catch(() => {}); },
     start() {
-      on = true; head = rate = want = sc = ticked = halt = kc = tk = to = op = ngAt = halted = ct = kawari = 0; kazu = mae = HAJIME; run = dim = zoom = zwant = 1; slow = 3; own = []; tex = dig = hikari = M = null;
+      on = true; head = rate = want = sc = ticked = halt = kc = tk = to = op = ngAt = halted = ct = kawari = 0; kazu = mae = HAJIME; run = dim = zoom = zwant = 1; slow = 3; st = 0; own = []; tex = dig = hikari = M = null;
       lay(); c.classList.add("on");
       t0 = last = performance.now(); raf = requestAnimationFrame(draw);
     },
     typed: 0.5 + CMD.length * 0.052, typed2: 0.25 + CMD2.length * 0.032, // 打ち終わる秒
     // r … 1秒に何行　z … 引き具合　s … そこへ近づく速さ（秒）
     go(r, z, s, jump) { want = r; zwant = z; slow = s; if (jump) rate = r; },
+    // 右へすべる。何秒かかるかを返す（すべらない画面では 0）
+    slide() { st = wide ? performance.now() : -1; return wide ? T_S + LAG : 0; },
     stop() { halt = 1; kc = performance.now(); rate = want = 0; },
     // 数える命令を打つ
     ask() { ct = performance.now(); },

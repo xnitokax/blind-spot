@@ -50,7 +50,26 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @keyframes lost { 50% { background: var(--ink); } }
 #top button { min-width: 40px; min-height: 44px; text-align: center; }
 #top button.off { color: #5a4e47; text-decoration: line-through; }
-#top button:active { color: var(--o); }
+#top button:active, #top button.open { color: var(--o); }
+/* 音量の画面（右上の「音量」）。棒は「回線」と同じ形。外をさわると閉じる */
+#mix { position: absolute; z-index: 21; inset: 0; display: none; }
+#mix.on { display: block; }
+#mix .mx { position: absolute; right: 12px; top: calc(54px + var(--st)); width: min(308px, calc(100vw - 24px)); padding: 12px 16px 4px; background: rgba(16,12,10,.97); border: 1.5px solid rgba(255,122,31,.5); animation: mxin .22s var(--ease); }
+@keyframes mxin { from { opacity: 0; transform: translateY(-6px); } }
+#mix .r { display: flex; align-items: center; gap: 12px; min-height: 54px; }
+#mix .r > button { width: 58px; min-height: 48px; font-size: 14px; font-weight: 700; color: var(--ink); }
+#mix .bars { position: relative; flex: 1; height: 50px; padding: 0 0 12px; display: flex; align-items: flex-end; cursor: pointer; touch-action: none; }
+#mix .bars:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+#mix .bars i { flex: 1; position: relative; }
+#mix .bars i::before { content: ""; display: block; margin: 0 3px; background: #3b302a; height: calc(6px + var(--n) * 2.5px); transition: background .12s; }
+#mix .bars i.on::before { background: var(--o); }
+#mix .bars i:nth-child(5)::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--mid); } /* 作ったときの大きさ */
+#mix .zero > button { color: #5a4e47; text-decoration: line-through; }
+#mix.mute .r { opacity: .35; }
+#mix p { display: flex; justify-content: space-between; margin: 4px 0 0; border-top: 1px solid var(--hair); }
+#mix p button { min-height: 46px; font-size: 13px; color: var(--mid); }
+#mix p button:active { color: var(--o); }
+#mix .bars i:nth-child(1) { --n: 0; } #mix .bars i:nth-child(2) { --n: 1; } #mix .bars i:nth-child(3) { --n: 2; } #mix .bars i:nth-child(4) { --n: 3; } #mix .bars i:nth-child(5) { --n: 4; } #mix .bars i:nth-child(6) { --n: 5; } #mix .bars i:nth-child(7) { --n: 6; } #mix .bars i:nth-child(8) { --n: 7; } #mix .bars i:nth-child(9) { --n: 8; } #mix .bars i:nth-child(10) { --n: 9; }
 
 /* 写しを囲む枠 */
 #frame { position: absolute; z-index: 2; left: 38%; right: var(--pad); top: calc(62px + var(--st)); bottom: 45%; pointer-events: none; transition: opacity .8s; }
@@ -675,6 +694,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .doc.note { background: #efe8d8 repeating-linear-gradient(transparent 0 33px, rgba(94,120,140,.18) 33px 34px); }
 .doc .hand td { font-family: "Klee One", "BIZ UDPGothic", cursive; font-weight: 600; font-size: 14px; padding: 7px 3px; white-space: nowrap; }
 .doc .hand td:last-child { white-space: normal; min-width: 52px; }
+.doc .hand td i { display: block; font-style: normal; line-height: 1.25; }
 .doc small.hand, .doc p.hand { font-family: "Klee One", cursive; font-weight: 600; }
 .doc small.hand { display: block; margin-top: 12px; font-size: 13px; }
 .doc .yen { font-size: 26px; margin: 0 0 10px; text-align: center; font-weight: 700; }

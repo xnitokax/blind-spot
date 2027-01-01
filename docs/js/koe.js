@@ -40,10 +40,14 @@ var KOE = (() => {
 
   // ---------------- 音 ----------------
   const SND = (() => {
+    // 音量のバランス（2027/1/1 nitoka「ここ音量バランスとか調整できる？」）：曲・声・効果音を、べつべつに変えられる。0〜10。5 が、作ったときのバランス
+    const MIX = (() => { try { return { m: 5, v: localStorage.getItem("uzu-voice") === "0" ? 0 : 5, s: 5, ...JSON.parse(localStorage.getItem("koe-mix") || "{}") }; } catch { return { m: 5, v: 5, s: 5 }; } })();
+    const amp = k => { const x = MIX[k] / 5; return x <= 1 ? x ** 1.7 : 1 + (x - 1) * (k === "m" ? 3 : 1); }; // 上は、曲が4倍、声と効果音が2倍まで
+    const mixG = {}; // m 曲・v 声・s 効果音の通り道
     let ac, master, fx, bus, deep, player, files, synth, text, bare, bareG, bareUrl, bareAt = 0, bareBufs = {}, song = null, rainG = null, raining = false, okuG = null, okuV = null, tsubuAt = 0, lv = 0, stale = false, busy = [0, 0], lead = true, on = localStorage.getItem("uzu-muted") !== "1", vol = 1;
     const LEVEL = 0.1; // 曲は、効果音より後ろに（2026/12/29 nitoka「BGMが大きいです。ゲームに集中できるぐらいで」で 0.44 → 0.26、12/30「もうちょいBGM弱くていい」で → 0.18、同じ日「BGMもっと小さくていいかな」で → 0.1）
     // 効果音が「落ちる」秒と、声を始めてよい秒（鳴り始めから）。声や文字が、効果音の途中にかぶらないように待つ
-    const LAND = { kazu: [3.0, 5.2], shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.2, 3.3] };
+    const LAND = { suberu: [1.5, 2.1], kazu: [3.0, 5.2], shiro: [1.15, 1.9], kuro: [1.35, 2.2], sen: [0.2, 0.4], okiru: [1.3, 1.9], annai: [6.8, 7.35], toujou: [2.45, 3.9], press: [0.25, 1.05], show: [0.7, 1.3], add: [0.35, 1.0], break: [1.1, 2.6], blind: [2.2, 3.5], miss: [0.45, 0.9], human: [2.6, 3.4], hiroga: [2.6, 3.4], extract: [2.2, 3.3] };
     // 戻ってきた iPhone では、音の仕組みが止まったまま戻らない（"running" のまま無音になることもある）ので、作り直す（本編の sound.js と同じ）
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const resume = () => { if (ac && ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); };
@@ -78,9 +82,10 @@ var KOE = (() => {
         lim.attack.value = 0.002;
         lim.release.value = 0.12;
         fx.connect(lim).connect(master);
+        for (const [k, to] of [["m", master], ["v", fx], ["s", fx]]) { mixG[k] = ac.createGain(); mixG[k].gain.value = amp(k); mixG[k].connect(to); }
         bus = ac.createGain();
         bus.gain.value = LEVEL * vol;
-        bus.connect(master);
+        bus.connect(mixG.m);
         // 潜るときに、曲がこもる所（ふだんは素通り）
         deep = ac.createBiquadFilter();
         deep.type = "lowpass";
@@ -88,10 +93,10 @@ var KOE = (() => {
         deep.frequency.value = 20000;
         deep.connect(bus);
         player = song ? BGM.create(ac, deep, song, { stage: lv * 3, at, lead }) : null;
-        files = SFX.player(ac, fx);
+        files = SFX.player(ac, mixG.s);
         files.preload();
-        synth = SFX.synth(ac, fx);
-        text = SFX.text(ac, fx);
+        synth = SFX.synth(ac, mixG.s);
+        text = SFX.text(ac, mixG.s);
         text.preload();
         rainG = null;
         if (raining) api.rain(true);
@@ -108,7 +113,7 @@ var KOE = (() => {
           for (const [k, cut] of [["soko", 2600], ["sara", 1900], ["zawa", 3200]]) {
             const g = ac.createGain(), lo = ac.createBiquadFilter();
             g.gain.value = 0; lo.type = "lowpass"; lo.frequency.value = cut; lo.Q.value = 0.4; // 高いほうは、丸める
-            lo.connect(g).connect(fx);
+            lo.connect(g).connect(mixG.s);
             const o = (okuG[k] = { g, s: null, off: false }), mine = okuG;
             files.load(`sfx/oku-${k}.mp3`).then(b => {
               if (!b || o.off || okuG !== mine) return;
@@ -130,7 +135,7 @@ var KOE = (() => {
         tsubuAt = t;
         const s = ac.createBufferSource(), g = ac.createGain();
         g.gain.value = 0.85 / (1 + Math.max(0, rate - 3) / 9);
-        s.buffer = b; s.connect(g).connect(fx); s.start(0, Math.floor(Math.random() * 8) * 0.25 + 0.025, 0.22);
+        s.buffer = b; s.connect(g).connect(mixG.s); s.start(0, Math.floor(Math.random() * 8) * 0.25 + 0.025, 0.22);
       },
       // 雨（事務所の場面）
       rain(v, sec = 1.6) {
@@ -153,7 +158,7 @@ var KOE = (() => {
           lo.frequency.value = 2600;
           rainG = ac.createGain();
           rainG.gain.value = 0;
-          src.connect(lo).connect(rainG).connect(master);
+          src.connect(lo).connect(rainG).connect(mixG.s);
           src.start();
         }
         rainG?.gain.setTargetAtTime(v ? 0.2 : 0, ac.currentTime, sec / 3);
@@ -228,7 +233,7 @@ var KOE = (() => {
         const bg = ac.createGain();
         bg.gain.value = 0.28; // 一人で鳴る楽器（四幕の子守唄など）
         bareG = bg;
-        bare.connect(bg).connect(master);
+        bare.connect(bg).connect(mixG.m);
         bare.start(0, at % b.duration);
         bareAt = ac.currentTime - at;
       },
@@ -243,7 +248,10 @@ var KOE = (() => {
       },
       duck(v) { if (ac) bus.gain.setTargetAtTime(LEVEL * vol * v, ac.currentTime, 0.2); bareG?.gain.setTargetAtTime(v < 1 ? 0.135 : 0.28, ac.currentTime, v < 1 ? 0.1 : 0.5); }, // 写しが話すあいだ、曲を少し下げる
       get ac() { return ac; },
-      get out() { return fx; },
+      get out() { return mixG.v; }, // 声の通り道
+      // 音量の画面から。v … 0〜10
+      mix(k, v) { if (v === undefined) return MIX[k]; MIX[k] = v; localStorage.setItem("koe-mix", JSON.stringify(MIX)); if (ac) mixG[k].gain.setTargetAtTime(amp(k), ac.currentTime, 0.04); },
+      taste() { if (ac && on) files.play(SFX.fileOf("press"), 1, 0); }, // ためしに鳴らす
       hush(ms) { if (!ac) return; bus.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); setTimeout(() => bus.gain.setTargetAtTime(LEVEL * vol, ac.currentTime, 0.5), ms); },
       toggle() { on = !on; localStorage.setItem("uzu-muted", on ? "0" : "1"); if (ac) master.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, 0.1); return on; },
       get on() { return on; },
@@ -251,11 +259,48 @@ var KOE = (() => {
     return api;
   })();
 
+  // ---------------- 音量の画面：右上の「音量」から。曲・声・効果音を、べつべつに ----------------
+  //   棒は、右上の「回線」と同じ形。なぞると変わり、離すと、その音を一つ鳴らす。字をさわると、その音だけ消える・戻る
+  function mixer(open) {
+    const el = $("mix"), rows = [...el.querySelectorAll(".r")];
+    const paint = () => {
+      $("bMix").classList.toggle("off", !SND.on);
+      el.classList.toggle("mute", !SND.on);
+      $("mxAll").textContent = SND.on ? "ぜんぶ消す" : "音を出す";
+      for (const r of rows) {
+        const v = SND.mix(r.dataset.k), b = r.querySelector(".bars");
+        [...b.children].forEach((i, n) => i.classList.toggle("on", n < v));
+        b.setAttribute("aria-valuenow", v);
+        r.classList.toggle("zero", !v);
+      }
+    };
+    if (open !== undefined) { el.classList.toggle("on", open); $("bMix").classList.toggle("open", open); return paint(); }
+    const set = (k, v) => { if (!SND.on) SND.toggle(); SND.mix(k, v); if (k === "v" && !v) VO.stop(); paint(); };
+    const taste = k => (k === "v" ? VO.taste() : k === "s" ? SND.taste() : 0); // 曲は、鳴っているので分かる
+    for (const r of rows) {
+      const k = r.dataset.k, b = r.querySelector(".bars");
+      let back = 5, drag = false;
+      b.innerHTML = "<i></i>".repeat(10);
+      const at = e => { const q = b.getBoundingClientRect(), v = Math.max(0, Math.min(10, Math.ceil(((e.clientX - q.left) / q.width) * 10))); if (v !== SND.mix(k)) set(k, v); };
+      b.onpointerdown = e => { drag = true; try { b.setPointerCapture(e.pointerId); } catch {} at(e); };
+      b.onpointermove = e => drag && at(e);
+      b.onpointerup = b.onpointercancel = () => { if (drag) { drag = false; taste(k); } };
+      b.onkeydown = e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); set(k, Math.max(0, Math.min(10, SND.mix(k) + d))); taste(k); } };
+      r.querySelector("button").onclick = () => { const v = SND.mix(k); if (v) back = v; set(k, v ? 0 : back); taste(k); };
+    }
+    el.addEventListener("keydown", e => e.stopPropagation());
+    $("mxBack").onclick = () => { for (const r of rows) set(r.dataset.k, 5); };
+    $("mxAll").onclick = () => { SND.toggle(); if (!SND.on) VO.stop(); paint(); };
+    $("bMix").onclick = () => mixer(!el.classList.contains("on"));
+    el.onclick = e => { e.stopPropagation(); if (e.target === el) mixer(false); }; // 外をさわると、閉じる
+    paint();
+  }
+
   // ---------------- 写しの声（VOICEVOX で前もって作った音。tools/voice/koe.mjs） ----------------
   //   言い分が消えるたびに、棒読み → 人の話し方になり、こもった音も晴れていく
   const VO = (() => {
     const list = new Set(window.KOE_VOICE?.list || []), bufs = new Map();
-    let on = localStorage.getItem("uzu-voice") !== "0", now = null, turn = 0, from = 0, mouth = false, said = "", hum = null;
+    let now = null, turn = 0, from = 0, mouth = false, said = "", hum = null, taste = null;
     const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); };
     // 台詞の番号。章の写しは、姿の段（r0〜r8）ごとに話し方がちがう。ほかの声は、いつも同じ（g）。安藤だけは、はじめに作った番号のまま（消えた言い分の数）
     const key = raw => (raw[0] === "安" ? `${hash(raw.slice(2))}_${S.lies}` : `${hash(raw)}_${raw[0] === D.who ? "r" + (S.vo ?? Math.round(resOf(S.lies))) : "g"}`);
@@ -293,14 +338,14 @@ var KOE = (() => {
     };
     const stop = () => { turn++; if (now) { try { now.stop(); } catch {} now = null; SND.duck(1); } };
     return {
-      get on() { return on; },
-      has(raw) { return !!SND.ac && on && SND.on && !FAST && !!ST.cast[raw[0]] && list.has(key(raw)); },
+      get on() { return SND.mix("v") > 0; }, // 音量の画面で、声を 0 にすると、声なしで進む
+      has(raw) { return !!SND.ac && VO.on && SND.on && !FAST && !!ST.cast[raw[0]] && list.has(key(raw)); },
       // これから言いそうな台詞を、先に読んでおく
-      warm(texts) { if (SND.ac && on && !FAST) for (const t of texts) if (ST.cast[t[0]]) { const k = key(t); if (list.has(k)) load(k); } },
+      warm(texts) { if (SND.ac && VO.on && !FAST) for (const t of texts) if (ST.cast[t[0]]) { const k = key(t); if (list.has(k)) load(k); } },
       async play(raw) {
         stop();
         const k = key(raw), id = turn;
-        if (!SND.ac || !on || !SND.on || FAST || !list.has(k)) return;
+        if (!SND.ac || !VO.on || !SND.on || FAST || !list.has(k)) return;
         const b = await load(k);
         if (!b || id !== turn) return;
         const ac = SND.ac;
@@ -351,7 +396,15 @@ var KOE = (() => {
         for (let k = 0; k < 64; k++) w[k] = l * Math.sin(k * 0.9 + t * 60) * Math.sin(k * 0.31 + t * 9) * Math.sin(((k + 0.5) / 64) * Math.PI);
         return { raw: hum.raw, at: t, dur: hum.sec, when: beats(hum.raw, null, hum.sec), level: l, wave: w };
       },
-      toggle() { on = !on; localStorage.setItem("uzu-voice", on ? "1" : "0"); if (!on) stop(); return on; },
+      // ためしに、案内の声を鳴らす（何か話しているときは、その声で分かるので鳴らさない）
+      async taste() {
+        if (!SND.ac || !SND.on || !VO.on || now) return;
+        const b = await load(key("千:呼びました？"));
+        if (!b || now) return;
+        const s = SND.ac.createBufferSource(), g = SND.ac.createGain();
+        try { taste?.stop(); } catch {}
+        taste = s; s.buffer = b; g.gain.value = 0.6; s.connect(g).connect(SND.out); s.start();
+      },
     };
   })();
 
@@ -1399,7 +1452,7 @@ var KOE = (() => {
       eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: (...x) => a?.on && a.hear(...x), leave: x => a?.leave(x),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
-      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.urouro(), 900); else if (a?.small && a.uro) a.kike(); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、うろうろして、あきらめて帰る
+      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true, obake: raw.startsWith("千:呼びました") }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.urouro(), 900); else if (a?.small && a.uro) a.kike(); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、うろうろして、あきらめて帰る
       aside() { if (a?.small) a.leave(); },
     };
   })();
@@ -1409,7 +1462,7 @@ var KOE = (() => {
   const CROWD = (() => {
     const c = $("crowd"), G = CrowdGL(c), x = G ? null : c.getContext("2d"); // G … 光の立体で描く（crowd.js）。描けない機械では、下の線の絵
     const HITO = 4.2; // 人でいる長さ（秒）
-    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0, hito = 0, fed = false; // fed … 言葉は、案内に吸いこまれる（人は戻らない）
+    let on = false, lv = 0, goal = 0, gap = false, list = [], raf = 0, last = 0, hito = 0, fed = false, spin = 0; // fed … 言葉は、案内に吸いこまれる（人は戻らない）　spin … 群れの回る速さ
     function lay() {
       if (G) return G.lay();
       const w = c.clientWidth || innerWidth, h = c.clientHeight || innerHeight, r = Math.min(devicePixelRatio || 1, 2), wide = innerWidth >= 900;
@@ -1426,6 +1479,8 @@ var KOE = (() => {
         }
       }
     }
+    // 人の場面の、回る速さ（s … 人になってからの秒）と、そこまでに回る量
+    const SUCK = () => (fed && AN?.on ? AN.T.suck : HITO), speed = s => G.pace * (1 + 6 * Math.min(1, s / SUCK()) ** 4), spun = s => G.pace * (s + (6 * s ** 5) / (5 * SUCK() ** 4));
     function draw(now) {
       if (!on) return;
       raf = requestAnimationFrame(draw);
@@ -1434,7 +1489,11 @@ var KOE = (() => {
       last = now;
       lv += (goal - lv) * (1 - 0.93 ** (Math.min(ms, 200) / 66));
       if (G) {
-        const s = hito ? (now - hito) / 1000 : 0, wave = s => (s > 0 ? 2.05 * (1 - Math.exp(-s / 0.95)) : -1); // 灯りの広がりと同じ速さ
+        // 群れは、ゆっくり回っている。人になると速くなり、案内に吸いこまれるところへ向けて、加速する（2027/1/1 nitoka「なんか、回ってるイメージかも。横に移動してる。」）
+        const s = hito ? (now - hito) / 1000 : 0, dt = Math.min(ms, 200) / 1000;
+        spin += ((hito ? speed(s) : G.pace * (gap ? 1 : 0.3)) - spin) * (1 - Math.exp(-dt * 2.5));
+        G.turn += spin * dt;
+        const wave = s => (s > 0 ? 2.05 * (1 - Math.exp(-s / 0.95)) : -1); // 灯りの広がりと同じ速さ
         if (fed) {
           if (s > AN.T.suck + 1.8) { cancelAnimationFrame(raf); G.free(); return; }
           return G.draw(now / 1000, { lv: s > 2.4 ? -1 : lv, red: false, a: wave(s), b: wave((s - AN.T.suck + 0.35) * 1.5) });
@@ -1468,8 +1527,8 @@ var KOE = (() => {
         c.classList.add("on");
         G?.load();
         SLICE.off = true;
-        if (!on) { on = true; lv = 0; lay(); raf = requestAnimationFrame(draw); }
-        if (people) fed = !!(G && AN?.on && AN.eat(G.heads));
+        if (!on) { on = true; lv = spin = 0; if (G) { G.turn = 0; G.gap = gap; } lay(); raf = requestAnimationFrame(draw); }
+        if (people) fed = !!(G && AN?.on && AN.eat({ heads: G.heads, flow: G.flow, after: spun, get turn() { return G.turn; } }));
       },
       load() { G?.load(); },
       // 言葉を読み込むところを、急ぐ（さわったとき）
@@ -1523,6 +1582,8 @@ var KOE = (() => {
       await hold(3000, 300);
       OKU.go(6.5, 1, 2.6);
       await hold(3400, 300);
+      const s = OKU.slide(); // パソコン：左に出ていた名前が右へすべって、空いた左に会話が出る
+      if (s) { SND.play("suberu"); await wait(s * 1000 + 350); }
       deck.classList.remove("hide");
     } else if (k === "more") {
       OKU.go(34, 0.56, 1.7);
@@ -1808,12 +1869,9 @@ var KOE = (() => {
       if (canBack() && (e.key === "ArrowUp" || e.key === "ArrowDown")) nudge(e.key === "ArrowUp" ? -140 : 140);
       if (e.key === "ArrowRight") S?.go?.(1);
       if (e.key === "ArrowLeft") S?.go?.(-1);
-      if (e.key === "Escape") { closeFiles(null); $("logs").classList.remove("on"); }
+      if (e.key === "Escape") { closeFiles(null); $("logs").classList.remove("on"); mixer(false); }
     });
-    const snd = () => { $("bSnd").classList.toggle("off", !SND.on); $("bVo").classList.toggle("off", !VO.on); };
-    snd();
-    $("bSnd").onclick = () => { SND.toggle(); snd(); };
-    $("bVo").onclick = () => { VO.toggle(); snd(); };
+    mixer();
     $("bLog").onclick = () => {
       $("lB").innerHTML = "";
       for (const [v, w, t] of S.log) {

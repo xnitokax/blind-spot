@@ -5,6 +5,9 @@
 //      → 広がった人の頭の上に「次の一言」が加速しながら増え、案内（annai.js）に吸いこまれて、人は消える）
 //    人は、前もって一枚の絵に焼いてある（3d/hitobito.webp。作り方は tools/3d/hitobito.py → hitobito.mjs）。ここでは並べて、光を当てるだけ
 //    色で、人を分けない（同じ日 nitoka「人種の色みたいかも？」）。全員に、同じ白い光とオレンジの光が当たる。ちがうのは、年・体つき・髪・服・しぐさ
+//    群れは、ずっと回っている（2027/1/1 nitoka「なんか、回ってるイメージかも。横に移動してる。伝わるかな」）
+//      奥のほうに軸があって、手前の人は大きく左へ、奥の人は小さく右へ流れる。列ごとに横へずらすだけなので、並べ直しがいらない（軽さは前と同じ）。端から出た人は、反対の端から入る
+//      予測の外（gap）の場面は、その一人の列が軸。まわりが全部回っている中で、そこだけが動かない
 //    使い方：const c = CrowdGL(canvas); c.lay(); c.draw(時刻, { lv 灯り具合, gap 予測の外か, red 赤いか, a 人になる波, b 消える波 }); c.heads … 頭の上に言葉を出せる人　WebGL2 が無ければ null（koe.js の前の描き方になる）
 // =========================================================
 var CrowdGL = (() => {
@@ -15,17 +18,18 @@ var CrowdGL = (() => {
   precision highp float;
   layout(location=0) in vec2 aQ;
   layout(location=1) in vec4 aP; // 横・奥・だれ・ばらつき
-  layout(location=2) in vec4 aR; // 向き（±1）・ゆれの速さ・予測の外・背
+  layout(location=2) in vec4 aR; // 向き（±1）・ゆれの速さ・その列の人数・背
   uniform vec4 uV;  // 幅・高さ・まんなか・画面の粗さ
   uniform vec4 uG;  // 地平線・手前の深さ・手前の人の高さ・横の間
-  uniform vec4 uS;  // 時刻・灯り具合・予測の外・横の動き
+  uniform vec4 uS;  // 時刻・灯り具合・予測の外・群れが回った量
   uniform vec3 uB[32];
-  uniform vec2 uW;  // 人になる波・元に戻る波（手前から、どこまで届いたか）
+  uniform vec3 uW;  // 人になる波・元に戻る波（手前から、どこまで届いたか）・回る軸の深さ
   out vec2 vQ; out vec2 vC; flat out vec4 vI; flat out vec4 vJ; out float vPar;
   void main() {
     float z = aP.y, k = 1.0 / z, tall = uG.z * k * aR.w;
-    float x = uV.z + (aP.x * uG.w + uS.w * 26.0) * k;
-    float d = length(vec2((uV.z + aP.x * uG.w * k - uV.z) / uV.x, max(0.0, 1.0 - k) * 1.1)); // 手前のまんなかから、灯っていく
+    float c0 = (uV.x * 0.5 - uV.z) * z / uG.w; // 画面のまんなか（人の間を1とした横の場所）
+    float x = uV.z + (mod(aP.x - uS.w * (uW.z - z) - c0 + aR.z * 0.5, aR.z) - aR.z * 0.5 + c0) * uG.w * k;
+    float d = length(vec2((x - uV.z) / uV.x, max(0.0, 1.0 - k) * 1.1)); // 手前のまんなかから、灯っていく
     float lit = clamp((uW.x - d) * 5.0 + 0.4, 0.0, 1.0) * (1.0 - clamp((uW.y - d) * 5.0 + 0.4, 0.0, 1.0));
     vec2 size = vec2(tall / ${ASPECT.toFixed(5)}, tall);
     vec3 bx = uB[int(aP.z + 0.5)];
@@ -38,7 +42,7 @@ var CrowdGL = (() => {
     vC = vec2(mod(aP.z, ${COLS}.0), floor(aP.z / ${COLS}.0));
     vI = vec4(k, lit, aP.w, 0.0);
     vJ = vec4(aR.x, aR.y, tall * uV.w, d);
-    vPar = uS.w * 0.9 + sin(uS.x * 0.5 * aR.y + aP.w) * 0.55 + (x - uV.z) / uV.x * 0.8;
+    vPar = sin(uS.x * 0.17) * 0.5 + sin(uS.x * 0.5 * aR.y + aP.w) * 0.4 + (x - uV.x * 0.5) / uV.x * 2.2; // 横へ流れるにつれて、体が回りこんで見える
   }`;
   const FS = `#version 300 es
   precision highp float;
@@ -99,13 +103,14 @@ var CrowdGL = (() => {
   precision highp float;
   layout(location=0) in vec2 aQ;
   layout(location=1) in vec4 aP; // 横・下の端・大きさ・奥行き（手前が1）
-  layout(location=2) in vec4 aR; // 手前のまんなかからの遠さ・ばらつき・ゆれの速さ・予測の外
-  uniform vec4 uV, uS; uniform vec2 uW;
+  layout(location=2) in vec4 aR; // その列の長さ・ばらつき・ゆれの速さ・予測の外
+  uniform vec4 uV, uG, uS; uniform vec3 uW;
   out vec2 vQ; flat out vec4 vI; flat out float vS;
   void main() {
-    float d = aR.x, real = clamp((uW.x - d) * 5.0 + 0.4, 0.0, 1.0) * (1.0 - clamp((uW.y - d) * 5.0 + 0.4, 0.0, 1.0));
+    float x = mod(aP.x - uS.w * (uW.z * aP.w - 1.0) * uG.w + (aR.x - uV.x) * 0.5, aR.x) - (aR.x - uV.x) * 0.5;
+    float d = length(vec2((x - uV.z) / uV.x, (1.0 - aP.w) * 1.1)), real = clamp((uW.x - d) * 5.0 + 0.4, 0.0, 1.0) * (1.0 - clamp((uW.y - d) * 5.0 + 0.4, 0.0, 1.0));
     float lit = clamp((uS.y * 1.75 - d) * 5.0 + 0.4, 0.0, 1.0) * (1.0 - real);
-    vec2 p = vec2(aP.x + (aQ.x - 0.5) * aP.z * 0.86, aP.y - aQ.y * aP.z);
+    vec2 p = vec2(x + (aQ.x - 0.5) * aP.z * 0.86, aP.y - aQ.y * aP.z);
     if (lit < 0.02 || aR.w * uS.z > 0.5) p = vec2(-9.0);
     gl_Position = vec4(p.x / uV.x * 2.0 - 1.0, 1.0 - p.y / uV.y * 2.0, 0.0, 1.0);
     vQ = vec2((aQ.x - 0.5) * 0.86, 1.0 - aQ.y);
@@ -145,10 +150,10 @@ var CrowdGL = (() => {
   const VP = `#version 300 es
   precision highp float;
   layout(location=0) in vec4 aP;
-  uniform vec4 uV, uG, uS; uniform vec2 uW; out float vA;
+  uniform vec4 uV, uG, uS; uniform vec3 uW; out float vA;
   void main() {
     float k = 1.0 / aP.y, t = fract(uS.x * (0.03 + 0.05 * aP.w) + aP.z);
-    float x = uV.z + (aP.x * uG.w + uS.w * 26.0 + sin(uS.x * 0.4 + aP.z * 40.0) * 9.0) * k, y = uG.x + uG.y * k - t * uG.z * 1.25 * k;
+    float L = uV.x * aP.y / uG.w, c0 = (uV.x * 0.5 - uV.z) * aP.y / uG.w, x = uV.z + ((mod(aP.x - uS.w * (uW.z - aP.y) - c0 + L * 0.5, L) - L * 0.5 + c0) * uG.w + sin(uS.x * 0.4 + aP.z * 40.0) * 9.0) * k, y = uG.x + uG.y * k - t * uG.z * 1.25 * k;
     float d = length(vec2((x - uV.z) / uV.x, max(0.0, 1.0 - k) * 1.1)), lit = clamp((uW.x - d) * 5.0 + 0.4, 0.0, 1.0) * (1.0 - clamp((uW.y - d) * 5.0 + 0.4, 0.0, 1.0));
     gl_Position = vec4(x / uV.x * 2.0 - 1.0, 1.0 - y / uV.y * 2.0, 0.0, 1.0);
     gl_PointSize = max(1.0, (1.1 + 1.5 * aP.w) * uV.w * sqrt(k));
@@ -216,25 +221,25 @@ var CrowdGL = (() => {
         const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight, wide = innerWidth >= 900, r = Math.min(devicePixelRatio || 1, 2);
         cv.width = w * r; cv.height = h * r;
         const hz = h * (wide ? 0.3 : 0.17), low = h * (wide ? 1.12 : 0.64), mid = w * (wide ? 0.72 : 0.5), man = Math.min((low - hz) * (wide ? 0.5 : 0.5), wide ? 380 : 230), step = man * 0.5;
-        G = { w, h, r, mid, hz, deep: low - hz, man, step };
+        const HOLE = (23 / 26) ** 2.3; // 予測の外の一人がいる列
+        G = { w, h, r, mid, hz, deep: low - hz, man, step, axis: me.gap ? 1 / HOLE : wide ? 4 : 3 };
         list = [];
         const out = [];
         for (let i = 0, z = wide ? 1 : 0.6; i < 62; i++, z *= 1.012, z += z < 1 ? 0.19 : 0.24) list.push(z); // スマホは、会話の箱が消えている間だけ、手前にもう2列（画面の下まで人で埋まる）
         const rows = list; list = [];
         let id = 0;
         rows.forEach((z, i) => {
-          const m = Math.ceil((Math.max(mid, w - mid) * z) / step) + 1;
-          for (let u = -m; u <= m; u++) {
-            const q = i * 131 + u * 17, x = u + (i % 2) * 0.5 + (rnd(q) - 0.5) * 0.1, px = mid + (x * step) / z;
-            if (px < -man * 0.4 / z || px > w + man * 0.4 / z) continue;
-            list.push({ x, z, who: 0, p: rnd(q + 1) * 6.28, f: rnd(q + 2) < 0.5 ? -1 : 1, v: 0.5 + rnd(q + 3) * 1.1, t: 0.96 + rnd(q + 4) * 0.08, i, u });
+          const L = Math.ceil((w * z) / step) + 2, u0 = Math.ceil(((w / 2 - mid) * z) / step - L / 2); // 画面の幅より、両わき一人ぶん多い
+          for (let u = u0; u < u0 + L; u++) {
+            const q = i * 131 + u * 17, x = u + (i % 2) * 0.5 + (rnd(q) - 0.5) * 0.1;
+            list.push({ x, z, L, u0, who: 0, p: rnd(q + 1) * 6.28, f: rnd(q + 2) < 0.5 ? -1 : 1, v: 0.5 + rnd(q + 3) * 1.1, t: 0.96 + rnd(q + 4) * 0.08, i, u });
           }
         });
         // 手前から順に、近くに同じ人が立たないように割りふる
         let bag = [];
         const row = {};
         for (const m of list) {
-          const near = [row[`${m.i}|${m.u - 1}`], row[`${m.i}|${m.u - 2}`], row[`${m.i}|${m.u - 3}`], row[`${m.i - 1}|${m.u}`], row[`${m.i - 1}|${m.u - 1}`], row[`${m.i - 1}|${m.u + 1}`], row[`${m.i - 2}|${m.u}`]];
+          const near = [row[`${m.i}|${m.u - 1}`], row[`${m.i}|${m.u - 2}`], row[`${m.i}|${m.u - 3}`], row[`${m.i - 1}|${m.u}`], row[`${m.i - 1}|${m.u - 1}`], row[`${m.i - 1}|${m.u + 1}`], row[`${m.i - 2}|${m.u}`], row[`${m.i}|${m.u + 1 - m.L}`], row[`${m.i}|${m.u + 2 - m.L}`]]; // 終わりの二つは、輪のつなぎ目
           if (bag.length < 9) bag = bag.concat([...Array(32).keys()].sort((a, b) => rnd(a + id * 3.1) - rnd(b + id * 3.1)));
           let j = bag.findIndex(k => !near.includes(k));
           if (j < 0) j = 0;
@@ -242,7 +247,7 @@ var CrowdGL = (() => {
           id++;
         }
         list.sort((a, b) => b.z - a.z);
-        for (const m of list) out.push(m.x, m.z, m.who, m.p, m.f, m.v, 0, m.t);
+        for (const m of list) out.push(m.x, m.z, m.who, m.p, m.f, m.v, m.L, m.t);
         n = list.length;
         gl.bindBuffer(gl.ARRAY_BUFFER, bufs[1]);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
@@ -250,10 +255,10 @@ var CrowdGL = (() => {
         const ic = [], low3 = h * (wide ? 1.02 : 0.6);
         for (let i = 0; i < 27; i++) {
           const k = (i / 26) ** 2.3, s = 2.2 + (wide ? 62 : 44) * k, y = hz + (low3 - hz) * k, st = s * 1.55, off = ((i % 2) * st) / 2;
-          for (let u = -Math.ceil(w / st); u <= Math.ceil(w / st); u++) {
-            const px = mid + u * st + off;
-            if (px < -s || px > w + s) continue;
-            ic.push(px, y, s, k, Math.hypot((px - mid) / w, (1 - k) * 1.1), Math.random() * 6.3, 0.4 + Math.random() * 1.4, i === 23 && u === 0 ? 1 : 0);
+          const L = Math.ceil(w / st) + 2;
+          for (let j = 0; j < L; j++) {
+            const u = j - (L >> 1);
+            ic.push(mid + u * st + off, y, s, k, L * st, Math.random() * 6.3, 0.4 + Math.random() * 1.4, i === 23 && u === 0 ? 1 : 0);
           }
         }
         n3 = ic.length / 8;
@@ -263,8 +268,16 @@ var CrowdGL = (() => {
         for (let i = 0; i < N2; i++) { const z = (wide ? 1 : 0.6) + rnd(i) ** 2 * 7; d.push(((rnd(i + 0.3) * w - mid) * z) / step, z, rnd(i + 0.6), rnd(i + 0.9)); }
         gl.bindBuffer(gl.ARRAY_BUFFER, bufs[2]);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW);
-        // 頭の上に「次の一言」が出る人（手前のほうから、ばらばらに）
-        me.heads = list.filter(m => m.i > (wide ? -1 : 1) && m.i < (wide ? 7 : 8)).map(m => ({ x: mid + (m.x * step) / m.z, y: hz + (low - hz) / m.z - (man / m.z) * m.t * BOX[m.who * 3 + 2], who: m.who, o: rnd(m.i * 7 + m.u) })).filter(o => o.y > hz * 0.5).sort((a, b) => a.o - b.o);
+      },
+      // 群れの回り方。turn … 回った量（奥の人が、人の間いくつぶん動いたか）。koe.js が進める
+      turn: 0, gap: false,
+      get pace() { return !G ? 0 : me.gap ? 0.07 : G.w >= 900 ? 0.17 : 0.1; }, // 一秒に回る量（人の場面のはじめの速さ）
+      flow(y) { return G ? -G.step * (G.axis * Math.min(1.1, Math.max(0, (y - G.hz) / G.deep)) - 1) : 0; }, // その高さの人が、turn 1 で横へ動く点の数
+      // 頭の上に「次の一言」が出る人（手前のほうから、ばらばらに）。いまの場所と、流れる速さ
+      get heads() {
+        if (!G) return [];
+        const { w, mid, hz, deep, man, step, axis } = G, wide = innerWidth >= 900, wrap = m => { const c = ((w / 2 - mid) * m.z) / step, a = m.x - me.turn * (axis - m.z) - c + m.L / 2; return a - Math.floor(a / m.L) * m.L - m.L / 2 + c; };
+        return list.filter(m => m.i > (wide ? -1 : 1) && m.i < (wide ? 7 : 8)).map(m => ({ x: mid + (wrap(m) * step) / m.z, v: (-step * (axis - m.z)) / m.z, y: hz + deep / m.z - (man / m.z) * m.t * BOX[m.who * 3 + 2], who: m.who, o: rnd(m.i * 7 + m.u) })).filter(o => o.y > hz * 0.5).sort((a, b) => a.o - b.o);
       },
       draw(t, { lv, gap, red, a = -1, b = -1 }) {
         if (!G) return;
@@ -273,15 +286,15 @@ var CrowdGL = (() => {
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const pan = Math.sin(t * 0.17), real = ready && a > 0 && b < 1.75;
+        const real = ready && a > 0 && b < 1.75;
         if (!ready) a = b = -1; // 絵がまだ届いていないときは、ふだんの形のまま広がる
         for (const [g, v, k] of [[icon, vao3, n3], ...(real ? [[men, vao, n], [dust, vao2, 0]] : [])]) {
           gl.useProgram(g.p);
           gl.bindVertexArray(v);
           gl.uniform4f(g.u.uV, G.w, G.h, G.mid, G.r);
           gl.uniform4f(g.u.uG, G.hz, G.deep, G.man, G.step);
-          gl.uniform4f(g.u.uS, t, lv, gap ? 1 : 0, pan);
-          gl.uniform2f(g.u.uW, a, b);
+          gl.uniform4f(g.u.uS, t, lv, gap ? 1 : 0, me.turn);
+          gl.uniform3f(g.u.uW, a, b, G.axis);
           gl.uniform1f(g.u.uRed, red ? 1 : 0);
           if (g === men) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(g.u.uT, 0); gl.uniform3fv(g.u.uB, BOX); }
           if (k) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k);
