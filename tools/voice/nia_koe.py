@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import accent, nia
 OUT, BASE, MF = nia.R + "/docs/voice/koe/", os.path.join(tempfile.gettempdir(), "nia-base/"), nia.R + "/tools/voice/made.json"; os.makedirs(BASE, exist_ok=True)
 SAD = ("だから、もうありません", "見えない", "もう一回、いいですか", "本人に、聞く", "いえ、だって", "そんなの……")  # 案内が、悲しい型・とまどう型で話す所
-PICK = {**{t: f"A-{k}" for k, (t, _) in nia.KID.items()}, **{t: f"2-{k}" for k, (t, _) in nia.MOCHI.items()}, nia.KID["motte"][0]: "s3-motte"}
+PICK = {**{t: f"A-{k}" for k, (t, _) in nia.KID.items()}, **{t: f"2-{k}" for k, (t, _) in nia.MOCHI.items()}, nia.KID["motte"][0]: "s3-motte", "次に何を言うかまで、分かります。": "A-wakaru"}  # A-wakaru … 聞いてもらった A-tsunagu の、後ろ半分
 TEHON = {"いい話": "いいハナシ", "14日は": "じゅうよっかわ", "三つ半": "みっつハン", "8分です": "はちぶです", "次が": "つぎが"}  # 手本の音声AIが読みまちがえる字
 def tehon_text(s):
     for a, b in TEHON.items(): s = s.replace(a, b)

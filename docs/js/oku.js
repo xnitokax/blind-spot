@@ -6,7 +6,9 @@
 //      start … $ ls と打つ。名前が、番号の順に、一つずつ並ぶ。ふつうに終わりそうに見えて、終わらない
 //      more  … だんだん速くなって、画面が引いていく（字が小さくなって、もっと入る）
 //      stop  … ^C。ぴたっと止まる
-//      count … 「何件ある。」と聞かれて、数える（$ ls … | wc -l）。数えるあいだ、全部の名前が流れて、画面が埋まる → 名前の集まりが、そのまま答え（件数の字）になる
+//      count … 「何件ある。」と聞かれて、数える（$ watch -n 1 "ls … | wc -l" ＝ 1秒ごとに数え直す）。数えるあいだ、全部の名前が流れて、画面が埋まる → 名前の集まりが、そのまま答え（件数の字）になる
+//              字がそろったら、1秒ごとに増えたり減ったりし続ける（2027/1/1 nitoka「数が1秒ごとに変わるのはどう？死んだり、生まれたりでどんどん更新されてるみたいな感じで。」「適当に増減させるとか。この最新情報から」）
+//              はじめの数は、総務省統計局の人口推計（2026年12月1日・概算値 1億2239万人）。万より下は、作った数
 //      open  … 一つ開こうとして、開けない
 //      off   … 消える
 //    字は全部、canvas に描く。名前の行は、前もって焼いた帯を貼るだけなので軽い。使わないときは止めて、メモリも手放す
@@ -14,7 +16,7 @@
 // =========================================================
 window.Oku = c => {
   const x = c.getContext("2d");
-  const FONT = '"Zero", "M PLUS 1 Code", "Hiragino Sans", sans-serif', CMD = "ls //監視システム/奥", CMD2 = CMD + " | wc -l", KAZU = ["1億2041万", "994件"], OPEN = "open S-0001.mind", NG = "このファイルを開くアプリは、ありません。";
+  const FONT = '"Zero", "M PLUS 1 Code", "Hiragino Sans", sans-serif', CMD = "ls //監視システム/奥", CMD2 = `watch -n 1 "${CMD} | wc -l"`, MAN = "1億2239万", HAJIME = 4817, OPEN = "open S-0001.mind", NG = "このファイルを開くアプリは、ありません。";
   const clamp = v => Math.max(0, Math.min(1, v)), soft = v => { const t = clamp(v); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
   const h1 = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
   const NAMES = 8, STRIPS = 24, SHAIN = 640; // 帯1本の名前の数・帯の種類・社員の数（S- のあとに、C- が続く）
@@ -73,15 +75,19 @@ window.Oku = c => {
     const mk = () => { const s = document.createElement("canvas"); s.width = c.width; s.height = c.height; return s; };
     tex = mk(); dig = mk();
     x.font = `800 100px ${FONT}`;
-    const w = x.measureText(KAZU[0]).width / 100, fs = Math.min((V.r - V.x) / w, H * 0.2), lh = fs * 1.13;
+    const w = x.measureText(MAN).width / 100, fs = Math.min((V.r - V.x) / w, H * 0.2), lh = fs * 1.13;
     const mid = wide ? H * 0.40 : lerp(V.top, V.base, 0.40);
     M = { fs, x: V.x - fs * 0.02, y: [mid - lh * 0.5, mid + lh * 0.5], top: mid - lh, bottom: mid + lh };
+    akari();
+  }
+  function akari() {
+    const fs = M.fs;
     // 字のまわりの光は、小さい絵を自分でぼかして作る。iPhone の Safari は、canvas の影（shadowBlur）を、ずれた所に・四角く切って描く（2026/12/31 nitoka の写真）
     const Q = 4, w4 = Math.ceil(W / Q), h4 = Math.ceil(H / Q), rr = Math.max(1, Math.round((Math.sqrt(4 * (fs * 0.21 / Q) ** 2 + 1) - 1) / 2));
-    hikari = document.createElement("canvas"); hikari.width = w4; hikari.height = h4;
+    hikari ||= document.createElement("canvas"); hikari.width = w4; hikari.height = h4;
     const g = hikari.getContext("2d", { willReadFrequently: true });
     g.setTransform(1 / Q, 0, 0, 1 / Q, 0, 0); g.font = `800 ${fs}px ${FONT}`; g.textBaseline = "middle"; g.fillStyle = "#fff";
-    KAZU.forEach((k, i) => g.fillText(k, M.x, M.y[i]));
+    g.fillText(MAN, M.x, M.y[0]); g.fillText(kazu + "件", M.x, M.y[1]);
     const im = g.getImageData(0, 0, w4, h4), n = w4 * h4; let a = new Float32Array(n), b = new Float32Array(n);
     for (let i = 0; i < n; i++) a[i] = im.data[i * 4 + 3];
     const pass = (dx, len, lines, step) => { for (let l = 0; l < lines; l++) { let sum = 0; const o = l * step; for (let i = -rr; i < len + rr; i++) { if (i + rr < len) sum += a[o + (i + rr) * dx]; if (i - rr - 1 >= 0) sum -= a[o + (i - rr - 1) * dx]; if (i >= 0 && i < len) b[o + i * dx] = sum / (rr * 2 + 1); } } [a, b] = [b, a]; };
@@ -134,6 +140,8 @@ window.Oku = c => {
       cb?.(rate, n);
     }
   }
+  // 長い命令が、せまい画面でもはみ出さない大きさ
+  const fit = s => { x.font = `500 ${px}px ${FONT}`; return Math.min(px, (px * (V.r - V.x - px)) / x.measureText(s).width); };
   const type = (s, t, per) => s.slice(0, Math.floor(clamp(t / (s.length * per)) * s.length));
   function draw(n) {
     if (!on) return;
@@ -172,8 +180,8 @@ window.Oku = c => {
         x.globalAlpha = 1;
       }
       if (ct) { // 数える命令
-        const u = (n - ct) / 1000, y = V.base + row * 2.1, q = "$ " + type(CMD2, u - 0.25, 0.04);
-        x.globalAlpha = 1 - soft(to * 4); x.font = `500 ${px}px ${FONT}`; x.fillStyle = "#f6eee6"; x.fillText(q, V.x, y);
+        const u = (n - ct) / 1000, y = V.base + row * 2.1, q = "$ " + type(CMD2, u - 0.25, 0.032);
+        x.globalAlpha = 1 - soft(to * 4); x.font = `500 ${fit("$ " + CMD2)}px ${FONT}`; x.fillStyle = "#f6eee6"; x.fillText(q, V.x, y);
         if (cu) { x.fillStyle = "#ff7a1f"; x.fillRect(V.x + x.measureText(q).width + 2, y - px * 0.62, px * 0.52, px * 1.2); }
         x.globalAlpha = 1;
       }
@@ -181,9 +189,32 @@ window.Oku = c => {
     if (to > 0 || tk) to = clamp(to + ms / 2600);
   }
   let halted = 0, op = 0, ngAt = 0, ct = 0, dim = 1;
+  // 1秒ごとの増え減り。減るほうが少し多い（この国の人口と同じ）
+  let kazu = HAJIME, mae = HAJIME, kawari = 0;
+  const FURE = [-3, -2, -2, -1, -1, -1, 1, 1, 2];
+  function fueheru(s) {
+    if (s < 2.6 || now - kawari < 1000) return;
+    kawari = now - kawari < 1400 ? kawari + 1000 : now;
+    mae = kazu; kazu += FURE[Math.floor(Math.random() * FURE.length)];
+    akari();
+  }
+  // 件数の字。下の行は、変わった桁だけが転がる（増えたら下から、減ったら上から）　only … 変わった桁だけ描く
+  function ji(g, only) {
+    if (!only) g.fillText(MAN, M.x, M.y[0]);
+    const a = String(mae), b = String(kazu), w = g.measureText("1").width, L = M.fs * 1.13, y = M.y[1], e = 1 - (1 - clamp((now - kawari) / 420)) ** 3, d = kazu > mae ? -1 : 1;
+    for (let i = 0; i < b.length; i++) {
+      const X = M.x + i * w;
+      if (a[i] === b[i] || e >= 1) { if (!only || a[i] !== b[i]) g.fillText(b[i], X, y); continue; }
+      g.save(); g.beginPath(); g.rect(X, y - L * 0.5, w, L); g.clip();
+      g.fillText(a[i] || "", X, y + d * e * L); g.fillText(b[i], X, y - d * (1 - e) * L);
+      g.restore();
+    }
+    if (!only) g.fillText("件", M.x + b.length * w, y);
+  }
   // 名前の集まりが、件数の字になる
   function count(s, cu) {
     const g = tex.getContext("2d"), d = dig.getContext("2d");
+    fueheru(s);
     g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
     flow(g, 1);
     const out = 1 - soft(s / 2.4), inn = soft((s - 0.25) / 1.7), glow = soft((s - 0.5) / 1.6) * (0.72 + 0.28 * Math.exp(-Math.max(0, s - 2.1) / 1.4));
@@ -191,7 +222,7 @@ window.Oku = c => {
     // 字の中：うすいオレンジの地に、名前が流れ続ける
     d.setTransform(R, 0, 0, R, 0, 0); d.globalCompositeOperation = "source-over"; d.clearRect(0, 0, W, H);
     d.font = `800 ${M.fs}px ${FONT}`; d.textBaseline = "middle"; d.fillStyle = "#000";
-    KAZU.forEach((k, i) => d.fillText(k, M.x, M.y[i]));
+    ji(d);
     d.globalCompositeOperation = "source-in"; d.drawImage(tex, 0, 0, W, H);
     const b = Math.max(0, M.top - 10), hh = Math.min(H, M.bottom + 10) - b;
     // にじむ光
@@ -199,12 +230,15 @@ window.Oku = c => {
     const lg = x.createLinearGradient(0, M.top, 0, M.bottom); lg.addColorStop(0, "#ffa35c"); lg.addColorStop(1, "#ff6a10");
     x.globalAlpha = inn * glow * 0.5; x.imageSmoothingQuality = "high"; x.drawImage(hikari, 0, 0, hikari.width * 4, hikari.height * 4);
     x.globalAlpha = inn * 0.62; x.fillStyle = lg;
-    KAZU.forEach((k, i) => x.fillText(k, M.x, M.y[i]));
+    ji(x);
     x.restore();
     x.globalAlpha = inn; x.globalCompositeOperation = "lighter"; x.drawImage(dig, 0, b * R, c.width, hh * R, 0, b, W, hh);
     x.globalCompositeOperation = "source-over"; x.globalAlpha = 1;
+    // 増えた桁は、ともる。減った桁は、一度かげる
+    const k = kawari ? clamp(1 - (now - kawari) / 850) : 0;
+    if (k > 0) { x.save(); x.font = `800 ${M.fs}px ${FONT}`; x.textBaseline = "middle"; if (kazu > mae) { x.globalCompositeOperation = "lighter"; x.fillStyle = "#ffb978"; x.globalAlpha = k * 0.55; } else { x.fillStyle = "#050302"; x.globalAlpha = k * 0.6; } ji(x, true); x.restore(); }
     const la = soft((s - 1.5) / 0.9);
-    x.font = `500 ${px}px ${FONT}`; x.fillStyle = "#b3a599"; x.globalAlpha = la; x.fillText("$ " + CMD2, V.x, M.top - row * 0.35); x.globalAlpha = 1;
+    x.font = `500 ${fit("$ " + CMD2)}px ${FONT}`; x.fillStyle = "#b3a599"; x.globalAlpha = la; x.fillText("$ " + CMD2, V.x, M.top - row * 0.35); x.globalAlpha = 1;
     if (op) {
       const u = (now - op) / 1000, y = M.bottom + row * 1.0, q = "$ " + type(OPEN, u, 0.05);
       x.fillStyle = "#f6eee6"; x.fillText(q, V.x, y);
@@ -217,13 +251,13 @@ window.Oku = c => {
     get on() { return on; },
     // 名前が一行出るたびに呼ぶ（音）
     set tick(f) { cb = f; },
-    load() { for (const w of [500, 700, 800]) document.fonts?.load(`${w} 40px "M PLUS 1 Code"`, "1234567890億万件$ls//監視システム奥|wcopenSC-mind^このファイルを開くアプリは、ありません。").catch(() => {}); },
+    load() { for (const w of [500, 700, 800]) document.fonts?.load(`${w} 40px "M PLUS 1 Code"`, "1234567890億万件$ls//監視システム奥|wcwatchn\"openSC-mind^このファイルを開くアプリは、ありません。").catch(() => {}); },
     start() {
-      on = true; head = rate = want = sc = ticked = halt = kc = tk = to = op = ngAt = halted = ct = 0; run = dim = zoom = zwant = 1; slow = 3; own = []; tex = dig = hikari = M = null;
+      on = true; head = rate = want = sc = ticked = halt = kc = tk = to = op = ngAt = halted = ct = kawari = 0; kazu = mae = HAJIME; run = dim = zoom = zwant = 1; slow = 3; own = []; tex = dig = hikari = M = null;
       lay(); c.classList.add("on");
       t0 = last = performance.now(); raf = requestAnimationFrame(draw);
     },
-    typed: 0.5 + CMD.length * 0.052, typed2: 0.25 + CMD2.length * 0.04, // 打ち終わる秒
+    typed: 0.5 + CMD.length * 0.052, typed2: 0.25 + CMD2.length * 0.032, // 打ち終わる秒
     // r … 1秒に何行　z … 引き具合　s … そこへ近づく速さ（秒）
     go(r, z, s, jump) { want = r; zwant = z; slow = s; if (jump) rate = r; },
     stop() { halt = 1; kc = performance.now(); rate = want = 0; },

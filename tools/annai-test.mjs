@@ -15,9 +15,9 @@ while (done < +secs && Date.now() - T0 < 50000) {
     for (let i = 0; i < 12; i++) {
       const q = R(); let k = "";
       try {
-        if (q < 0.62) { const l = pick(lines), s = { 師: [-0.8, 0.9], 我: [0.8, 0.9] }[l[0]]; k = "台詞"; a.on && a.hear(s || null, l); }
+        if (q < 0.62) { const l = pick(lines), s = { 師: [-0.8, 0.9], 我: [0.8, 0.9] }[l[0]]; k = "台詞"; a.on && a.hear(s || null, l); if (a.on && a.uro) a.kike(); }
         else if (q < 0.7) { k = "rally"; a.on && a.rally(); } else if (q < 0.78) { k = "shimau"; a.on && a.shimau(); }
-        else if (q < 0.84) { k = "small"; a.wake({ tie: 1, small: R() < 0.5 }); } else if (q < 0.88) { k = "leave"; a.leave(R() < 0.3); }
+        else if (q < 0.84) { k = "small"; a.wake({ tie: 1, small: R() < 0.7 }); if (R() < 0.6) { step(20); k = "urouro"; a.on && a.urouro(); } } else if (q < 0.88) { k = "leave"; a.leave(R() < 0.3); }
         else if (q < 0.92) { k = "wait"; step(120); } else if (q < 0.95) { k = "above"; a.above(300, 200); } else { k = "wake"; a.wake({ tie: 1, first: R() < 0.5 }); }
       } catch (e) { bad.push(k + " " + e.message); }
       ran.push(k); step(8 + Math.floor(R() * 60));

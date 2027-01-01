@@ -1350,7 +1350,7 @@ var KOE = (() => {
       eat: h => get()?.eat(h), hurry: () => a?.hurry(), rise: () => a?.rise(), rally: () => a?.rally(), shimau: () => a?.shimau(), above: (...x) => a?.above(...x), show: (...x) => a?.on && a.show(...x), hear: (...x) => a?.on && a.hear(...x), leave: x => a?.leave(x),
       get on() { return !!a?.on; },
       // ほかの人の写しが立っているときは、すみに小さく出て、話が移ったら引っこむ
-      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.leave(), 700); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、すぐに
+      beside(raw) { if (raw[0] === "千") { idle = 0; if (!a?.on || !a.small) this.wake({ tie: 1, small: true }); } else if (a?.small && raw === "師:呼んでない。") setTimeout(() => a.small && a.urouro(), 900); else if (a?.small && a.uro) a.kike(); else if (a?.small && ++idle >= 3) a.leave(); }, // 「呼んでない。」と言われたら、うろうろして、あきらめて帰る
       aside() { if (a?.small) a.leave(); },
     };
   })();
