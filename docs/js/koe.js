@@ -1039,7 +1039,12 @@ var KOE = (() => {
       muki(act);
       const good = hit(t.ans, act);
       await overlay(act, t.q, good);
-      if (good) { mode("wait"); return run(t.then); }
+      if (good) { // 正解がいくつもあるとき、どれを選んだかで返事を分ける（{ if: "pick:c3" }）
+        for (const f of [...G.flags]) if (f.startsWith("pick:")) G.flags.delete(f);
+        G.flags.add("pick:" + act.s);
+        mode("wait");
+        return run(t.then);
+      }
       const n = nearOf(t.near, act);
       n ? await run(n) : await miss(t.miss);
     }

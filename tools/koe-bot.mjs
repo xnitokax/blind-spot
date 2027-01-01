@@ -148,7 +148,8 @@ export async function play(p, o) {
           await sleep(30);
           continue;
         }
-        await show(n.f, n.s?.[0], n.turn);
+        const nth = k === "point" ? { dive: 1, hint: 2 }[o.style] ?? 0 : 0; // 正解がいくつもあるときは、遊び方ごとに、ちがうものを選ぶ
+        await show(n.f, n.s?.[nth] ?? n.s?.[0], n.turn);
         if (part.off) t._each = t._each.filter(e => !(e.off || []).some(k => part.off.includes(k))); // 同じ所へ着く別の道は、もう通れない
         if (t._late) { t._todo.push(...t._late); t._late = null; }
       }
