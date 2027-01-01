@@ -136,7 +136,8 @@ export async function play(p, o) {
         const oks = t.opts.filter(x => x.ok), pickOne = oks.length > 1 && oks[0].then ? oks[out.ends.length % oks.length] : oks.at(o.style === "dive" || o.style === "hint" ? -1 : 0);
         [...$("#opts").children].find(b => b.textContent === pickOne.t).click();
       } else {
-        const part = t.each ? t._each.splice(o.style === "wrong" ? -1 : 0, 1)[0] : t, n = part.ans[0];
+        const free = (t._each || []).filter(e => e.need == null || !t._each.some(x => x.l === e.need)); // 先に崩すものがある言い分は、あと
+        const part = t.each ? t._each.splice(t._each.indexOf(free.at(o.style === "wrong" ? -1 : 0)), 1)[0] : t, n = part.ans[0];
         if (k === "test" && !(t.each ? [part.l] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
           if (t.each) t._each.unshift(part);
           t._dig ||= t.lines.flatMap(l => [l.t, l.t]);

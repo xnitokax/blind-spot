@@ -996,7 +996,7 @@ var KOE = (() => {
         if (!stuck && order.every(whole)) { stuck = true; about(); $("talk").innerHTML = ""; await run(t.stuck); }
         continue;
       }
-      const part = parts.find(p => !p.done && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k));
+      const part = parts.find(p => !p.done && (p.need == null || done.has(p.need)) && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k)); // need … 先に崩しておく言い分（それまでは、はずれ）
       await overlay(act, line.t, !!part);
       if (part) {
         mode("wait");
@@ -1366,6 +1366,7 @@ var KOE = (() => {
       if (s.pinHit) await pinHit();
       if (s.bare) SND.bare(s.bare);
       if (s.bareOff) SND.bareOff();
+      if (s.wake && !S.awake) await wake(); // 写しを、話しかける前に出しておく（ふつうは、写しがはじめて話すときに出る）
       if (s.enter) { // 写しが、もう一度立つ（別の人なら、名札も替わる）
         S.gone = false;
         S.awake = true;
