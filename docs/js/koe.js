@@ -1200,6 +1200,7 @@ var KOE = (() => {
       }
       $("files").classList.add("on");
       drawFile();
+      [...$("fTabs").children].find(b => b.dataset.id === F.f)?.scrollIntoView({ inline: "center", block: "nearest" }); // 開いた記録の見出しが、端で切れないように
     });
   }
   function closeFiles(v) {

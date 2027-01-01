@@ -649,6 +649,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #cut .band b { font-size: 48px; }
   #cut .to { font-size: 24px; right: 10%; }
   #fHead, #fTabs, #fFind, #fFoot { width: 100%; max-width: 760px; margin-left: auto; margin-right: auto; }
+  #fTabs { max-width: 1120px; justify-content: safe center; }
   #boot { padding: 48px; }
   #end { --pad: 48px; } #end .nm { font-size: 48px; } #end ol { font-size: 17px; }
   #boot .go, #fin button { max-width: 540px; }

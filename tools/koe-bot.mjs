@@ -151,6 +151,14 @@ export async function play(p, o) {
           await sleep(30);
           continue;
         }
+        if (!KOE.state.files.includes(n.f)) { // まだ手もとにない記録：その尋問の中で、出てくる所をさわる（例：メールの「添付」）
+          const key = Object.keys(t.near || {}).find(x => JSON.stringify(t.near[x]).includes(`"file":"${n.f}"`));
+          if (!key) throw new Error("記録が、出てこない：" + n.f);
+          if (t.each) t._each.unshift(part);
+          await show(...key.split("|"));
+          await sleep(30);
+          continue;
+        }
         const nth = k === "point" ? { dive: 1, hint: 2 }[o.style] ?? 0 : 0; // 正解がいくつもあるときは、遊び方ごとに、ちがうものを選ぶ
         await show(n.f, n.s?.[nth] ?? n.s?.[0], n.turn);
         if (part.off) t._each = t._each.filter(e => !(e.off || []).some(k => part.off.includes(k))); // 同じ所へ着く別の道は、もう通れない
