@@ -168,6 +168,7 @@ var KOE = (() => {
           if (IOS || ac.state === "closed") {
             const old = ac, at = player?.at || 0, url = bareUrl, sat = url ? bareAt && ac.currentTime - bareAt : 0;
             VO.stop();
+            REC.off();
             // 前の仕組みは、先に線を抜いて黙らせる。閉じるのが効かないと、戻るたびに同じ曲が重なって、大きく割れる
             //   （2026/12/29 nitoka「BGMの音割れがひどいです」「元々の音源は、クリアだったと思います」）
             player?.stop();
@@ -1078,6 +1079,38 @@ var KOE = (() => {
   // ---------------- 記録 ----------------
   let F = null; // { f, rot, pick, ok, view }
   //   only … その記録だけを、見るだけ　o.see … 手もとの証拠を見る（2026/12/29 nitoka「証拠見るボタン欲しいな」）。o.f … 開いておく記録
+  // ---------------- 録音の証拠（紙の上の ▶。音は docs/sfx/rec/、どの行が何秒目かは記録の cue） ----------------
+  const REC = (() => {
+    const bufs = {};
+    let now = null;
+    const load = k => (bufs[k] ||= fetch(`sfx/rec/${k}.mp3?v=1`).then(r => r.arrayBuffer()).then(a => SND.ac.decodeAudioData(a)).catch(() => (delete bufs[k], null)));
+    // いま鳴っている ▶ と、聞こえている行を光らせる
+    const paint = () => {
+      const t = now ? SND.ac.currentTime - now.at : 0, line = now?.cue?.filter(c => c[0] <= t).pop()?.[1];
+      for (const b of $("turn").querySelectorAll("[data-rec]")) b.classList.toggle("on", b.dataset.rec === now?.k);
+      for (const r of $("turn").querySelectorAll(".talk [data-s]")) r.classList.toggle("now", r.dataset.s === line);
+    };
+    const off = () => { if (!now) return; const n = now; now = null; clearInterval(n.id); try { n.src?.stop(); } catch {} SND.duck(1); paint(); };
+    async function play(k, cue) {
+      off();
+      if (!SND.ac || !SND.on || FAST) return;
+      VO.stop();
+      const me = (now = { k, cue: null, at: SND.ac.currentTime });
+      const b = await load(k);
+      if (now !== me) return;
+      if (!b) return off();
+      const ac = SND.ac, src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = b; g.gain.value = 0.9;
+      src.connect(g).connect(SND.out);
+      src.start();
+      Object.assign(me, { src, cue, at: ac.currentTime, id: setInterval(paint, 90) });
+      SND.duck(0.25);
+      src.onended = () => { if (now === me) off(); };
+      paint();
+      return b.duration;
+    }
+    return { play, off, paint, tap: (k, cue) => (now?.k === k ? off() : play(k, cue)), warm: ks => { if (SND.ac && !FAST) ks.forEach(load); } };
+  })();
   function openFiles(q, only, o = {}) {
     return new Promise(ok => {
       F = { f: only || o.f || (S.files.includes(S.lastFile) ? S.lastFile : S.files[0]), rot: 0, pick: null, ok, view: !!only || !!o.view, see: !!o.see, q };
@@ -1098,6 +1131,7 @@ var KOE = (() => {
   function closeFiles(v) {
     if (!F) return;
     const f = F;
+    REC.off();
     S.lastFile = f.view ? S.lastFile : f.f;
     F = null;
     $("files").classList.remove("on");
@@ -1125,6 +1159,7 @@ var KOE = (() => {
   }
   function drawFile() {
     const d = D.files[F.f], turn = $("turn");
+    if (d.cue) REC.warm(Object.keys(d.cue)); else REC.off();
     for (const b of $("fTabs").children) b.classList.toggle("on", b.dataset.id === F.f);
     turn.innerHTML = paperOf(F.f, d.find ? found() : S.sub[F.f] || 0);
     $("fFind").classList.toggle("on", !!d.find);
@@ -1138,6 +1173,7 @@ var KOE = (() => {
     $("fSrc").textContent = d.src + (F.view || d.find ? "" : "\n紙は指で回せる。");
     layFile();
     drawGo();
+    REC.paint();
   }
   // 検索できる記録：名前と時刻でしぼる（時刻の並びは記録ごと。hours がなければ社員証の並び）
   const GATE_HOURS = [["", "時刻　すべて"], ...Array.from({ length: 25 }, (_, i) => { const t = (i + 8) % 24, d = i < 16 ? 11 : 12; return [`${d}-${String(t).padStart(2, "0")}`, `9/${d}　${t}時台`]; })];
@@ -1168,7 +1204,8 @@ var KOE = (() => {
   }
   function pickAt(x, y) {
     const el = document.elementFromPoint(x, y);
-    const tog = el?.closest?.(".tog button");
+    const rec = el?.closest?.("[data-rec]"), tog = el?.closest?.(".tog button");
+    if (rec) return REC.tap(rec.dataset.rec, D.files[F.f].cue?.[rec.dataset.rec]);
     if (tog) { S.sub[F.f] = +tog.dataset.k; F.pick = null; return drawFile(); }
     // 字のあいだにふれたときは、すぐ近くの字を拾う
     let s = null;
@@ -1282,7 +1319,12 @@ var KOE = (() => {
         await wait(2600);
       }
       if (s.leave) { S.gone = true; if (D.device) AN?.leave(true); deck.classList.add("hide"); $("plate").classList.add("hide"); $("frame").classList.add("hide"); $("tray").classList.add("hide"); await Promise.race([SLICE.hide(2800), wait(3000)]); deck.classList.remove("hide"); }
-      if (s.doc) { if (!s.file) SND.play("add"); await openFiles("", s.doc); }
+      if (s.doc) { // 紙を見せる。rec … 開いたら、その録音がそのまま流れる
+        if (!s.file) SND.play("add");
+        const shut = openFiles("", s.doc);
+        if (s.rec) setTimeout(() => F && REC.play(s.rec, D.files[s.doc].cue?.[s.rec]), 700);
+        await shut;
+      } else if (s.rec) { REC.play(s.rec); await hold(1500, 300); }
     }
   }
   // 写しの体だけ入れかえる。千里眼（device）は体を持たないので、ドットの顔で、その人の顔まねをする

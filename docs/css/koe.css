@@ -344,6 +344,16 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .doc .bars .rm { position: absolute; left: -76px; width: 72px; font-size: 10.5px; color: #a99d92; }
 .doc .bars .bk { position: absolute; height: 34px; padding: 3px 7px; font-size: 10.5px; line-height: 1.35; background: #3a342f; color: #ded5cc; overflow: hidden; }
 .doc .axis { display: flex; justify-content: space-between; margin-left: 76px; font-size: 10px; color: #958a80; }
+/* 録音の証拠（タクシーの電話）：▶ で聞ける。聞こえている行が明るくなる */
+.doc .call { display: flex; align-items: center; gap: 11px; margin: 16px 0 2px; font-size: 12px; color: #a99d92; }
+.doc .call b { font-size: 17px; color: #f1ece3; font-variant-numeric: tabular-nums; }
+.doc .call button { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--o); position: relative; }
+.doc .call button::before { content: ""; position: absolute; inset: 0; margin: auto; width: 13px; height: 15px; background: var(--o); clip-path: polygon(12% 0, 100% 50%, 12% 100%); }
+.doc .call button.on { background: var(--o); }
+.doc .call button.on::before { background: #181615; clip-path: none; width: 12px; height: 12px; }
+.doc .talk td { padding: 7px 4px; font-size: 12.5px; transition: background .2s, color .2s; }
+.doc .talk td:first-child { width: 50px; color: #958a80; font-size: 11px; line-height: 1.65; }
+.doc .talk .now td { background: rgba(255,125,38,.17); color: #fff; }
 .doc .tog { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 14px; border: 1px solid #a89d90; }
 .doc .tog button { text-align: center; min-height: 42px; font-size: 12px; }
 .doc .tog button.on { background: #26221e; color: #f1ece3; }
@@ -555,7 +565,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
   #tray button > span { display: block; position: relative; height: calc(var(--tray) - 62px); overflow: hidden; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
   #tray .doc.screen { background: #262019; border: 2px solid #4b4037; }
   #tray .doc { left: 0; top: 0; box-shadow: none; transform-origin: 0 0; transform: scale(calc(var(--left) / 330px / (var(--n, 6) * 1.125))); pointer-events: none; }
-  #tray button small { display: block; font-size: 12px; line-height: 1.4; margin-top: 7px; color: var(--mid); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #tray button small { display: block; font-size: 12px; line-height: 1.4; margin-top: 7px; color: var(--mid); text-align: left; word-break: auto-phrase; }
   #tray button:hover small { color: var(--ink); }
   /* 「証拠」のボタンは、パソコンでは出さない。左上に、もう並んでいるので（2026/12/30 nitoka「PC版には証拠要らないんじゃない？」） */
   #deck #hSee, #deck #opts .see { display: none; }

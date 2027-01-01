@@ -161,7 +161,7 @@ if (other.length) { console.log("案内・望月の声がまだ（python tools/v
 if (!kanaOnly) {
   const keep = new Set([...want.keys()].map(k => k + ".mp3"));
   for (const f of fs.readdirSync(OUT)) if (f.endsWith(".mp3") && !keep.has(f)) fs.unlinkSync(`${OUT}/${f}`);
-  const names = [...new Set([...[...want.values()].map(w => CAST[w.who].vv.name), "玄野武宏"])]; // 玄野武宏 … 1億2千万人の声が重なる音（tools/beat/annai_sfx.py）に入っている
+  const names = [...new Set([...[...want.values()].map(w => CAST[w.who].vv.name), "玄野武宏", "九州そら"])]; // 玄野武宏 … 1億2千万人の声が重なる音（tools/beat/annai_sfx.py）と、タクシーの運転手。九州そら … タクシーの受付（tools/voice/denwa.py）
   fs.writeFileSync(`${OUT}/index.js`, `// 写しの声の一覧（tools/voice/koe.mjs が書き出す。手で直さない）\nvar KOE_VOICE = ${JSON.stringify({ credit: names.map(n => "VOICEVOX:" + n).join("、"), list: [...want.keys()] })};\n`);
 }
 console.log(`台詞 ${want.size}・作った ${made}`);
