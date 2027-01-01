@@ -7,7 +7,8 @@
 var KOE_STORY = {
   cast: {
     望: { name: "望月 透", cls: "guest", vv: { name: "琴詠ニア", by: "nia", styles: { calm: 74 } } },
-    安: { name: "安藤 樹里", cls: "guest", vv: { name: "中部つるぎ", styles: { calm: 94, angry: 95, nervous: 97, sad: 98 }, read: { "後ろの方は": "後ろのかたは", "15:10": "15時10分", "何でも": "なんでも" } } },
+    // mute … 声を、いったん外す（2027/1/1 nitoka「ここら辺の声ばかっぽすぎる笑…一回なしでいいけど」。二幕の泣く所の写真）。声を選び直すのは、三部が決まってから
+    安: { name: "安藤 樹里", cls: "guest", mute: true, vv: { name: "中部つるぎ", styles: { calm: 94, angry: 95, nervous: 97, sad: 98 }, read: { "後ろの方は": "後ろのかたは", "15:10": "15時10分", "何でも": "なんでも" } } },
     山: { name: "山口 史郎", cls: "guest", vv: { name: "麒ヶ島宗麟", styles: { calm: 53, angry: 53, nervous: 53, sad: 53 } } },
     し: { name: "真壁 しおり", cls: "guest", vv: { name: "WhiteCUL", styles: { calm: 23, happy: 24, sad: 25, angry: 23, nervous: 26 } } },
     依: { name: "しおり", cls: "real", human: 1, vv: { name: "WhiteCUL", styles: { calm: 23, happy: 24, sad: 25, angry: 23, nervous: 26 } } },

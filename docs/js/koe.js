@@ -339,13 +339,13 @@ var KOE = (() => {
     const stop = () => { turn++; if (now) { try { now.stop(); } catch {} now = null; SND.duck(1); } };
     return {
       get on() { return SND.mix("v") > 0; }, // 音量の画面で、声を 0 にすると、声なしで進む
-      has(raw) { return !!SND.ac && VO.on && SND.on && !FAST && !!ST.cast[raw[0]] && list.has(key(raw)); },
+      has(raw) { return !!SND.ac && VO.on && SND.on && !FAST && !!ST.cast[raw[0]] && !ST.cast[raw[0]].mute && list.has(key(raw)); },
       // これから言いそうな台詞を、先に読んでおく
-      warm(texts) { if (SND.ac && VO.on && !FAST) for (const t of texts) if (ST.cast[t[0]]) { const k = key(t); if (list.has(k)) load(k); } },
+      warm(texts) { if (SND.ac && VO.on && !FAST) for (const t of texts) if (ST.cast[t[0]] && !ST.cast[t[0]].mute) { const k = key(t); if (list.has(k)) load(k); } },
       async play(raw) {
         stop();
         const k = key(raw), id = turn;
-        if (!SND.ac || !VO.on || !SND.on || FAST || !list.has(k)) return;
+        if (!SND.ac || !VO.on || !SND.on || FAST || !list.has(k) || ST.cast[raw[0]]?.mute) return;
         const b = await load(k);
         if (!b || id !== turn) return;
         const ac = SND.ac;
