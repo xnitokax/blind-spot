@@ -124,8 +124,9 @@ export async function play(p, o) {
           const [, l, f, s] = a;
           if (!KOE.state.files.includes(f)) { out.bad.push(`near の記録がまだ無い ${f}`); continue; }
           // 言い分の番号がない返事は、正解にならない言い分にぶつけて確かめる
-          const hit = i => [...(t.ans || []), ...(t._each || []).flatMap(e => e.ans.map(x => ({ l: [e.l], ...x })))].some(x => x.f === f && (!x.s || !s || x.s.includes(s)) && (!x.l || x.l.includes(i)));
+          const hit = i => [...(t.ans || []), ...(t._each || []).flatMap(e => (e.need == null || !t._each.some(y => (y.off || [y.l]).includes(e.need)) ? e.ans : []).map(x => ({ ...(e.l == null ? {} : { l: [e.l] }), ...x })))].some(x => x.f === f && (!x.s || !s || x.s.includes(s)) && (!x.l || x.l.includes(i)));
           if (k === "test" && l != null && !rail(t.lines[l].t)) continue; // もう無い・まだ無い言い分
+          if (k === "test" && (l != null ? hit(l) : t.lines.every((_, i) => hit(i)))) { if (!a[4]) (t._late ||= []).push([...a.slice(0, 4), 1]); continue; } // どこにぶつけても当たる：一つ崩してから、もう一度
           if (k === "test" && l == null) rail(t.lines[Math.max(0, t.lines.findIndex((_, i) => !hit(i)))].t);
           await show(f, s); out.near++;
         }
@@ -136,9 +137,9 @@ export async function play(p, o) {
         const oks = t.opts.filter(x => x.ok), pickOne = oks.length > 1 && oks[0].then ? oks[out.ends.length % oks.length] : oks.at(o.style === "dive" || o.style === "hint" ? -1 : 0);
         [...$("#opts").children].find(b => b.textContent === pickOne.t).click();
       } else {
-        const free = (t._each || []).filter(e => e.need == null || !t._each.some(x => x.l === e.need)); // 先に崩すものがある言い分は、あと
-        const part = t.each ? t._each.splice(t._each.indexOf(free.at(o.style === "wrong" ? -1 : 0)), 1)[0] : t, n = part.ans[0];
-        if (k === "test" && !(t.each ? [part.l] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
+        const free = (t._each || []).filter(e => e.need == null || !t._each.some(x => (x.off || [x.l]).includes(e.need))); // 先に崩すものがある言い分は、あと
+        const part = t.each ? t._each.splice(t._each.indexOf(free.at({ wrong: -1, hint: 1 }[o.style] ?? 0) || free[0]), 1)[0] : t, n = part.ans[0];
+        if (k === "test" && !(t.each ? [part.l ?? (part.off || [0])[0]] : n.l).some(i => rail(t.lines[i].t))) { // 暴く言い分が、まだ出ていない：出るまで潜る
           if (t.each) t._each.unshift(part);
           t._dig ||= t.lines.flatMap(l => [l.t, l.t]);
           const x = t._dig.shift();
@@ -148,6 +149,8 @@ export async function play(p, o) {
           continue;
         }
         await show(n.f, n.s?.[0], n.turn);
+        if (part.off) t._each = t._each.filter(e => !(e.off || []).some(k => part.off.includes(k))); // 同じ所へ着く別の道は、もう通れない
+        if (t._late) { t._todo.push(...t._late); t._late = null; }
       }
       await sleep(30);
       if (o.every) await sleep(10);

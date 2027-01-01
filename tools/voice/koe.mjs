@@ -34,7 +34,7 @@ const hash = s => {
 const want = new Map(); // 番号 → { who, text, t（人らしさ 0〜1）, cry, end, ch }
 for (const [ch, D] of ST.chapters.entries()) {
   let n = 0, cry = false, vo = null, total = 0;
-  const each = (steps, f) => { for (const s of steps || []) { if (typeof s !== "object") continue; f(s); for (const k of ["test", "point", "choose"]) if (s[k]) { each(s[k].after, f); for (const e of s[k].each || []) each(e.then, f); each(s[k].then, f); } if (s.if) each(s.then, f); } };
+  const each = (steps, f) => { for (const s of steps || []) { if (typeof s !== "object") continue; f(s); for (const k of ["test", "point", "choose"]) if (s[k]) { each(s[k].after, f); for (const e of s[k].each || []) if (!e.alt) each(e.then, f); each(s[k].then, f); } if (s.if) each(s.then, f); } };
   for (const a of D.acts) each(a.steps, s => s.lie && total++);
   const res = k => (D.look ? D.look[Math.min(k, D.look.length - 1)] : (k / (total || 1)) * 8);
   const add = (raw, ns) => {
@@ -59,7 +59,7 @@ for (const [ch, D] of ST.chapters.entries()) {
       const n0 = n;
       for (const l of t.lines || []) if (!l.hide) add(D.who + ":" + l.t, [n]);
       walk(t.after, ns);
-      for (const e of t.each || []) walk(e.then);
+      for (const e of t.each || []) { const m = n; if (e.alt) n = n0; walk(e.then); if (e.alt) n = m; } // alt … 同じ所へ着く別の道。段は、はじめから数え直す
       // 潜る・外す・相談は、いくつ消えたところでも起こる
       const at = Array.from({ length: n - n0 + 1 }, (_, i) => n0 + i).filter(k => k < n || k === n0);
       if (ns) at.splice(0, at.length, ...ns); // 潜っている会話の中の問い

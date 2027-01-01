@@ -691,7 +691,7 @@ var KOE = (() => {
     for (const s of steps || []) {
       if (typeof s !== "object") continue;
       f(s);
-      for (const k of ["test", "point", "choose"]) if (s[k]) { walk(s[k].after, f); for (const e of s[k].each || []) walk(e.then, f); walk(s[k].then, f); }
+      for (const k of ["test", "point", "choose"]) if (s[k]) { walk(s[k].after, f); for (const e of s[k].each || []) if (!e.alt) walk(e.then, f); walk(s[k].then, f); }
       if (s.if) walk(s.then, f);
     }
   }
@@ -874,9 +874,11 @@ var KOE = (() => {
   }
 
   // ---------------- 言い分を調べる・示す・選ぶ ----------------
+  const turned = p => Math.abs(((p.rot % 360) + 360) % 360 - 180) < 50; // 紙を、さかさに回しているか
+  const muki = p => G.flags[turned(p) ? "add" : "delete"]("turned"); // 返事を { if: "turned" } で出し分ける
   // 記録の一か所（pick）が、答え（ans）に合うか
   function hit(ans, pick, line) {
-    return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (!a.turn || Math.abs(((pick.rot % 360) + 360) % 360 - 180) < 50));
+    return ans.some(a => a.f === pick.f && (!a.s || a.s.includes(pick.s)) && (a.l == null || line == null || a.l.includes(line)) && (!a.turn || turned(pick)));
   }
   const nearOf = (near, pick, line) => near && (near[`${line}|${pick.f}|${pick.s}`] || near[`${pick.f}|${pick.s}`] || near[pick.f]);
   // 師匠に相談：1・2回目はつぶやき、3回目から本当のヒント。話す中身は、言い分・問いごとに別。
@@ -909,6 +911,7 @@ var KOE = (() => {
   const lit = on => { for (const id of ["hDive", "hShow", "hSee", "hHint"]) $(id).classList.toggle("lit", on === "all" || on === id); $("tray").classList.toggle("lit", on === "hSee"); }; // パソコンには「証拠」のボタンがない。左上の記録が光る
   const uncoach = () => { if (!deck.classList.contains("coach")) return; deck.classList.remove("coach", "free"); lit(""); const f = tapped; tapped = null; f?.(); };
   // t.each があれば、暴ける言い分がいくつもある。好きな順に崩せて、崩した言い分は札から消える（ラスボス）
+  //   part … { l 暴ける言い分（書かなければ、どの言い分でも）, need 先に崩しておく言い分, off 崩れる言い分（書かなければ、暴いた言い分）, alt 同じ所へ着く別の道（崩した数には入れない） }
   async function test(t) {
     const all = t.lines.map((l, k) => ({ ...l, k, src: l })), done = new Set(), parts = t.each || [{ ans: t.ans, then: null }];
     // 潜る深さ：一度目は dive。deep がある言い分だけ、もう一度、奥へ潜れる。そこで、言い分が増えたり、こちらが聞かれたりする
@@ -996,7 +999,9 @@ var KOE = (() => {
         if (!stuck && order.every(whole)) { stuck = true; about(); $("talk").innerHTML = ""; await run(t.stuck); }
         continue;
       }
-      const part = parts.find(p => !p.done && (p.need == null || done.has(p.need)) && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k)); // need … 先に崩しておく言い分（それまでは、はずれ）
+      muki(act);
+      const over = p => p.done || (p.off || []).some(k => done.has(k)); // もう済んだ・別の道で崩れた
+      const part = parts.find(p => !over(p) && (p.need == null || done.has(p.need)) && (p.l == null || p.l === line.k) && hit(p.ans, act, line.k)); // need … 先に崩しておく言い分（それまでは、はずれ）
       await overlay(act, line.t, !!part);
       if (part) {
         mode("wait");
@@ -1004,8 +1009,8 @@ var KOE = (() => {
         part.done = true;
         S.hints.delete(t); // 一つ崩したら、次の謎。相談も、つぶやきから
         await run(part.then);
-        done.add(line.k);
-        if (parts.every(p => p.done)) { parts.forEach(p => (p.done = false)); return run(t.then); }
+        for (const k of part.off || [line.k]) done.add(k);
+        if (parts.every(over)) { parts.forEach(p => (p.done = false)); return run(t.then); }
         await titled(t.again || t.title);
         continue;
       }
@@ -1031,6 +1036,7 @@ var KOE = (() => {
         $("hHint").onclick = () => ok("hint");
       });
       if (act === "hint") { await hint(t, t.q); continue; }
+      muki(act);
       const good = hit(t.ans, act);
       await overlay(act, t.q, good);
       if (good) { mode("wait"); return run(t.then); }
@@ -1260,8 +1266,9 @@ var KOE = (() => {
     if (F.see) words($("fQ"), F.q); // 見ているうちに、当たりを見つけたら、そのまま暴ける
     g.className = F.pick ? "ok" : "";
     g.innerHTML = F.pick ? `<span></span>で、暴く` : "証拠になるところにふれる";
-    if (F.pick) g.querySelector("span").textContent = `「${F.pick.text}」`;
+    if (F.pick) g.querySelector("span").textContent = `「${yomi()}」`;
   }
+  const yomi = () => (F.pick.up && turned(F) ? F.pick.up : F.pick.text); // 回して読むと、ちがう字になる所（data-y）
   function pickAt(x, y) {
     const el = document.elementFromPoint(x, y);
     const rec = el?.closest?.("[data-rec]"), tog = el?.closest?.(".tog button");
@@ -1273,7 +1280,7 @@ var KOE = (() => {
     if (!s || F.view) return;
     $("turn").querySelectorAll(".pick").forEach(x => x.classList.remove("pick"));
     s.classList.add("pick");
-    F.pick = { f: F.f, s: s.dataset.s, text: (s.dataset.x || (s.cells ? [...s.cells].map(c => c.textContent).join("　") : s.textContent)).trim().replace(/\s+/g, " ") };
+    F.pick = { f: F.f, s: s.dataset.s, up: s.dataset.y, text: (s.dataset.x || (s.cells ? [...s.cells].map(c => c.textContent).join("　") : s.textContent)).trim().replace(/\s+/g, " ") };
     drawGo();
   }
   function deskEvents() {
@@ -1294,7 +1301,7 @@ var KOE = (() => {
     });
     const up = e => {
       if (!p || !F) return (p = null);
-      if (p.moved) { F.rot = Math.round(F.rot / 90) * 90; layFile(true); } else if (e.type === "pointerup") pickAt(e.clientX, e.clientY);
+      if (p.moved) { F.rot = Math.round(F.rot / 90) * 90; layFile(true); drawGo(); } else if (e.type === "pointerup") pickAt(e.clientX, e.clientY);
       p = null;
     };
     desk.addEventListener("pointerup", up);
@@ -1303,7 +1310,7 @@ var KOE = (() => {
     $("fGo").onclick = () => {
       if (!F) return;
       if (F.view || (F.see && !F.pick)) return closeFiles(null);
-      if (F.pick) closeFiles({ ...F.pick, rot: F.rot });
+      if (F.pick) closeFiles({ ...F.pick, text: yomi(), rot: F.rot });
     };
   }
 
