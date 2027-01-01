@@ -820,7 +820,6 @@ var BGM = (() => {
       .then(buf => {
         if (stopped) return;
         src = ac.createBufferSource();
-        src.buffer = buf;
         src.loop = true;
         // 前奏つきの曲：前奏は1回だけ、そのあと本編だけを回す。
         //   mp3 は頭に数十ミリ秒の無音が入る（ブラウザで長さがちがう）ので、最初に音が出たところを手がかりにする。
@@ -832,7 +831,9 @@ var BGM = (() => {
           if (off >= lim) off = 0;
           src.loopStart = Math.max(0, off / buf.sampleRate - (S.leadSec || 0)) + (S.introSec || 0);
           src.loopEnd = src.loopStart + S.loopSec;
+          seam(buf, src.loopStart, src.loopEnd);
         }
+        src.buffer = buf; // 中身を直し終えてから渡す
         src.connect(top);
         const end = src.loopEnd || buf.duration, len = S.loopSec || buf.duration;
         t0 = ac.currentTime - at;
@@ -842,6 +843,7 @@ var BGM = (() => {
         if (S.bed) return load(ac, S.bed).then(b => {
           if (stopped) return;
           const s = ac.createBufferSource();
+          seam(b, src.loopStart, src.loopEnd);
           s.buffer = b;
           s.loop = true;
           s.loopStart = src.loopStart;
@@ -877,6 +879,19 @@ var BGM = (() => {
   }
 
   // 層に分けた曲を、全部同時に鳴らす。setStage(n) で、0〜n 番目の層を鳴らす（次の小節の頭から、ふわっと上げ下げ）
+  // ひと回りする所の「プチッ」をなくす：輪の終わりの 30 ミリ秒を、輪の頭のすぐ前の音へ、少しずつ入れかえておく（2027/1/1 tools/beat/hakaru.py で見つけた。山口としおりの曲）
+  const seamed = new WeakSet();
+  function seam(buf, from, to) {
+    if (seamed.has(buf)) return;
+    seamed.add(buf);
+    const sr = buf.sampleRate, n = Math.round(sr * 0.03), a = Math.floor(from * sr), b = Math.floor(to * sr);
+    if (a < n || b + 4 > buf.length || b - n < a) return;
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < n; i++) { const w = ((i + 1) / n) * (Math.PI / 2); d[b - n + i] = d[b - n + i] * Math.cos(w) + d[a - n + i] * Math.sin(w); }
+      for (let i = 0; i < 4; i++) d[b + i] = d[a + i]; // 輪の長さはコマの途中で終わるので、あと1コマ鳴る。そこも頭の音に
+    }
+  }
   const load = (ac, file) => {
     const url = new URL(file, BASE || location.href).href + "@" + ac.sampleRate; // iPhone は、戻ったときに細かさが変わることがある
     return (bufCache[url] ||= fetch(url.replace(/@\d+$/, "")).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ac.decodeAudioData(b, ok, ng))).catch(e => { delete bufCache[url]; throw e; }));
@@ -918,6 +933,7 @@ var BGM = (() => {
         t0 = ac.currentTime + 0.08;
         srcs = bufs.map((buf, i) => {
           const src = ac.createBufferSource();
+          seam(buf, loopStart, loopEnd);
           src.buffer = buf;
           src.loop = true;
           src.loopStart = loopStart;

@@ -1,4 +1,5 @@
-# 声のアクセントを確かめる：python tools/voice/accent.py [声の名前,…]（例 A-motte,s3-motte,2-m_hai。省くと全部）
+# 声のアクセントを確かめる：python tools/voice/accent.py --new（新しく作った、三部の声）／--game 字（その字の入った台詞）
+#   聞きくらべの声は python tools/voice/accent.py [声の名前,…]（例 A-motte,s3-motte,2-m_hai。省くと全部）
 #   2026/12/31 nitoka「いいんだけど、イントネーションが明らかにおかしいんだよな。」 → 聞きとり（whisper）では、アクセントのまちがいは見つからないので作った
 #   VOICEVOX（localhost:50021）に同じ読みを言わせて、音の位置をそろえ、1音ごとの高さ（半音。声のまんなかが 0）を並べる。↓ は、下がるはずの所
 #   点は、正しい形とのちがい（半音）。0.3〜0.8 くらいなら合っている。1 を超えたら、数字を目で見る（声の出ない音「ス」「ヒ」で跳ねただけのこともある）
@@ -37,7 +38,30 @@ def one(n):
         f, _ = nia.world(x, 65, 700); v = f[f > 0]; e = v[-len(v) // 4:]; end = f"  語尾 {12 * np.log2(np.median(e[-len(e) // 3:]) / np.percentile(e, 10)):+.1f}半音"
     return f"{score(P, R):5.2f}  {n:12s}" + " ".join(" ".join(f"{t}{'' if np.isnan(v) else round(v)}{'↓' if i + 1 == a < len(p) else ''}" for i, (t, v) in enumerate(p)) + (" 、" if z else " /") for a, p, z in P) + end
 
+def game(new=True, pick=None):
+    """三部に入れた声（docs/voice/koe）。new … まだコミットしていない声だけ。pick … 台詞に入っている字"""
+    G = subprocess.run(["git", "status", "--porcelain", "-uall", "--", "docs/voice/koe"], cwd=nia.R, capture_output=True, text=True).stdout
+    for l in subprocess.run(["node", "tools/voice/koe.mjs", "--jobs", "--kana"], cwd=nia.R, capture_output=True, text=True, check=True).stdout.splitlines():
+        if not l.startswith("{"): continue
+        j = json.loads(l)
+        for k in j["keys"]:
+            if k["intonation"] < 0.75 or not j["kana"] or j["who"] not in "千望": continue  # わざと棒読みの段は、測っても意味がない
+            if (pick and pick in j["text"]) or (not pick and (not new or f"/{k['k']}.mp3" in G)): yield j, k["k"]; break
+def one_game(z):
+    j, k = z
+    try:
+        y = j["kana"].replace("_", "").strip("、"); r, q = plain(y if y[-1] in "？。" else y + "。"); x = read(f"{nia.R}/docs/voice/koe/{k}.mp3"); P, R = measure(x, r, q), measure(r, r, q); s = score(P, R); v = nia.world(x, 65, 700)[0]; v = v[v > 0]; e = v[-len(v) // 5:]
+        up = 12 * np.log2(np.median(e[-len(e) // 3:]) / np.percentile(e, 10)); o = f"{s:5.2f} {'見る' if s > 1.3 else '　　'} 語尾 {up:+.1f}{' ← 上がっている' if up > 3 and not j['text'].endswith(('？', 'か。')) else ''}  {j['text']}"
+        if s > 1.3: o += "\n        言った形 " + " / ".join(" ".join(f"{t}{'' if np.isnan(c) else round(c)}" for t, c in p) for _, p, _ in P) + "\n        正しい形 " + " / ".join(" ".join(f"{t}{'' if np.isnan(c) else round(c)}" for t, c in p) for _, p, _ in R)
+        return o
+    except Exception as e: return f"！測れない {k} {j['text']} {str(e)[:60]}"
+
 if __name__ == "__main__":
+    if "--new" in sys.argv or "--game" in sys.argv:  # --new … 新しい声だけ／--game 字 … その字の入った台詞
+        g = sys.argv.index("--game") if "--game" in sys.argv else 0; Z = list(game(pick=sys.argv[g + 1] if g else None)); print(f"{len(Z)} 台詞を測る（0.8 まではよい。1.3 を超えたら形を目で見る。幅が小さいだけなら、よい）")
+        with ThreadPoolExecutor(2) as ex:
+            for s in ex.map(one_game, Z): print(s, flush=True)
+        sys.exit()
     N = sys.argv[1].split(",") if len(sys.argv) > 1 else [f"A-{k}" for k in nia.KID] + [f"s3-{k}" for k in nia.SOFT] + [f"2-{k}" for k in nia.MOCHI]
     with ThreadPoolExecutor(3) as ex:
         for s in ex.map(one, N): print(s, flush=True)

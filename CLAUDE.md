@@ -15,6 +15,7 @@
   - サーバー：Windows は `tools/serve.ps1`、それ以外（クラウドなど）は `node tools/serve.mjs`（どちらも http://localhost:8766/）
   - 台本を変えたら、ビルドしてからコミットする
   - 試作のページ（trial-test・trial-old・bgm-test など）の js・css を変えたら、コミットの前に `node tools/bump-test.mjs`（?v=日時 をつけて、キャッシュで前のままになるのを防ぐ。2026/12/23 nitoka「なんか変わった？リンク合ってる？」）
+- **曲・効果音・声を作る前に `音の作り方.md` を読む**（2027/1/1 nitoka「音楽作る時に毎回作り方調べてるなら、次のためのmd好きに用意して。効率的になる部分があるなら、積極的に作ってみて。」）。支度・測定・声づくりは `tools/oto.sh` にまとめてある（`status` でそろっているか分かる。終わったら `down`）。新しく分かったことは、そこに足す
 - ウズのコードモード用の試作：`uzu-code/`（SDK のつなぎ・HUD をよける CSS・manifest）
   - ゲーム本体は `docs/` から `public/` へ、`npm run dev` / `build` の前に自動で写す（`tools/sync.mjs`）。`public/` の写しは git に入れない
   - `docs/index.html` の `<script>` を増やしたら、`uzu-code/index.html` にも同じものを足す
