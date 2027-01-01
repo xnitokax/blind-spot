@@ -267,7 +267,8 @@ var KOE = (() => {
       return bufs.get(k);
     };
     // 台詞の何文字目を、いつ話すか（秒）：声の中の長い切れ目を「、。」に当てはめて、あいだは等分する
-    const HALT = /[、。？！…\s]+/g, maps = new WeakMap();
+    //   名前の空白は、間と数えない（数えていて「望月 透ですね」がもたつき、「ダウンロードして」が一瞬で出ていた。2027/1/1 nitoka「ここの文字気持ち悪いリズムで出てくるから気をつけて。」）
+    const HALT = /[、。？！…][、。？！…\s]*/g, maps = new WeakMap();
     const beats = (raw, buf, sec) => {
       if (buf && maps.has(buf)) return maps.get(buf);
       const s = raw.slice(2), cut = [...s.matchAll(HALT)].map(m => [m.index, m.index + m[0].length]).filter(c => c[0] > 0 && c[1] < s.length);
@@ -283,7 +284,10 @@ var KOE = (() => {
         const got = gaps.sort((x, y) => y[1] - y[0] - x[1] + x[0]).slice(0, cut.length).sort((x, y) => x[0] - y[0]);
         pts = [[0, a / 100], ...(got.length === cut.length ? cut.flatMap((c, i) => [[c[0], got[i][0]], [c[1], got[i][1]]]) : []), [s.length, z / 100]];
       }
-      const f = i => { let k = 1; while (k < pts.length - 1 && pts[k][0] < i) k++; const [a, b] = [pts[k - 1], pts[k]]; return a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (i - a[0]) / Math.max(1, b[0] - a[0]))); };
+      // 漢字の多い句は、声に合わせると字だけ遅くなる。台詞ぜんぶの速さの平均より、大きくは遅らせない（句の頭は、いつも声とそろう）
+      const W = (a, b) => s.slice(a, b).replace(/\s/g, "").length; let len = 0, sum = 0;
+      for (let k = 1; k < pts.length; k += pts.length > 2 ? 2 : 1) { len += W(pts[k - 1][0], pts[k][0]); sum += pts[k][1] - pts[k - 1][1]; }
+      const f = i => { let k = 1; while (k < pts.length - 1 && pts[k][0] < i) k++; const [a, b] = [pts[k - 1], pts[k]], w = W(a[0], b[0]); const v = (b[1] - a[1]) / Math.max(1, w); return a[1] + (k % 2 ? Math.min(v, (1.12 * sum) / Math.max(1, len)) : v) * W(a[0], Math.min(b[0], Math.max(a[0], i))); };
       if (buf) maps.set(buf, f);
       return f;
     };
@@ -512,7 +516,9 @@ var KOE = (() => {
   //   線も写しも、音と同じに加速する（2026/12/27 nitoka「等速はださい。音が加速度的な感じだから、加速度的に頼むわ」）
   const rush = t => (Math.exp(9 * t) - 1) / (Math.exp(9) - 1); // 半分の時間でも1%、9割の時間で4割。最後の一瞬で走りきる（2026/12/28 nitoka「もっともっと加速度的でいい」）
   const HIT = 1940; // 響きがふくらむ時刻（ミリ秒。docs/sfx/extract-*.mp3 は、どの候補もここにそろえてある）
+  //   もう出ているとき（次の幕の言い分）は、写しはそのまま。左右から来た光が体に吸いこまれて、題が出る（2027/1/1 nitoka「こう言う人になってから、…消えて、また人になるのはあってない感じがする。」）
   async function wake(title) {
+    const here = S.awake;
     S.awake = true;
     S.opened = S.act;
     const el = $("open");
@@ -522,12 +528,13 @@ var KOE = (() => {
     SND.play("extract");
     if (D.device && !AN?.on) setTimeout(() => AN?.wake({ tie: 1 }), FAST ? 0 : 1050); // 千里眼は、体を持たない。ドットの表示器で出る（annai.js）
     SLICE.dim(1, FAST ? 1 : 500);
-    SLICE.tune(FAST ? 1 : HIT); // 細い光の線が、加速しながら体の形に集まって、響きがふくらむ所（HIT）で写しになる
+    SLICE[here ? "gather" : "tune"](FAST ? 1 : HIT); // もう立っているときは、左右から来た光が体に吸いこまれるだけ（写しは消えない）。はじめて出てくるときは、 細い光の線が、加速しながら体の形に集まって、響きがふくらむ所（HIT）で写しになる
     const line = el.querySelector("i"), run = Array.from({ length: 121 }, (_, i) => rush(i / 120));
     const a = line.animate(run.map(v => ({ width: `${v * 100}%`, height: `${1 + v}px` })), { duration: FAST ? 1 : HIT, fill: "both" });
     await hold(HIT);
     a.cancel();
-    SLICE.clear(FAST ? 1 : 700, FAST ? 1 : 1500); // 線がふわっと太くなり、輪が水面のように広がって、音の余韻といっしょに落ちつく
+    if (here) SLICE.glow(FAST ? 1 : 1500);
+    else SLICE.clear(FAST ? 1 : 700, FAST ? 1 : 1500); // 線がふわっと太くなり、輪が水面のように広がって、音の余韻といっしょに落ちつく
     if (!S.gone) for (const x of ["plate", "frame"]) $(x).classList.remove("hide");
     el.classList.add("land");
     await hold(title ? 1700 : 900, 350);

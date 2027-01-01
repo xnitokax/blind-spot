@@ -8,7 +8,7 @@
 //    呼び出し口：window.SLICE（init・show・hide・res・freeze・cut・mood・stare・zoom・spin・view・voice）
 //      res(n)     … 段 0〜8（すぐ変える。小数なら、あいだの見た目）
 //      cut(n)     … 体が横にずれて割れ、下から上へ線が走って、段 n に描き直される
-//      standby()  … 何も映っていない　tune(ms) … 細い光の線が、体の形に集まる　clear(ms, 余韻) … 集まった瞬間。線が太くなり、輪が広がる
+//      standby()  … 何も映っていない　tune(ms) … 細い光の線が、体の形に集まる　clear(ms, 余韻) … 集まった瞬間。線が太くなり、輪が広がる　gather(ms) → glow(ms) … もう出ているとき。左右からの光が体に吸いこまれて、輪が広がる（写しは消えない）
 //      view(x, y) … 写しを画面のどこに置くか（中心からのずれ。画面の幅・高さに対する割合）
 //      voice      … いまの声の大きさ 0〜1 を返す関数を入れておくと、口が動く
 // =========================================================
@@ -48,6 +48,7 @@ const P = {
   uSolid: { value: 0 }, // 面が埋まっている段か（線だけの段は 0）
   uBloom: { value: 0 }, // 集まった瞬間の、にじむ光
   uRing: { value: 9 }, // 集まってからの秒（輪が、水面のように広がる）
+  uAtsu: { value: 2 }, // もう立っている写しへ、左右から光の糸が吸いこまれていく 0〜1（1 より上は、なし）
   uSeed: { value: 0 },
   uDim: { value: 1 },
   uGlow: { value: new THREE.Vector2(0.5, 0.6) },
@@ -182,7 +183,7 @@ const FRAG = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 const POST = `
-  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uStat, uSeen, uSeed, uDim, uWipe, uFill, uLine, uRise, uMid, uSolid, uBloom, uRing; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
+  uniform sampler2D tMap, tWord; uniform float uTime, uShear, uStat, uSeen, uSeed, uDim, uWipe, uFill, uLine, uRise, uMid, uSolid, uBloom, uRing, uAtsu; uniform vec2 uGlow, uMode, uFoot; uniform vec3 uPx; uniform float uBand;
   varying vec2 vUv;
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
   // 表紙：字も人も、写しと同じ「水平の線」で刷った、2色の印刷物。人は、字の前に立つ
@@ -267,6 +268,17 @@ const POST = `
     if (uRise < 0.5) { // 呼び出す前：細い光の線が一本だけ、水平線のように、静かに息をしている
       float ly = (vUv.y - uGlow.y + 0.05) / uPx.y, w_ = q.x / 0.62;
       c += vec3(1.0, 0.56, 0.24) * (exp(-ly * ly * 1.1) + 0.10 * exp(-abs(ly) * 0.09)) * exp(-w_ * w_ * 2.0) * (0.42 + 0.16 * sin(uTime * 1.5)) * (1.0 - smoothstep(0.06, 0.4, uRise));
+    }
+    if (uAtsu < 1.0) { // もう立っているとき：はじめと同じ光の糸が、左右から加速して来て、体に吸いこまれる。写しは消えない
+      //   （2027/1/1 nitoka「最初左右から出るのはめっちゃいいと思う。だけど、こう言う人になってから、…消えて、また人になるのはあってない感じがする。」「うーん、なんか、合うエフェクト入れて欲しいな」）
+      float row = floor(vUv.y / uPx.y / 7.0), r1 = h1(row * 0.731 + 0.3), r2 = h1(row * 1.377 + 4.1), sx = vUv.x - uMid;
+      float half_ = (sx < 0.0 ? uMid : 1.0 - uMid) * 1.1, arr = mix(0.55, 1.0, sqrt(r2)), e = clamp((uAtsu - arr) / 0.55 + 1.0, 0.0, 1.0);
+      float head = half_ * (1.0 - e * e * e), tail = half_ * 1.35 * (1.0 - pow(e, 8.0)) + 0.001, x_ = abs(sx);
+      float th_ = step(head, x_) * clamp((tail - x_) / max(tail - head, 0.001), 0.0, 1.0);
+      th_ *= th_ * step(0.42, r1) * bar(vUv.y / uPx.y, 7.0, 0.13 + 0.10 * r1) * smoothstep(0.0, 0.25, e) * (1.0 - smoothstep(0.96, 1.0, e)) * smoothstep(0.02, 0.16, vUv.y) * smoothstep(0.98, 0.80, vUv.y);
+      c += mix(vec3(1.0, 0.44, 0.13), vec3(1.0, 0.84, 0.68), th_ * 0.7) * th_ * (1.0 - a.a) * (0.45 + 0.55 * r1);
+      float u4 = uAtsu * uAtsu * uAtsu * uAtsu; // 糸が届くほど、体がほんのり明るくなる
+      c += vec3(1.0, 0.60, 0.34) * max(a.r, a.g) * a.a * 0.30 * u4 + vec3(1.0, 0.40, 0.09) * 0.10 * u4 * exp(-q.y * q.y * 9.0 - q.x * q.x * 9.0) * (1.0 - a.a);
     }
     if (uRing < 6.0) { // 集まったあと：細い光の輪が、体を通り抜けて、水面のように静かに広がる（奥は体のうしろ、手前は体の前）
       vec2 p_ = vec2(q.x, (q.y - q.x * 0.10 + 0.13) * 4.6);
@@ -478,14 +490,20 @@ const set1 = u => v => (u.value = v);
 const kill = (...k) => k.forEach(x => (tw[x] = (tw[x] || 0) + 1));
 const standby = () => { top(2); signal(0, 1); kill("rise", "thin", "bloom", "ring", "band"); P.uRise.value = 0; U.uThin.value = 0.36; P.uBloom.value = 0; P.uRing.value = 9; P.uBand.value = 0; if (st.pts) st.pts.visible = false; };
 const tune = (ms = 2000) => {
-  const here = P.uRise.value > 1 && ms > 50, OUT = 0.3; // もう出ているとき（次の幕の言い分）は、いったん糸にほどけてから、集まりなおす
   P.uSolid.value = clamp01(U.uKA.value.x);
   kill("wave", "bloom");
   P.uBloom.value = 0;
-  if (here) tween("band", set1(P.uBand), P.uBand.value, 0, ms * OUT);
-  tween("wave", set1(U.uWave), here ? 0 : 0.22, 0.22, ms * OUT);
-  tween("thin", set1(U.uThin), 0, 1, ms, x => (here && x < OUT ? 1 - 0.64 * Math.sin((x / OUT) * Math.PI / 2) : 0.36 + 0.26 * x ** 5));
-  return tween("rise", set1(P.uRise), 0, 1, ms, x => (!here ? x : x < OUT ? 0.999 - 0.72 * (x / OUT) ** 1.6 : 0.279 + 0.721 * ((x - OUT) / (1 - OUT)) ** 1.3));
+  tween("wave", set1(U.uWave), 0.22, 0.22, ms * 0.3);
+  tween("thin", set1(U.uThin), 0, 1, ms, x => 0.36 + 0.26 * x ** 5);
+  return tween("rise", set1(P.uRise), 0, 1, ms, x => x);
+};
+// もう出ているとき（次の幕の言い分）：ほどけない・消えない。左右から来た光の糸が、体に吸いこまれて（gather）、届ききった瞬間に、輪が広がる（glow）
+//   （前は、いったん糸にほどけて集まりなおしていた。2027/1/1 nitoka「最初左右から出るのはめっちゃいいと思う。だけど、こう言う人になってから、左右にノイズが走ったのかで、消えて、また人になるのはあってない感じがする。」「うーん、なんか、合うエフェクト入れて欲しいな」）
+const gather = (ms = 2000) => (kill("bloom", "ring"), (P.uBloom.value = 0), (P.uRing.value = 9), (P.uSolid.value = clamp01(U.uKA.value.x)), tween("atsu", set1(P.uAtsu), 0, 1, ms, x => x));
+const glow = (ms = 1500) => {
+  kill("atsu"); P.uAtsu.value = 2;
+  tween("ring", set1(P.uRing), 0, 6, ms * 2.4, x => x * (ms * 2.4) / 1000);
+  return tween("bloom", set1(P.uBloom), 0, 1, ms, x => 0.6 * (1 - Math.exp(-(x * ms) / 90)) * (1 - x) ** 2.2);
 };
 const clear = (ms = 700, glow = 1500) => {
   kill("rise"); P.uRise.value = 2;
@@ -669,6 +687,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, standby, tune, clear, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, poster, pose, gaze, frame: f => st.next.push(f), get wave() { return U.uWave.value; },
+window.SLICE = { voice: null, off: false, init, person, fetchPerson, show, standby, tune, clear, gather, glow, hide, top, res, freeze, cut, mood, stare, jolt, zoom, spin, view, dim, poster, pose, gaze, frame: f => st.next.push(f), get wave() { return U.uWave.value; },
   // テスト用：いま見えている人の頭が、画面のどこにあるか（左右・上下とも、-1〜1 が画面の中）
   get head() { const m = bodies.find(b => b.model.visible); return m ? m.head.getWorldPosition(new THREE.Vector3()).project(camera).toArray().slice(0, 2).map(x => +x.toFixed(2)) : null; } };

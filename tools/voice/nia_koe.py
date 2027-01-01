@@ -43,10 +43,21 @@ def base(j):
     for t, k in zip(T, K):
         k = k.strip("、"); x = nia.cut(speak(j["who"], t.strip(" 　、"), k if k.endswith("？") else k + "。", j.get("gap"))); X += [np.zeros(int(24000 * 0.34)), x] if X else [x]
     x = np.concatenate(X); np.save(f, x); return x
-def flat(x, k):
-    """高さの動きを k 倍に（0 で、まっすぐ）"""
+OTOSHI = 0.8  # 文の終わりの、下がり方（1 で、もとの声のまま）
+def owari(x, text):
+    """「。」で終わる文の、終わりの時刻（秒）。声の長い切れ目を「、。」に当てはめる（koe.js の beats と同じ）"""
+    lv = np.array([np.sqrt(np.mean(x[i:i + 240] ** 2)) for i in range(0, len(x) - 240, 240)]); on = lv > lv.max() * 0.03; w = np.where(on)[0]; gaps, q = [], -1
+    for i in range(w[0], w[-1] + 1):
+        if not on[i]: q = i if q < 0 else q
+        elif q >= 0: gaps.append((q / 100, i / 100)); q = -1
+    mid = [m.group() for m in re.finditer(r"[、。？！…][、。？！…\s]*", text) if 0 < m.start() and m.end() < len(text)]; got = sorted(sorted(gaps, key=lambda g: g[0] - g[1])[:len(mid)])
+    return ([g[0] for g, m in zip(got, mid) if m[0] == "。"] if len(got) == len(mid) else []) + ([(w[-1] + 1) / 100] if text.endswith("。") else [])
+def flat(x, k, ends=()):
+    """高さの動きを k 倍に（0 で、まっすぐ）。ends … 文の終わり。棒読みでも、ここだけは、もとの声のとおりに下げる（2027/1/1 nitoka「一人でした↘︎かな」。まっすぐにしすぎて、「でした」の下がりまで消えていた）"""
     if k > 0.98: return x
-    f, t = nia.world(x, 65, 700); sp, ap = pw.cheaptrick(x, f, t, 24000), pw.d4c(x, f, t, 24000); m = np.median(f[f > 0]); g = np.where(f > 0, m * (np.maximum(f, 1) / m) ** k, 0.0)
+    f, t = nia.world(x, 65, 700); sp, ap = pw.cheaptrick(x, f, t, 24000), pw.d4c(x, f, t, 24000); m = np.median(f[f > 0]); K = np.full(len(f), float(k)); T = np.arange(len(f)) * nia.HOP
+    for e in ends: u = np.clip((T - (e - 0.45)) / 0.22, 0, 1); K = np.maximum(K, k + max(0.0, OTOSHI - k) * u * u * (3 - 2 * u) * (T < e + 0.06))
+    g = np.where(f > 0, m * (np.maximum(f, 1) / m) ** K, 0.0)
     return pw.synthesize(g, sp, ap, 24000)
 
 def one(j):
@@ -56,9 +67,9 @@ def one(j):
         if j["who"] == "望" and not (pick or "").startswith("2-"): x = nia.otona(x, -12.0, 0.82)
         done = {}
         for k in j["keys"]:
-            r = 1.0 if j["who"] == "千" else round(min(1.0, k["intonation"] / 1.12), 2)
-            if r not in done: nia.put(k["k"], flat(x, r)); done[r] = k["k"]
-            else: open(OUT + k["k"] + ".mp3", "wb").write(open(OUT + done[r] + ".mp3", "rb").read())
+            r = 1.0 if j["who"] == "千" else round(min(1.0, k["intonation"] / 1.12), 2); n = (r, r < 0.6 and k["ch"] < 6)  # 最後の章（人から機械へ）は、終わりまで、まっすぐのまま
+            if n not in done: nia.put(k["k"], flat(x, r, owari(x, j["text"]) if n[1] else ())); done[n] = k["k"]
+            else: open(OUT + k["k"] + ".mp3", "wb").write(open(OUT + done[n] + ".mp3", "rb").read())
         return j, None
     except Exception as e: return j, f"{type(e).__name__} {e}"
 
