@@ -111,6 +111,8 @@ export async function play(p, o) {
         if (k === "test") todo.sort((x, y) => (y[0] === "dive") - (x[0] === "dive")); // 先に全部潜る（言い分が増える・手詰まりになる）
         t._todo = todo.filter(keep);
         t._each = (t.each || []).slice();
+        const sa = o.saki && k === "test" && (t.ans || []).find(x => x.see != null); // まだ出ていない言い分の証拠を、先にぶつける人
+        if (sa && !rail(t.lines[sa.see].t)) { rail(t.lines[0].t); await show(sa.f, sa.s?.[0]); out.near++; await sleep(30); continue; }
       }
       const a = t._todo.shift();
       if (a) {
